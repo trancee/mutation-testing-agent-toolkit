@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by:
 ---
 
@@ -35,3 +35,11 @@ tickets 02–07 have a red/green loop without needing MeshLink checked out.
 - [ ] CI job added; Android SDK requirement documented (or the Android target is behind a property if CI lacks the SDK).
 
 ## Comments
+
+- Implemented the fixture and proof script on 2026-11-29.
+- Verified `./gradlew -p fixtures/kmp-convention build` with the fixture wrapper on Gradle 9.9.3.
+- On Linux CI, `-Pfixture.android=false` is used when the Android SDK/JDK gate is unavailable.
+- `publishToMavenLocal` produces the POM and `.module` file for `fixture:core:1.0.0`.
+- Applying MutFlow 1.7.1 in a temporary copy of the fixture resolved this Android host-test runtime:
+  `mutflow-runtime -> mutflow-runtime-jvm -> mutflow-core-jvm -> mutflow-annotations-jvm`.
+  This answers U5 negatively: the Android KMP library host-test target does resolve MutFlow 1.7.1's JVM variants.
