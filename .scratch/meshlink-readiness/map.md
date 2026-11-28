@@ -74,7 +74,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | # | Title | Type | Status |
 |---|---|---|---|
 | 01 | Convention-plugin KMP fixture | task | ready-for-agent |
-| 02 | Installer works with build-logic convention plugins | task | ready-for-agent |
+| 02 | Installer works with build-logic convention plugins | task | resolved |
 | 03 | Gated KMP install mode | task | ready-for-agent |
 | 04 | Configuration-cache compatible `mutationResults` | task | ready-for-agent |
 | 05 | Report aborted runs as execution gaps | task | ready-for-agent |

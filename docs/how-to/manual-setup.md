@@ -3,6 +3,15 @@
 Use this guide when the root `bootstrap.sh install` command does not fit your
 project, or when you want to control each step yourself.
 
+## Convention-plugin projects
+
+When Kotlin is applied by `build-logic`, `buildSrc`, or another included build,
+the installer resolves the pin in this order: `--kotlin-version`,
+the module build file, the root `gradle/libs.versions.toml`, an included-build
+catalog, and Gradle's `kotlinCompilerClasspath` dependency insight. Use
+`--print-snippet` to preview edits without changing files. Convention-plugin
+module `plugins {}` blocks are preserved.
+
 ## Prerequisites
 
 - Java 26
