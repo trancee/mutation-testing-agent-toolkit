@@ -1,0 +1,108 @@
+# Map: make the toolkit usable on a production KMP Android + iOS library
+
+## Destination
+
+The toolkit can install, run and report mutation tests on
+[MeshLink](https://github.com/trancee/MeshLink), a Kotlin Multiplatform BLE
+library with Android and iOS targets. Tickets 01–11 change this toolkit.
+Tickets U1–U7 propose upstream mutflow changes. Ticket 12 checks the result
+against MeshLink's revisit triggers. MeshLink then works without:
+
+- hand-edited Gradle files outside one generated, gated module;
+- turning off the configuration cache;
+- leaking mutflow into published POMs or Apple/Android dependency resolution;
+- losing the run when one mutant hangs a coroutine test.
+
+MeshLink rejected mutflow and this toolkit on 2026-11-28
+([MeshLink ADR 0022](https://github.com/trancee/MeshLink/blob/main/docs/adr/0022-no-mutation-testing-tool.md)).
+The ADR lists the revisit triggers. Every ticket below removes one stated
+reason for that decision or makes it measurable.
+
+## Evidence (read before starting any ticket)
+
+- MeshLink ADR 0022: the decision, the measured numbers and the revisit triggers.
+- MeshLink branch `prototype/mutflow` (`4b272182`), `prototype-67/README.md`:
+  - **Shape A:** a gated `jvm()` target on `meshlink-core`.
+  - **Shape B:** a gated `meshlink-mutation` aggregate module.
+  - `meshlink-mutation/build.gradle.kts` is the reference for ticket 07.
+- Measured results:
+  - **Shape A:** 44 mutations, 42 killed, 2 survived, about 4.5 s. Survivor `(Reassembly.kt:94) charged > 0 → > 1` is equivalent.
+  - **Shape B:** 34 mutations, 21 killed, 13 survived, 20.5 s (against 27.5 s for the normal Android host suite). This needed temporary `// mutflow:ignore` comments.
+  - Without those comments, mutants at `MeshLink.kt:364` and `MeshLink.kt:369` spin the `runTest` scheduler. mutflow then aborts the JVM and the remaining mutations are never tested.
+- Installer probe:
+  - Command: `./bootstrap.sh install <worktree> --kmp --module :meshlink-core`.
+  - Result: `could not resolve a Kotlin JVM or Multiplatform plugin pin`.
+  - Source: `.mutation-testing/bootstrap-mutation-testing.sh:231`.
+  - Cause: MeshLink applies Kotlin through `build-logic` convention plugins, so the module build has no Kotlin version pin.
+- MeshLink enables the configuration cache globally (`gradle.properties:2`). `mutationResults` and `prepareMutationResults` are not compatible (`.mutation-testing/mutation-results.gradle.kts:23-60`).
+- Prior upstream analysis: `../mutflow-kmp-upstream-review/research/01-kmp-dependency-variant-resolution.md`, §3–§4. It contains the drafted discussion issue for U1. Reuse it and do not duplicate it.
+
+## Upstream code anchors (mutflow `v1.7.1`)
+
+| Concern | Location |
+|---|---|
+| commonMain/commonTest dependency wiring before the `enabled` check | `mutflow-gradle-plugin/.../MutflowKmpSupport.kt:54-73` |
+| Target handling: JVM and Native only | `MutflowKmpSupport.kt:80-86`; plugin ids `MutflowGradlePlugin.kt:126,131` |
+| Thread-keyed sessions | `mutflow-runtime/.../MutFlow.kt:36,129,173` |
+| Rationale: no ThreadLocal, test thread only | `DESIGN.md:837,865` |
+| JVM abort after the grace period | `mutflow-runtime/.../MutFlowSession.kt:417`; `terminateProcess` in `MutFlowPlatform.jvm.kt:116` |
+| Comment-only suppression | `mutflow-compiler-plugin/.../MutflowIrTransformer.kt:205,909` |
+| Test-class detection | `mutflow-compiler-plugin/.../TestClassAnnotator.kt` |
+| JUnit 4 `wrapTestMethods` and Robolectric recipe | `README.md:211-221` |
+| Android local tests and Apple targets out of scope | `DESIGN-MULTIPLATFORM.md:226,229`; `README.md:694-716` |
+
+Upstream rule (`CONTRIBUTING.md`): open a discussion issue before any
+behavior change. Documentation fixes may go straight to a PR. Opening an
+upstream issue or PR needs explicit owner approval.
+
+## Order
+
+```
+01 fixture ─┬─ 02 installer ── 03 gated KMP mode ──┬─ 07 aggregate module ── 12 MeshLink acceptance
+            ├─ 04 config cache ─────────────────────┤
+            ├─ 05 aborted-run reporting ────────────┤
+            └─ 06 equivalent mutants ───────────────┘
+08 agent guidance (coroutines, Robolectric, Cucumber)  after 05 and 06
+09 Robolectric runner template                         after 01
+10 capability matrix + upstream monitor                independent
+11 adapter parity check for new options                after 02 and 06
+U1–U7 upstream discussion drafts                       independent; owner opens them
+```
+
+## Tickets
+
+| # | Title | Type | Status |
+|---|---|---|---|
+| 01 | Convention-plugin KMP fixture | task | ready-for-agent |
+| 02 | Installer works with build-logic convention plugins | task | ready-for-agent |
+| 03 | Gated KMP install mode | task | ready-for-agent |
+| 04 | Configuration-cache compatible `mutationResults` | task | ready-for-agent |
+| 05 | Report aborted runs as execution gaps | task | ready-for-agent |
+| 06 | Equivalent-mutant classification | task | ready-for-human |
+| 07 | Aggregate JVM mutation module generator | task | ready-for-human |
+| 08 | Agent guidance: coroutines, Robolectric, generated tests | docs | ready-for-agent |
+| 09 | Robolectric runner template | task | ready-for-agent |
+| 10 | Capability matrix and upstream feature tracking | task | ready-for-agent |
+| 11 | Adapter parity for new options | task | ready-for-agent |
+| 12 | MeshLink acceptance run | research | ready-for-human |
+| U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |
+| U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | ready-for-human |
+| U3 | Upstream: resume after a hang abort | upstream-proposal | ready-for-human |
+| U4 | Upstream: exclusions in build config | upstream-proposal | ready-for-human |
+| U5 | Upstream: Android KMP library host-test target | upstream-proposal | ready-for-human |
+| U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | ready-for-human |
+| U7 | Upstream: Apple simulator artifacts (offer Mac CI) | upstream-proposal | ready-for-human |
+
+## Rules for implementers
+
+- Follow `AGENTS.md`. Keep the OMP (`.omp/`) and Copilot (`.github/`) adapters aligned in the same change.
+- Keep the `mutation-results.json` contract stable. Only add optional fields. A breaking change needs a schema version bump and an ADR.
+- Pin the latest stable versions, and verify them online at implementation time.
+- Each ticket ships its proof command in `scripts/` and runs it in `.github/workflows/ci.yml`.
+- Use a feature branch, Conventional Commits, and a PR only with owner approval.
+
+## Not yet specified
+
+- **Ticket 07:** generate the aggregate module, or document it as a recipe only. Owner decision.
+- **Ticket 06:** equivalent mutants live in a toolkit file, or wait for U4. Owner decision.
+- **U5:** does a KMP Android target resolve mutflow's `jvm` variant? Not verified. Check it in ticket 01's fixture before filing U5.
