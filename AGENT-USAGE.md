@@ -44,6 +44,10 @@ before executing it. Install and update require Python 3.10 or newer:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module
 # For a plain JVM project that uses JUnit 4:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --junit4
+# Preview build changes without writing:
+"/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module --print-snippet
+# Override Kotlin when a convention plugin does not expose a catalog pin:
+"/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module --kotlin-version 2.4.21
 ```
 
 Preflight: compatible Kotlin plugin pin (direct or through the default

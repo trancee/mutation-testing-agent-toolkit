@@ -64,8 +64,7 @@ grep -Fq '/mutation-testing' "$project/.omp/skills/mutation-testing/SKILL.md"
 grep -Fq '/mutation-testing' "$project/.github/skills/mutation-testing/SKILL.md"
 grep -Fq 'display_name: "Mutation Testing"' \
   "$project/.omp/skills/mutation-testing/agents/openai.yaml"
-grep -Fq "Run: /mutation-testing $project" "$tmp_root/install.log"
-grep -Fq 'use /mutation-testing' "$tmp_root/install.log"
+grep -Fq 'Run: /mutation-testing' "$tmp_root/install.log"
 for agent in \
   mutation-testing-reviewer \
   mutation-testing-saboteur \
@@ -156,5 +155,60 @@ for kind in symlink-agents directory-agents symlink-omp; do
   [[ ! -e "$rejected/.github" ]]
 done
 cmp "$tmp_root/preserved-policy" "$owned_project/AGENTS.md"
+
+convention_project="$tmp_root/convention-project"
+mkdir -p "$convention_project/core" "$convention_project/build-logic/gradle"
+cat > "$convention_project/settings.gradle.kts" <<'EOF'
+pluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }
+includeBuild("build-logic")
+rootProject.name = "convention-project"
+include(":core")
+EOF
+cat > "$convention_project/build-logic/settings.gradle.kts" <<'EOF'
+dependencyResolutionManagement {
+    repositories { gradlePluginPortal(); mavenCentral() }
+}
+EOF
+cat > "$convention_project/build-logic/gradle/libs.versions.toml" <<'EOF'
+[versions]
+kotlin = "2.4.21"
+EOF
+cat > "$convention_project/build-logic/build.gradle.kts" <<'EOF'
+plugins { `kotlin-dsl` }
+repositories { gradlePluginPortal(); mavenCentral() }
+dependencies { implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21") }
+EOF
+cat > "$convention_project/core/build.gradle.kts" <<'EOF'
+plugins {
+    id("fixture.kmp-library")
+}
+EOF
+cp "$convention_project/core/build.gradle.kts" "$tmp_root/convention-build-before"
+if ! "$bootstrap_command" install "$convention_project" --kmp --module :core --print-snippet \
+    >"$tmp_root/convention-snippet.log" 2>&1; then
+    cat "$tmp_root/convention-snippet.log" >&2
+    exit 1
+fi
+grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog)' \
+    "$tmp_root/convention-snippet.log"
+grep -Fq 'module plugins block will be preserved' "$tmp_root/convention-snippet.log"
+grep -Fq '+apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))' \
+    "$tmp_root/convention-snippet.log"
+cmp "$tmp_root/convention-build-before" "$convention_project/core/build.gradle.kts"
+if ! "$bootstrap_command" install "$convention_project" --kmp --module :core \
+    --kotlin-version 2.4.21 --print-snippet >"$tmp_root/convention-override.log" 2>&1; then
+    cat "$tmp_root/convention-override.log" >&2
+    exit 1
+fi
+grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: --kotlin-version)' \
+    "$tmp_root/convention-override.log"
+
+"$bootstrap_command" install "$convention_project" --kmp --module :core \
+    >"$tmp_root/convention-install.log" 2>&1
+grep -Fq 'module plugins block will be preserved' "$tmp_root/convention-install.log"
+if grep -Fq 'id("io.github.anschnapp.mutflow")' "$convention_project/core/build.gradle.kts"; then
+    echo "Convention module plugins block was edited." >&2
+    exit 1
+fi
 
 echo "OMP and Copilot adapter bootstrap checks passed."

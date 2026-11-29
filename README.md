@@ -40,6 +40,8 @@ update commands.
 For KMP JVM projects, append `--kmp` and select a subproject with
 `--module :module` when needed. For a plain JVM project already using JUnit 4,
 append `--junit4`. See [manual setup](docs/how-to/manual-setup.md).
+If Kotlin is supplied by an included build convention plugin, use
+`--kotlin-version 2.4.21` or preview changes with `--print-snippet`.
 
 The installer configures Gradle and installs both client adapters. It does not
 annotate your source files. Choose a client from the target project:

@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 ---
 
@@ -35,3 +35,6 @@ Blocked by: 01
 - [ ] `README.md` install section, `docs/how-to/manual-setup.md` and `AGENT-USAGE.md` document the new flag and order.
 
 ## Comments
+
+- Implemented catalog and Gradle pin resolution, `--kotlin-version`, convention-plugin detection, and `--print-snippet`.
+- Verified the convention fixture in a temporary copy: install succeeds and preserves `:core/build.gradle.kts` plugin declarations.

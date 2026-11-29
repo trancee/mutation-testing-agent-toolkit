@@ -3,14 +3,16 @@
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures/kmp-convention"
 
 EXPECTED_RESULTS = {
-    "installer-convention-plugin-pin": "blocked by ticket 02",
+    "installer-convention-plugin-pin": "passes ticket 02",
     "configuration-cache-mutation-results": "blocked by ticket 04",
 }
 
@@ -78,25 +80,30 @@ def main() -> None:
     if "kotlinx-coroutines-core" not in module_texts:
         raise AssertionError("Coroutines dependency missing from published Gradle metadata")
 
-    installer = run([
-        str(ROOT / "bootstrap.sh"),
-        "install",
-        str(FIXTURE),
-        "--kmp",
-        "--module",
-        ":core",
-    ], expect_success=False)
-    if "could not resolve a Kotlin JVM or Multiplatform plugin pin" not in installer.stdout:
-        raise AssertionError(
-            "Ticket 02 is no longer blocked as expected; update the fixture test.\n"
-            + installer.stdout
-        )
+    with tempfile.TemporaryDirectory(prefix="kmp-convention-install-") as temporary:
+        installed_fixture = Path(temporary) / "kmp-convention"
+        shutil.copytree(FIXTURE, installed_fixture)
+        installer = run([
+            str(ROOT / "bootstrap.sh"),
+            "install",
+            str(installed_fixture),
+            "--kmp",
+            "--module",
+            ":core",
+        ])
+        if "Resolved Kotlin plugin pin: 2.4.21" not in installer.stdout:
+            raise AssertionError(installer.stdout)
+        if "module plugins block will be preserved" not in installer.stdout:
+            raise AssertionError(installer.stdout)
+        core_build = (installed_fixture / "core/build.gradle.kts").read_text()
+        if 'id("io.github.anschnapp.mutflow")' in core_build:
+            raise AssertionError("Convention module plugins block was edited:\n" + core_build)
 
     print("KMP convention fixture build passed.")
     print("Named expected results:")
     for name, status in EXPECTED_RESULTS.items():
         print(f"- {name}: {status}")
-    print("Installer red state recorded: bootstrap-mutation-testing.sh convention-plugin pin.")
+    print("Installer convention-plugin state passed: Kotlin catalog resolved and module plugins preserved.")
 
 
 if __name__ == "__main__":
