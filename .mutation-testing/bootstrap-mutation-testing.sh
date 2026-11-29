@@ -525,6 +525,7 @@ contains_line() {
 EDIT_NOTES=()
 SETTINGS_FILE="$PROJECT_PATH/settings.gradle.kts"
 SETTINGS_EXISTS=0
+SETTINGS_SKIPPED=0
 SETTINGS_CURRENT=""
 SETTINGS_NEW=""
 MODULE_CURRENT=""
@@ -541,6 +542,7 @@ render_settings() {
     fi
     SETTINGS_NEW="$SETTINGS_CURRENT"
     if [[ "$SETTINGS_EXISTS" == "0" && -f "$PROJECT_PATH/settings.gradle" ]]; then
+        SETTINGS_SKIPPED=1
         EDIT_NOTES+=("Existing Groovy settings.gradle — skipping Kotlin settings updates")
     elif [[ "$SETTINGS_EXISTS" == "0" ]]; then
         if [[ "$IS_KMP" == "1" ]]; then
@@ -737,7 +739,9 @@ write_edit() {
 }
 
 print_gradle_edits() {
-    print_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
+    if [[ "$SETTINGS_SKIPPED" == "0" ]]; then
+        print_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
+    fi
     if [[ "$GATED" == "1" && ! "$root_build" -ef "$build_file" ]]; then
         print_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
     fi
@@ -780,7 +784,9 @@ python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}"
 # --- Write the rendered Gradle edits ---
 echo ""
 echo "Configuring Gradle build files..."
-write_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
+if [[ "$SETTINGS_SKIPPED" == "0" ]]; then
+    write_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
+fi
 if [[ "$GATED" == "1" && ! "$root_build" -ef "$build_file" ]]; then
     write_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
 fi

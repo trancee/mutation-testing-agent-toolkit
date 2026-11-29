@@ -497,4 +497,20 @@ PATH="$stub_bin:$PATH" STUB_GRADLE_VERSION=2.4.21 preview_then_install "$gradle_
 grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: Gradle dependencyInsight kotlinCompilerClasspath)' \
   "$tmp_root/gradle-fallback-install.log"
 
+groovy_settings="$tmp_root/groovy-settings"
+write_minimal_project "$groovy_settings"
+printf '%s\n' "rootProject.name = 'groovy-settings'" > "$groovy_settings/settings.gradle"
+preview_then_install "$groovy_settings" groovy-settings
+if grep -Fq 'settings.gradle.kts' "$tmp_root/groovy-settings-preview.diff"; then
+  echo "Preview created settings.gradle.kts next to a Groovy settings.gradle." >&2
+  exit 1
+fi
+[[ ! -e "$groovy_settings/settings.gradle.kts" ]]
+grep -Fq 'Existing Groovy settings.gradle — skipping Kotlin settings updates' \
+  "$tmp_root/groovy-settings-install.log"
+snapshot_tree "$groovy_settings" > "$tmp_root/groovy-settings-first.tree"
+"$bootstrap_command" install "$groovy_settings" >"$tmp_root/groovy-settings-reinstall.log" 2>&1
+snapshot_tree "$groovy_settings" > "$tmp_root/groovy-settings-second.tree"
+cmp "$tmp_root/groovy-settings-first.tree" "$tmp_root/groovy-settings-second.tree"
+
 echo "OMP and Copilot adapter bootstrap checks passed."
