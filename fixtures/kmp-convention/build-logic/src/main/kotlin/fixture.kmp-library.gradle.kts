@@ -6,6 +6,7 @@ plugins {
 group = "fixture"
 version = "1.0.0"
 
+val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 val androidEnabled = providers.gradleProperty("fixture.android").getOrElse("true").toBoolean()
 val hangFixture = providers.gradleProperty("fixture.hang").getOrElse("false").toBoolean()
 if (androidEnabled) {
@@ -19,11 +20,11 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+            implementation(libs.findLibrary("kotlinx-coroutines-core").get())
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+            implementation(libs.findLibrary("kotlinx-coroutines-test").get())
         }
         if (hangFixture) {
             named("commonMain") { kotlin.srcDir("src/hangFixture/main") }
