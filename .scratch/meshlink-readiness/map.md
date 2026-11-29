@@ -81,7 +81,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 06 | Equivalent-mutant classification | task | ready-for-human |
 | 07 | Aggregate JVM mutation module generator | task | ready-for-human |
 | 08 | Agent guidance: coroutines, Robolectric, generated tests | docs | ready-for-agent |
-| 09 | Robolectric runner template | task | ready-for-agent |
+| 09 | Robolectric runner template (approved JVM companion scope; Android host tests remain unsupported) | task | resolved |
 | 10 | Capability matrix and upstream feature tracking | task | resolved |
 | 11 | Adapter parity for new options | task | ready-for-agent |
 | 12 | MeshLink acceptance run | research | ready-for-human |

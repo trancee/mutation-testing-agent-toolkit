@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 ---
 
@@ -16,19 +16,30 @@ Every Android team would write it again. The `--junit4` install path doesn't shi
 
 ## Behaviour
 
+The owner approved a **plain Kotlin/JVM companion** instead of the original
+Android host-test scope: MutFlow `1.7.1` does not instrument Android host-test
+compilations. The companion must already have working Robolectric dependencies
+and runtime configuration. This does not resolve upstream Android support.
+
 - `./bootstrap.sh install … --junit4 --robolectric` copies a runner template into the module's test sources
   (`MutFlowRobolectricTestRunner.kt`), pinned to the installed mutflow and Robolectric versions. The
   sandbox exclusion goes through Robolectric's supported API; find the current API online for the pinned version and cite it.
-- `test-saboteur` uses `@RunWith(MutFlowRobolectricTestRunner::class)` for classes that use
-  `@RunWith(AndroidJUnit4::class)` or `RobolectricTestRunner`.
+- `test-saboteur` uses `@RunWith(MutFlowRobolectricTestRunner::class)` for
+  prepared companion tests, without changing Android host-test classes.
 - Document that Robolectric's sandbox thread is why the thread-keyed session needs the runner.
 
 ## Acceptance
 
-- [ ] An Android fixture (plain AGP module or the fixture's Android KMP target, whichever ticket 01 found to work)
-      with one Robolectric test and one mutated `@MutationTarget` class gives a killed and a surviving mutation in
-      `mutation-results.json`.
-- [ ] Without `-Pmutflow` the same test runs under plain `AndroidJUnit4`.
-- [ ] `scripts/check-upstream.py` flags changes to `MutFlowRun`'s public signature (see ticket 10).
+- [x] A plain JVM companion fixture produces killed and surviving mutations in
+      `mutation-results.json` and separately runs an ordinary
+      `RobolectricTestRunner` test. This replaces, not satisfies, the original
+      Android fixture and `AndroidJUnit4` acceptance criteria.
+- [x] `scripts/check-upstream.py` flags relevant `MutFlowRun` public signature
+      changes (see ticket 10).
 
 ## Comments
+
+Proof: `python3 scripts/test-robolectric-integration.py` exercises SDK 33,
+the session guard, multi-SDK rejection, and timeout budget, and runs in CI.
+See `docs/how-to/robolectric-jvm-companion.md` for setup, sandbox threading,
+the single-variant restriction, and tested version limitations.

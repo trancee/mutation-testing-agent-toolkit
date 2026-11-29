@@ -39,6 +39,8 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
 """)
         self.write("sample/buildSrc/build.gradle.kts",
                    (self.root / ".mutation-testing/mutation-results-src/build.gradle.kts").read_text())
+        self.write("fixtures/robolectric-jvm/build.gradle.kts",
+                   'testImplementation("org.robolectric:robolectric:4.18.1")\n')
         self.write(".mutation-testing/bootstrap-mutation-testing.sh",
                    'REQUIRED_KOTLIN_VERSION="2.4.21"\n# mutflow preflight pin: 1\\.7\\.1\n')
         for path in [".github/workflows/ci.yml", "scripts/test-bootstrap-copilot.sh",
@@ -53,6 +55,13 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         self.latest_mutflow_junit4 = "1.7.1"
         self.latest_junit4 = "4.13.2"
         self.latest_serialization = "1.13.0"
+        self.latest_robolectric = "4.18.1"
+        self.runner_source = """class MutFlowRun(private val testClass: Class<*>) {
+    val wrapTestMethods: Boolean = true
+    fun wrap(inner: Statement): Statement = inner
+    fun budget(testId: String, inner: Statement): Statement = inner
+    fun run(notifier: RunNotifier, runOnce: (RunNotifier) -> Unit) {}
+}"""
         self.changelog = "## [1.8.0]\n### Added\n- An unrelated improvement.\n"
 
     def write(self, path, text):
@@ -69,6 +78,7 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
                 "junit-jupiter-api": ["6.1.3", "6.2.0-M1"],
                 "junit/junit": [self.latest_junit4, "4.14-Beta1"],
                 "kotlinx-serialization-json": [self.latest_serialization, "1.13.0-RC"],
+                "robolectric": [self.latest_robolectric, "4.19-beta-1"],
             }
             values = next(values for key, values in versions.items() if key in url)
             return "<metadata><versioning><versions>" + "".join(
@@ -78,6 +88,8 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
             return f"kotlinVersion={self.compiler}\n"
         if url.endswith("/CHANGELOG.md"):
             return self.changelog
+        if url.endswith("/MutFlowRun.kt"):
+            return self.runner_source
         return json.dumps({
             "status": self.status,
             "html_url": "https://example.test/compare",
@@ -123,6 +135,24 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         self.latest_serialization = "1.14.0"
         with self.assertRaises(SystemExit):
             self.check()
+
+    def test_new_stable_robolectric_release_requires_review(self):
+        self.latest_robolectric = "4.19"
+        with self.assertRaises(SystemExit):
+            self.check()
+
+    def test_changed_mutflow_runner_signature_requires_review(self):
+        self.runner_source = self.runner_source.replace(
+            "fun budget(testId: String, inner: Statement)",
+            "fun budget(inner: Statement)",
+        )
+        errors = io.StringIO()
+        with patch.object(CHECKER, "ROOT", self.root), patch.object(CHECKER, "fetch", self.fetch), \
+                patch("sys.argv", ["check-upstream.py"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            with self.assertRaises(SystemExit):
+                CHECKER.main()
+        self.assertIn("MutFlowRun budget signature changed", errors.getvalue())
 
     def test_new_stable_release_requires_review(self):
         self.latest_mutflow = "1.8.0"

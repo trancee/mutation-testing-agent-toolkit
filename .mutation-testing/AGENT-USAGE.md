@@ -40,6 +40,10 @@ MutFlow `1.7.1` baseline, artifacts publish JVM, `linuxX64`, and `mingwX64`, but
 not iOS or Android Native variants; gated runs can still report resolution
 diagnostics. The toolkit does not prune unsupported targets or
 provide Native, Android, or JS execution adapters.
+An installed `--robolectric` runner supports a preconfigured plain JVM
+companion only. Use JUnit 4 `@MutFlowTest(wrapTestMethods = true)`, one SDK
+variant per test method, and no nested `MutFlow.underTest` calls. Android
+host-test mutation execution remains unsupported.
 
 ## Execute
 
@@ -61,7 +65,8 @@ multi-module setup, keep the configured module path explicit:
 
 `mutationTest.includes` selects whole test classes; production mutation targets
 are a separate setting. Plain JVM uses `test` with the module's configured
-JUnit 4 or 6 engine; JUnit 4 test classes use `@RunWith(MutFlowRunner::class)`.
+JUnit 4 or 6 engine; JUnit 4 test classes use `@RunWith(MutFlowRunner::class)`, or the installed
+`MutFlowRobolectricTestRunner` for whole-test Robolectric companion wrappers.
 KMP uses dedicated `mutflow<Target>Test` JVM tasks, generated JUnit 6
 integration, and plain `kotlin.test` common tests.
 Keep Gradle invocations sharing build/report paths sequential.

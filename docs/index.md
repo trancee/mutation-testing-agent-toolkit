@@ -11,6 +11,7 @@
 | Set up Gradle manually without the root installer command | [How-to: Manual Gradle setup](how-to/manual-setup.md) |
 | Safely update an existing toolkit installation | [How-to: Update an installation](how-to/update-installation.md) |
 | Use the native GitHub Copilot CLI adapter | [How-to: Use mutation testing with Copilot CLI](how-to/use-with-copilot.md) |
+| Mutation-test Robolectric tests in a JVM companion | [How-to: Robolectric JVM companion](how-to/robolectric-jvm-companion.md) |
 | Run mutation testing in GitHub Actions | [How-to: Run mutation testing in GitHub Actions](how-to/run-in-github-actions.md) |
 
 ## Command reference

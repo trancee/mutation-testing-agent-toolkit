@@ -20,6 +20,7 @@ ARTIFACTS = {
     "junit": "org/junit/jupiter/junit-jupiter-api",
     "junit4": "junit/junit",
     "serialization": "org/jetbrains/kotlinx/kotlinx-serialization-json",
+    "robolectric": "org/robolectric/robolectric",
 }
 PATTERNS = {
     "mutflow": r'id\("io\.github\.anschnapp\.mutflow"\) version "([^"]+)"',
@@ -28,6 +29,14 @@ PATTERNS = {
     "junit": r'org\.junit\.(?:jupiter|platform):[^:"]+:([^"]+)"',
     "junit4": r'junit:junit:([^:"]+)',
     "serialization": r'org\.jetbrains\.kotlinx:kotlinx-serialization-json:([^"]+)"',
+    "robolectric": r'org\.robolectric:robolectric:([^"]+)"',
+}
+MUTFLOW_RUN_API = {
+    "constructor": r"(?m)^class MutFlowRun\(private val testClass: Class<\*>\)",
+    "wrapTestMethods": r"(?m)^\s{4}val wrapTestMethods: Boolean\b",
+    "wrap": r"(?m)^\s{4}fun wrap\(inner: Statement\): Statement\b",
+    "budget": r"(?m)^\s{4}fun budget\(testId: String, inner: Statement\): Statement\b",
+    "run": r"(?m)^\s{4}fun run\(notifier: RunNotifier, runOnce: \(RunNotifier\) -> Unit\)",
 }
 TESTED_MUTFLOW_KOTLIN_PAIRS = {
     # Exact (MutFlow, upstream Kotlin, toolkit Kotlin) tuples covered by live integration.
@@ -116,9 +125,10 @@ def main() -> None:
     errors = []
     sample = (ROOT / "sample/build.gradle.kts").read_text()
     template = (ROOT / ".mutation-testing/mutation-results-src/build.gradle.kts").read_text()
+    robolectric_fixture = (ROOT / "fixtures/robolectric-jvm/build.gradle.kts").read_text()
     pins = {}
     for name, pattern in PATTERNS.items():
-        matches = re.findall(pattern, sample + template)
+        matches = re.findall(pattern, sample + template + robolectric_fixture)
         if not matches or len(set(matches)) != 1:
             errors.append(f"Inconsistent or missing canonical {name} pins: {matches}")
         else:
@@ -129,6 +139,7 @@ def main() -> None:
         ROOT / ".github/workflows/ci.yml",
         ROOT / "scripts/test-bootstrap-copilot.sh",
         ROOT / "scripts/test-mutflow-integration.py",
+        ROOT / "fixtures/robolectric-jvm/build.gradle.kts",
     ]
     paths += list((ROOT / "docs").rglob("*.md"))
     for path in paths:
@@ -189,6 +200,13 @@ def main() -> None:
             else:
                 print("- No watched keywords or issue references in newer release sections.")
         version = pins["mutflow"]
+        runner_source = fetch(
+            f"https://raw.githubusercontent.com/anschnapp/mutflow/v{version}/"
+            "mutflow-junit4/src/main/kotlin/io/github/anschnapp/mutflow/junit4/MutFlowRun.kt"
+        )
+        for name, pattern in MUTFLOW_RUN_API.items():
+            if not re.search(pattern, runner_source):
+                errors.append(f"mutflow {version} MutFlowRun {name} signature changed; review the Robolectric runner")
         upstream = fetch(f"https://raw.githubusercontent.com/anschnapp/mutflow/v{version}/gradle.properties")
         compiler = re.search(r"^kotlinVersion=(.+)$", upstream, re.MULTILINE)
         upstream_compiler = compiler.group(1).strip() if compiler else None

@@ -28,13 +28,19 @@ mode.
      `io.github.anschnapp.mutflow.junit4`. Use that package's optional
      `@MutFlowTest` only when a per-class run budget is needed; never use the
      JUnit 6 annotation on a JUnit 4 class.
+   - Robolectric in a configured plain JVM companion: use
+     `@RunWith(MutFlowRobolectricTestRunner::class)` and the JUnit 4
+     `@MutFlowTest(wrapTestMethods = true)`. Select one SDK variant per test
+     method; do not add `MutFlow.underTest` inside whole-test wrappers.
+     Preserve Android host-test classes and other custom runners; do not claim
+     Android host-test mutation support.
    - KMP common tests: keep plain `kotlin.test`; mutflow synthesizes its JVM
      JUnit 6 integration. Never add JUnit imports to common code.
    For top-level functions, use `@file:MutationTarget`; nested classes are
-   targeted independently. Do not replace an existing custom JUnit 4 runner;
+   targeted independently. Do not replace other custom JUnit 4 runners;
    report it for manual adaptation.
 3. Wrap calls under test with `MutFlow.underTest { }` while preserving existing
-   assertions.
+   assertions, except Robolectric tests wrapped whole as above.
 4. Add `// mutflow:ignore` or `@SuppressMutations` only for code that the
    project's conventions identify as noise.
 5. Configure the mutflow Gradle plugin and selected integration using the
@@ -45,8 +51,9 @@ mode.
 7. For plain JVM/JUnit 6, set `@MutFlowTest(maxRuns = 11)` for quick mode and
    `@MutFlowTest(maxRuns = 31)` for standard mode; `maxRuns` includes baseline.
    For JUnit 4, use the same limits with `@MutFlowTest` from the `junit4`
-   package alongside `@RunWith(MutFlowRunner::class)`. Omit `maxRuns` for deep
-   mode and preserve existing annotation arguments. For KMP, configure DSL
+   package alongside the selected runner. Omit `maxRuns` for deep
+   mode and preserve existing annotation arguments, including Robolectric's
+   `wrapTestMethods = true`. For KMP, configure DSL
    `maxMutationRuns = 10`, `30`, or `Int.MAX_VALUE`; it excludes baseline.
    Check and report `MUTFLOW_MAX_RUNS` overrides rather than silently ignoring
    them.
