@@ -153,6 +153,57 @@ zero untested mutations, zero gaps, and a successful build. The report's
 identities use `example.DecisionTest::boundary()`. The Markdown summary shows
 the same totals and the resulting score.
 
+## Step 6: Aggregate a library without a JVM target
+
+Many KMP libraries have no `jvm()` target because their tests run on Android
+or iOS. Adding one would change what they publish. Instead we'll generate a
+separate `:mutation` module that compiles their common code for the JVM only
+during mutation runs. We'll use the toolkit's convention-plugin fixture, which
+needs a Java 21 toolchain:
+
+```bash
+cp -R "$MUTATION_TOOLKIT_DIR/fixtures/kmp-convention" ../aggregate-tutorial
+cd ../aggregate-tutorial
+"$MUTATION_TOOLKIT_DIR/bootstrap.sh" aggregate . --modules :core \
+  --main-dependency org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0 \
+  --test-dependency org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0
+```
+
+The command writes `mutation/build.gradle.kts`, gates its `include` in
+`settings.gradle.kts`, and installs the toolkit in gated mode. In
+`mutation/build.gradle.kts`, replace `// Add fully qualified production targets
+here.` with `targets.add("fixture.Core")`.
+
+Create `mutation/src/mutflowTest/kotlin/fixture/MutationWrapper.kt`:
+
+```kotlin
+package fixture
+
+import io.github.anschnapp.mutflow.MutFlow
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class MutationWrapper {
+    @Test
+    fun upper() {
+        assertEquals("large", MutFlow.underTest { Core().classify(LIMIT + 1) })
+    }
+}
+```
+
+Check that ordinary builds do not see the module, then run it:
+
+```bash
+./gradlew -Pfixture.android=false projects --console=plain
+./gradlew -Pfixture.android=false -Pmutflow :mutation:mutationResults --console=plain
+```
+
+The first command lists only `:core`. The second runs the fixture's common
+tests and our wrapper and fails because two boundary mutants in `Core.kt:6`
+survive. `mutation/build/reports/mutation-results.json` records them with zero
+gaps. For every option, see
+[the aggregate module reference](../reference/aggregate-module.md).
+
 ## Continue
 
 For named JVM targets, manual wiring, or module-local tasks, see

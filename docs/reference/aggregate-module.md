@@ -1,0 +1,61 @@
+# Reference: aggregate mutation module
+
+`bootstrap.sh aggregate` generates a gated, unpublished Kotlin Multiplatform
+module named `:mutation`. It has only a `jvm()` target and compiles the common
+sources and tests of the selected modules. Use it when a library has no JVM
+target, for example when its tests run as Android host tests or on iOS. See
+[ADR 0007](../adr/0007-aggregate-kmp-mutation-module.md) for the rationale.
+
+```bash
+./bootstrap.sh aggregate [project-path] --modules :a,:b [options]
+```
+
+## Options
+
+| Option | Repeatable | Value | Effect |
+|--------|------------|-------|--------|
+| `project-path` | No | Gradle root directory; default `.` | Root that contains `settings.gradle.kts`. |
+| `--modules` | Yes, or comma-separated | Gradle paths such as `:core` | Adds each module's `src/commonMain/kotlin` to `commonMain` and `src/commonTest/kotlin`, when present, to `commonTest`. Required. |
+| `--jvm-actuals` | Yes, or comma-separated | `:module:sourceSet`, such as `:core:androidMain` | Adds `src/<sourceSet>/kotlin` to `jvmMain`. The module must be listed in `--modules`. |
+| `--generated-sources` | Yes, or comma-separated | `:module:task=module-relative/dir` | Adds the directory to `commonMain`, built by the named task. |
+| `--native-lib-path` | Yes, or comma-separated | Root-relative or absolute directory | Sets `java.library.path` for the module's test tasks. Absolute paths are host-specific. |
+| `--main-dependency` | Yes, or comma-separated | `group:name[:version]` or `libs.*` accessor | Adds a `commonMain` `implementation` dependency. |
+| `--test-dependency` | Yes, or comma-separated | `group:name[:version]` or `libs.*` accessor | Adds a `commonTest` `implementation` dependency. `kotlin("test")` is always added. |
+| `--kotlin-version` | No | Version such as `2.4.21` | Passed to the gated installer when it cannot resolve a Kotlin pin. |
+| `--print-snippet` | No | — | Prints the generated region and settings block without writing. |
+
+Dependencies, actuals, and generated sources are not inferred. List what the
+aggregated sources need to compile on the JVM.
+
+## Generated files
+
+| Path | Ownership |
+|------|-----------|
+| `mutation/build.gradle.kts`, from the `aggregate-module begin` line to the `aggregate-module end` line | Generator. A checksum detects edits; rerunning the command replaces the region. |
+| `mutation/build.gradle.kts`, after the end marker | User. Preserved on reruns. Holds the gated MutFlow block, `targets`, and other customizations. |
+| `mutation/src/mutflowTest/kotlin/` | User. JVM-only wrapper tests. |
+| `settings.gradle.kts`, the `aggregate-include` block | Generator. Includes `:mutation` only with `-Pmutflow` or `-PmutationTest.enabled=true`. |
+| Root `build.gradle.kts`, `.mutation-testing/`, `buildSrc/`, client adapters | Gated installer, as for `bootstrap.sh install --kmp --gated --module :mutation`. |
+
+## Behavior
+
+| Situation | Result |
+|-----------|--------|
+| Ordinary build, no gate property | `:mutation` is not part of the build and is never published. |
+| `-Pmutflow :mutation:mutationResults` | Runs MutFlow's `mutflowJvmTest` and writes `mutation/build/reports/mutation-results.json`. |
+| A `--jvm-actuals` or `--generated-sources` file imports `android.*`, `dalvik.*`, `platform.*`, or `kotlinx.cinterop.*` | `checkAggregateJvmSources` fails before compilation and names the option and source set to exclude. |
+| Other non-JVM code | The Kotlin compiler fails; the message may not name a source set. |
+| Rerun with an unchanged managed region | Region regenerated; content after the end marker and settings unchanged. |
+| Managed region edited | Stops without writing; move edits below the end marker. |
+| Existing unmanaged `mutation/` directory or `:mutation` reference in settings | Stops without writing. |
+| Gated installer preflight fails | Restores the module and settings and stops. |
+
+## Requirements and limitations
+
+- Kotlin settings (`settings.gradle.kts`); Groovy settings need manual setup.
+- Modules use the default directory mapping (`:a:b` maps to `a/b`).
+- The KMP plugin is declared without a version, so it must already be on the
+  root build classpath. The gated installer adds it with `apply false` when no
+  root pin exists. A root catalog alias for `org.jetbrains.kotlin.multiplatform`
+  is used when present.
+- Common sources compile a second time during mutation runs.

@@ -11,7 +11,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
 PARITY_TOKENS = (
     "--kmp", "--gated", "--junit4", "--robolectric", "--module",
-    "--kotlin-version", "--print-snippet", "-Pmutflow",
+    "--kotlin-version", "--print-snippet", "-Pmutflow", "bootstrap.sh aggregate",
     "executionGaps[].type", "mutations[].classification", "equivalentCount", "abortedRun",
 )
 PARITY_SURFACES = {

@@ -83,7 +83,8 @@ def test_jvm_and_ci(project):
 
 def test_kmp(project):
     source = blocks("docs/tutorials/kmp-jvm-mutation-test.md", "kotlin")
-    assert len(source) == 6, "Update the tutorial harness for the new snippet layout"
+    # The seventh block (aggregate module wrapper) runs in scripts/test-aggregate-module.py.
+    assert len(source) == 7, "Update the tutorial harness for the new snippet layout"
     for name, content in zip(
         ["settings.gradle.kts", "build.gradle.kts", "src/commonMain/kotlin/Decision.kt",
          "src/commonTest/kotlin/DecisionTest.kt"], source[:4],

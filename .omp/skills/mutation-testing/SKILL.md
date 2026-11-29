@@ -19,6 +19,7 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 - The root `bootstrap.sh install` also supports `--kotlin-version` and
   `--print-snippet`; these are installer-only options, not `/mutation-testing`
   setup arguments. Preview with the root command before an approved install.
+- For a KMP library without a JVM target, the toolkit root command `bootstrap.sh aggregate <root> --modules :a,:b` generates a gated, unpublished JVM-only `:mutation` module. It is not a setup argument; run it only with explicit setup approval, then use `--module :mutation` and `-Pmutflow`.
 - `--auto-approve`: Permits additive or assertion-level test changes to be applied. Deleting or consolidating tests always requires explicit approval.
 - `--mode quick`: At most 10 mutation runs per selected test class (`maxRuns=11`, including the baseline for plain JVM; KMP excludes baseline). Skip refactoring — only audit and report.
 - `--mode standard`: (default) At most 30 mutation runs per selected test class (`maxRuns=31`, including the baseline for plain JVM; KMP excludes baseline). Run the full pipeline and provide refactoring suggestions.

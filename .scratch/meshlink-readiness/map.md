@@ -79,7 +79,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 04 | Configuration-cache compatible `mutationResults` | task | resolved |
 | 05 | Report aborted runs as execution gaps | task | resolved |
 | 06 | Equivalent-mutant classification | task | resolved |
-| 07 | Aggregate JVM mutation module generator | task | ready-for-human |
+| 07 | Aggregate JVM mutation module generator | task | resolved |
 | 08 | Agent guidance: coroutines, Robolectric, generated tests | docs | resolved |
 | 09 | Robolectric runner template (approved JVM companion scope; Android host tests remain unsupported) | task | resolved |
 | 10 | Capability matrix and upstream feature tracking | task | resolved |
@@ -103,5 +103,4 @@ U1–U7 upstream discussion drafts                       independent; owner open
 
 ## Not yet specified
 
-- **Ticket 07:** generate the aggregate module, or document it as a recipe only. Owner decision.
 - **U5:** does a KMP Android target resolve mutflow's `jvm` variant? Not verified. Check it in ticket 01's fixture before filing U5.

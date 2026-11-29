@@ -79,6 +79,8 @@ jobs:
         run: python3 scripts/test-mutflow-integration.py
       - name: Verify KMP convention-plugin fixture
         run: python3 scripts/test-kmp-convention-fixture.py
+      - name: Verify generated KMP aggregate mutation module
+        run: python3 scripts/test-aggregate-module.py
       - name: Verify aborted mutation reporting
         run: python3 scripts/test-aborted-run.py
       - name: Verify Robolectric JVM mutation runner
