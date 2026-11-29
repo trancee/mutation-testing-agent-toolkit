@@ -25,6 +25,13 @@ mutflow keeps production compilation clean. During test compilation, it adds
 guarded mutation variants to the test artifact. Each mutation run activates
 one variant, so mutflow does not compile once per mutation.
 
+### Aborted run
+
+An aborted run occurs when a test ignores interruption and MutFlow terminates
+the test JVM. It leaves later work unrecorded. The abort is an execution gap,
+and its identifiable active mutation is a `TimedOut` outcome marked
+`abortedRun`; the mutation score is unavailable.
+
 ### Zombie test
 
 A zombie candidate is a test that appears in no recorded mutation killer set.

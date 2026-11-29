@@ -229,4 +229,30 @@ class MutationResultsSerializerTest {
         assertEquals(1, parsed["mutationsEvaluated"]!!.jsonPrimitive.int)
         assertEquals(1, parsed["gaps"]!!.jsonPrimitive.int)
     }
+
+    @Test
+    fun `aborted mutation uses additive schema two fields`() {
+        val mutation = MutationResult(
+            "Queue.kt:8", "isEmpty()", "!isEmpty()", MutationResultType.TimedOut,
+            testClass = "example.QueueTest", abortedRun = true,
+        )
+        val gap = ExecutionGap(
+            type = "ABORTED", testClass = "example.QueueTest", test = "loop()",
+            mutation = "(Queue.kt:8) isEmpty() → !isEmpty()", remainingUntested = 2,
+        )
+        val result = MutationResultsParser.assembleResults(
+            listOf(mutation), emptyList(), gaps = listOf(gap), discoveredMutations = 3,
+        )
+
+        val json = testJson.parseToJsonElement(MutationResultsSerializer.toJson(result)).jsonObject
+
+        assertEquals(2, json["schemaVersion"]!!.jsonPrimitive.int)
+        assertEquals(JsonNull, json["mutationScore"])
+        val outcome = json["mutations"]!!.jsonArray.single().jsonObject
+        assertEquals("TimedOut", outcome["result"]!!.jsonPrimitive.content)
+        assertEquals("true", outcome["abortedRun"]!!.jsonPrimitive.content)
+        val failure = json["executionGaps"]!!.jsonArray.single().jsonObject
+        assertEquals("ABORTED", failure["type"]!!.jsonPrimitive.content)
+        assertEquals(2, failure["remainingUntested"]!!.jsonPrimitive.int)
+    }
 }

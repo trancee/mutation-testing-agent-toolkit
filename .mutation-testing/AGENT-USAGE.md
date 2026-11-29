@@ -83,6 +83,10 @@ Report: `<module>/build/reports/mutation-results.json`. Require schema 2:
 - Discovered totals equal evaluated plus untested mutations; budget-limited
   scores cover only evaluated outcomes.
 - Any execution gap or zero evaluations makes score/interval unavailable.
+- A terminated test JVM produces an `ABORTED` gap when its diagnostic is
+  captured. Preserve partial console output, any XML, and the current
+  `build/test-results/mutation-output/` logs; `abortedRun` identifies its
+  timed-out mutation when available. Counts may be incomplete.
 - Strict survivor/timeouts may fail Gradle while retaining a complete report.
 - Ordinary/baseline failures invalidate quality. Compilation/configuration/
   discovery failure may produce no report; old JSON is not current evidence.

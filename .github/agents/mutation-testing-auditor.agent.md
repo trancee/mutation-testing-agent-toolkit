@@ -31,6 +31,12 @@ and relevant source. Do not modify files or run tests.
 - More than three mock calls is a toolkit-specific review heuristic, not proof
   of a weak test. Report over-mocking only with source evidence and context.
 - Preserve every execution gap with type, reason, and exit status.
+- Report `ABORTED` gaps first, including `test`, `mutation`,
+  `remainingUntested`, and any `abortedRun` timeout. The score remains null.
+  Recommend reviewing `// mutflow:ignore` only when justified, a JVM-only
+  wrapper with a cooperative `withTimeout` inside `MutFlow.underTest`, or a
+  class-level `excludeTargets` rerun. The latter is coarse; per-mutation
+  exclusions and resuming need upstream support.
 
 Return a structured report with totals, score, quality band, confidence,
 confidence interval, survivors, timed-out mutations, gaps, zombie candidates,

@@ -93,6 +93,11 @@ ROLES = {
                 r"Report execution gaps separately; never classify a gap as a surviving mutation",
                 r"Do not\s+classify a gap as a surviving mutation",
             ),
+            Contract(
+                "preserves aborted-run evidence",
+                r"`ABORTED`.*partial console output.*JUnit XML.*mutation-output",
+                r"`ABORTED`.*partial console output.*JUnit XML.*mutation-output",
+            ),
         ),
     ),
     "auditor": Role(
@@ -118,6 +123,11 @@ ROLES = {
                 "keeps timed-out mutations distinct from execution gaps",
                 r"`TimedOut` is NOT a gap",
                 r"Preserve `Killed`, `Survived`, and `TimedOut` as distinct results",
+            ),
+            Contract(
+                "prioritizes aborted-run details",
+                r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
+                r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
             ),
         ),
     ),

@@ -79,6 +79,11 @@ The mutated operator or value, e.g. `>=`, `1`, `101`, `||`.
 
 One of `Killed`, `Survived`, `TimedOut`.
 
+### mutations[].abortedRun
+
+`true` for the identifiable mutation active when MutFlow terminated the test
+JVM; otherwise `null`. Its result remains `TimedOut`.
+
 ### mutations[].killedByTest
 
 Class-qualified name of the first test that caught the mutation. `null` if the
@@ -93,7 +98,7 @@ evidence.
 
 ### executionGaps[].type
 
-One of `NO_OUTPUT`, `PARTIAL_RUN`, `TEST_FAILURE`, `COMPILATION_FAILURE`, `BACKSTOP_TIMEOUT`,
+One of `NO_OUTPUT`, `PARTIAL_RUN`, `TEST_FAILURE`, `ABORTED`, `COMPILATION_FAILURE`, `BACKSTOP_TIMEOUT`,
 or `IR_TRANSFORMATION_ERROR`. The current task/parser-produced types are
 described below.
 
@@ -113,6 +118,12 @@ Optional source location associated with the gap.
 
 Gradle process exit code when the gap occurred, if available.
 
+### executionGaps[].test, mutation, remainingUntested
+
+For `ABORTED`, the test ID and mutation display name are strings when available.
+`remainingUntested` is the summary count, or the discovered variants minus
+activated mutations when those counts are captured; otherwise it is `null`.
+
 ### execution gap types
 
 The task emits `NO_OUTPUT` for missing reports or missing mutation output,
@@ -121,6 +132,14 @@ or discovered/tested/remaining counters are missing or inconsistent,
 and `TEST_FAILURE` for ordinary/baseline XML failures. Strict survivors and
 mutation timeouts remain outcomes, not gaps. All gaps invalidate aggregate
 scores and Wilson intervals.
+
+`ABORTED` means the worker JVM exited after a test failed to stop on
+interruption. A finalizer reads the current test-output log and writes partial
+JSON and Markdown while Gradle exits nonzero. The log lives under
+`build/test-results/mutation-output/`; JUnit XML may be incomplete or absent.
+Unreported completed mutations cannot be reconstructed, so aggregate counts
+in a recovered report are incomplete. If no abort diagnostic is captured,
+recovery cannot identify an abort.
 
 If a discovered counter is smaller than the recorded outcome count, the report
 retains those outcomes and uses their count as the minimum total, with a

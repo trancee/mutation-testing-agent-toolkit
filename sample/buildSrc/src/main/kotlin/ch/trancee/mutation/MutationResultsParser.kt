@@ -10,6 +10,72 @@ import java.util.regex.Pattern
  */
 object MutationResultsParser {
 
+    data class AbortEvidence(
+        val mutation: MutationResult?,
+        val gap: ExecutionGap,
+        val discovered: Int?,
+    )
+
+    fun includeAbortedMutation(mutations: List<MutationResult>, abort: MutationResult?): List<MutationResult> {
+        if (abort == null) return mutations
+        val result = mutations.toMutableList()
+        val matching = result.indexOfLast {
+            it.sourceLocation == abort.sourceLocation && it.originalOperator == abort.originalOperator &&
+                it.variantOperator == abort.variantOperator && it.result == abort.result
+        }
+        if (matching >= 0) result.removeAt(matching)
+        result.add(abort)
+        return result
+    }
+
+    fun parseAbort(stdout: String, testClass: String? = null): AbortEvidence? {
+        val line = stdout.lines().firstOrNull { it.contains("[mutflow] ABORT: test '") } ?: return null
+        val abortIndex = stdout.indexOf(line)
+        val sessionStart = stdout.lastIndexOf("[mutflow] Starting baseline run", abortIndex)
+        val previous = if (sessionStart >= 0) stdout.substring(0, sessionStart) else ""
+        val session = if (sessionStart >= 0) stdout.substring(sessionStart) else stdout
+        val test = Regex("""ABORT: test '([^']+)'""").find(line)?.groupValues?.get(1)
+        val display = Regex("""with mutation (.+?) active\.""").find(line)?.groupValues?.get(1)
+        val details = display?.let {
+            Regex("""^\(([^)]+)\)\s+(.+?)\s*(?:→|->)\s*(.+)$""").matchEntire(it)
+        }
+        val mutation = details?.let {
+            MutationResult(
+                sourceLocation = it.groupValues[1],
+                originalOperator = it.groupValues[2].trim(),
+                variantOperator = it.groupValues[3].trim(),
+                result = MutationResultType.TimedOut,
+                testClass = testClass,
+                abortedRun = true,
+            )
+        }
+        val summaryRemaining = summaryCounts(session, "Remaining untested").takeIf { it.isNotEmpty() }?.sum()
+        val discoveries = Regex("""Discovered mutation point: .* with (\d+) variants""")
+            .findAll(session).map { it.groupValues[1].toInt() }.toList()
+        val activatedCount = Regex("""\[mutflow] Activated mutation:""").findAll(session).count()
+        val activated = activatedCount.takeIf { it > 0 } ?: if (mutation != null) 1 else null
+        val sessionDiscovered = discoveredCount(session) ?: discoveries.takeIf { it.isNotEmpty() }?.sum()
+        val discovered = sessionDiscovered?.plus(discoveredCount(previous) ?: 0)
+        val remaining = summaryRemaining ?: if (sessionDiscovered != null && activated != null) {
+            (sessionDiscovered - activated).coerceAtLeast(0)
+        } else {
+            null
+        }
+        return AbortEvidence(
+            mutation = mutation,
+            gap = ExecutionGap(
+                type = "ABORTED",
+                reason = "MutFlow terminated the test JVM after a test ignored interruption",
+                testClass = testClass,
+                affectedSourceLocation = mutation?.sourceLocation,
+                test = test,
+                mutation = display,
+                remainingUntested = remaining,
+            ),
+            discovered = discovered,
+        )
+    }
+
     /**
      * Parses mutflow's MutationTestingSummary from captured JUnit XML `<system-out>`.
      *

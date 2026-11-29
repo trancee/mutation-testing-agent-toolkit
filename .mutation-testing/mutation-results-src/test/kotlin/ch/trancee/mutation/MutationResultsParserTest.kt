@@ -380,4 +380,57 @@ class MutationResultsParserTest {
         assertEquals(1, gaps.size)
         assertEquals("COMPILATION_FAILURE", gaps[0].type)
     }
+
+    @Test
+    fun `abort with summary preserves timeout and reported remaining count`() {
+        val stdout = """
+            Total mutations discovered: 4
+            Tested this run: 2
+            Remaining untested: 2
+            ⏱ (Queue.kt:8) isEmpty() → !isEmpty()
+            [mutflow] ABORT: test 'loop()' has not returned after interruption with mutation (Queue.kt:8) isEmpty() → !isEmpty() active.
+        """.trimIndent()
+
+        val evidence = MutationResultsParser.parseAbort(stdout, "example.QueueTest")!!
+        val mutations = MutationResultsParser.includeAbortedMutation(parseMutflowSummary(stdout), evidence.mutation)
+        val report = MutationResultsParser.assembleResults(
+            mutations, emptyList(), gaps = listOf(evidence.gap), discoveredMutations = evidence.discovered!!,
+        )
+
+        assertEquals(2, evidence.gap.remainingUntested)
+        assertEquals("loop()", evidence.gap.test)
+        assertEquals("(Queue.kt:8) isEmpty() → !isEmpty()", evidence.gap.mutation)
+        assertEquals(MutationResultType.TimedOut, mutations.single().result)
+        assertEquals(true, mutations.single().abortedRun)
+        assertNull(report.mutationScore)
+    }
+
+    @Test
+    fun `abort without summary uses discovery and activation evidence`() {
+        val stdout = """
+            [mutflow] Starting baseline run (discovery)
+            [mutflow] Discovered mutation point: (Queue.kt:8) isEmpty() with 3 variants
+            [mutflow] Activated mutation: (Queue.kt:8) isEmpty() → !isEmpty()
+            [mutflow] ABORT: test 'loop()' has not returned after interruption with mutation (Queue.kt:8) isEmpty() → !isEmpty() active.
+        """.trimIndent()
+
+        val evidence = MutationResultsParser.parseAbort(stdout)!!
+
+        assertEquals(3, evidence.discovered)
+        assertEquals(2, evidence.gap.remainingUntested)
+        assertEquals("ABORTED", evidence.gap.type)
+        assertEquals("Queue.kt:8", evidence.gap.affectedSourceLocation)
+        assertEquals(true, evidence.mutation!!.abortedRun)
+    }
+
+    @Test
+    fun `abort without mutation or discovery evidence leaves details unknown`() {
+        val stdout = "[mutflow] ABORT: test 'loop()' has not returned after interruption."
+
+        val evidence = MutationResultsParser.parseAbort(stdout)!!
+
+        assertNull(evidence.mutation)
+        assertNull(evidence.discovered)
+        assertNull(evidence.gap.remainingUntested)
+    }
 }
