@@ -57,9 +57,8 @@ CREATE .omp/skills/mutation-testing/SKILL.md
 CREATE .github/skills/mutation-testing/SKILL.md
 CREATE buildSrc/src/main/kotlin/ch/trancee/mutation/MutationResults.kt
 UPDATED .mutation-testing/manifest.json
-Configuring settings.gradle.kts...
+Configuring Gradle build files...
   Added pluginManagement block
-Configuring module build.gradle.kts...
   Added mutflow plugin
   Applied mutation-results.gradle.kts
   Added JUnit 6 dependencies

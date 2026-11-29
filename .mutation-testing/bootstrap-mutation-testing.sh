@@ -182,8 +182,10 @@ catalog_plugin_records() {
     ' "$version_catalog"
 }
 
-catalog_version_value() {
-    local expected_name="$1"
+catalog_version_value_from_file() {
+    local catalog_file="$1"
+    local expected_name="$2"
+    [[ -f "$catalog_file" ]] || return 1
     awk -v expected_name="$expected_name" '
         function trim(value) {
             sub(/^[[:space:]]*/, "", value)
@@ -202,15 +204,16 @@ catalog_version_value() {
                 sub(/^"/, "", key)
                 sub(/"$/, "", key)
             }
-            if (key != expected_name) next
-            value = line
-            sub(/^[^=]*=[[:space:]]*/, "", value)
-            if (match(value, /"[^"]*"/)) {
-                print substr(value, RSTART + 1, RLENGTH - 2)
+            if (key == expected_name) {
+                value = line
+                sub(/^[^=]*=[[:space:]]*/, "", value)
+                if (match(value, /"[^"]*"/)) {
+                    print substr(value, RSTART + 1, RLENGTH - 2)
+                }
+                exit
             }
-            exit
         }
-    ' "$version_catalog"
+    ' "$catalog_file"
 }
 
 resolve_catalog_plugin_version() {
@@ -227,7 +230,7 @@ resolve_catalog_plugin_version() {
         case "$version_spec" in
             ref:*)
                 version_ref="${version_spec#ref:}"
-                plugin_version="$(catalog_version_value "$version_ref")"
+                plugin_version="$(catalog_version_value_from_file "$version_catalog" "$version_ref" || true)"
                 ;;
             direct:*)
                 plugin_version="${version_spec#direct:}"
@@ -242,49 +245,58 @@ resolve_catalog_plugin_version() {
     return 1
 }
 
-catalog_version_value_from_file() {
-    local catalog_file="$1"
-    local expected_name="$2"
-    [[ -f "$catalog_file" ]] || return 1
-    awk -v expected_name="$expected_name" '
-        /^\[versions\][[:space:]]*$/ { in_versions = 1; next }
-        /^\[/ { in_versions = 0; next }
-        in_versions {
-            line = $0
-            sub(/[[:space:]]+#.*/, "", line)
-            key = line
-            sub(/=.*/, "", key)
-            sub(/^[[:space:]]*/, "", key)
-            sub(/[[:space:]]*$/, "", key)
-            if (key == expected_name) {
-                value = line
-                sub(/^[^=]*=[[:space:]]*/, "", value)
-                if (match(value, /"[^"]*"/)) {
-                    print substr(value, RSTART + 1, RLENGTH - 2)
-                }
-                exit
-            }
-        }
-    ' "$catalog_file"
+# Prints a Kotlin script without // and /* */ comments; double-quoted strings are kept intact.
+strip_kotlin_comments() {
+    perl -0777 -pe 's{("(?:\\.|[^"\\\n])*")|/\*.*?\*/|//[^\n]*}{defined $1 ? $1 : ""}gse' -- "$1"
 }
 
-resolve_included_build_catalogs() {
-    local catalog_file value settings_file="$PROJECT_PATH/settings.gradle.kts"
-    local candidates=(
-        "$PROJECT_PATH/build-logic/gradle/libs.versions.toml"
-        "$PROJECT_PATH/buildSrc/gradle/libs.versions.toml"
-    )
-    if [[ -f "$settings_file" ]]; then
-        while IFS= read -r included_path; do
-            [[ -n "$included_path" ]] || continue
-            candidates+=("$PROJECT_PATH/$included_path/gradle/libs.versions.toml")
-        done < <(sed -nE 's/.*includeBuild\(["'\'']([^"'\'']+)["'\'']\).*/\1/p' "$settings_file")
+# Prints "include<TAB>path" for includeBuild("path") and "catalog<TAB>path" for
+# versionCatalogs from(files("path")) entries in a Kotlin settings file, ignoring comments.
+settings_build_references() {
+    local settings_file="$1"
+    [[ -f "$settings_file" ]] || return 0
+    strip_kotlin_comments "$settings_file" | perl -0777 -ne '
+        while (/\bincludeBuild\s*\(\s*"([^"\n\t]+)"/g) { print "include\t$1\n" }
+        while (/\bfrom\s*\(\s*files\s*\(\s*"([^"\n\t]+)"/g) { print "catalog\t$1\n" }
+    '
+}
+
+relative_to_directory() {
+    local directory="$1"
+    local path="$2"
+    if [[ "$path" == /* ]]; then
+        printf '%s\n' "$path"
+    else
+        printf '%s\n' "$directory/$path"
     fi
+}
+
+# Prints "version|catalog-path" for the first included-build or settings catalog with a kotlin version.
+resolve_included_build_catalogs() {
+    local catalog_file value kind reference build_dir
+    local build_dirs=("$PROJECT_PATH/build-logic" "$PROJECT_PATH/buildSrc")
+    local root_catalogs=()
+    local candidates=()
+    while IFS=$'\t' read -r kind reference; do
+        [[ -n "$reference" ]] || continue
+        if [[ "$kind" == "include" ]]; then
+            build_dirs+=("$(relative_to_directory "$PROJECT_PATH" "$reference")")
+        else
+            root_catalogs+=("$(relative_to_directory "$PROJECT_PATH" "$reference")")
+        fi
+    done < <(settings_build_references "$PROJECT_PATH/settings.gradle.kts")
+    for build_dir in "${build_dirs[@]}"; do
+        candidates+=("$build_dir/gradle/libs.versions.toml")
+        while IFS=$'\t' read -r kind reference; do
+            [[ "$kind" == "catalog" && -n "$reference" ]] || continue
+            candidates+=("$(relative_to_directory "$build_dir" "$reference")")
+        done < <(settings_build_references "$build_dir/settings.gradle.kts")
+    done
+    candidates+=(${root_catalogs[@]+"${root_catalogs[@]}"})
     for catalog_file in "${candidates[@]}"; do
-        value="$(catalog_version_value_from_file "$catalog_file" kotlin)"
+        value="$(catalog_version_value_from_file "$catalog_file" kotlin || true)"
         if [[ -n "$value" ]]; then
-            printf '%s\n' "$value"
-            KOTLIN_PLUGIN_SOURCE="included-build catalog $catalog_file"
+            printf '%s|%s\n' "$value" "${catalog_file#"$PROJECT_PATH"/}"
             return 0
         fi
     done
@@ -292,60 +304,61 @@ resolve_included_build_catalogs() {
 }
 
 resolve_gradle_kotlin_version() {
-    local gradle_command output
+    local gradle_command output version status=0 task_path="$MODULE_PATH:dependencyInsight"
+    [[ "$MODULE_PATH" != ":" ]] || task_path=":dependencyInsight"
     if [[ -x "$PROJECT_PATH/gradlew" ]]; then
         gradle_command="$PROJECT_PATH/gradlew"
     elif command -v gradle >/dev/null 2>&1; then
         gradle_command="gradle"
     else
+        echo "Gradle fallback skipped: no executable gradlew in the project and no gradle on PATH." >&2
         return 1
     fi
-    output="$("$gradle_command" -p "$PROJECT_PATH" -q "$MODULE_PATH:dependencyInsight" \
+    output="$("$gradle_command" -p "$PROJECT_PATH" -q "$task_path" \
         --configuration kotlinCompilerClasspath \
-        --dependency kotlin-compiler-embeddable 2>/dev/null)" || return 1
-    sed -nE 's/.*kotlin-compiler-embeddable:([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' <<< "$output" | head -n 1
+        --dependency kotlin-compiler-embeddable 2>&1)" || status=$?
+    if [[ "$status" != "0" ]]; then
+        echo "Gradle fallback failed (exit $status): $gradle_command -q $task_path --configuration kotlinCompilerClasspath --dependency kotlin-compiler-embeddable" >&2
+        printf '%s\n' "$output" | sed 's/^/  gradle: /' >&2
+        return 1
+    fi
+    version="$(perl -ne 'if (/kotlin-compiler-embeddable:(\d+\.\d+\.\d+)/) { print "$1\n"; exit }' <<< "$output")"
+    if [[ -z "$version" ]]; then
+        echo "Gradle fallback found no kotlin-compiler-embeddable version in $task_path output:" >&2
+        printf '%s\n' "$output" | sed 's/^/  gradle: /' >&2
+        return 1
+    fi
+    printf '%s\n' "$version"
 }
 
-catalog_version_value_from_file() {
-    local catalog_file="$1"
-    local expected_name="$2"
-    [[ -f "$catalog_file" ]] || return 1
-    awk -v expected_name="$expected_name" '
-        function trim(value) {
-            sub(/^[[:space:]]*/, "", value)
-            sub(/[[:space:]]*$/, "", value)
-            return value
-        }
-        /^\[versions\][[:space:]]*$/ { in_versions = 1; next }
-        /^\[/ { in_versions = 0; next }
-        in_versions {
-            line = $0
-            sub(/[[:space:]]+#.*/, "", line)
-            key = line
-            sub(/=.*/, "", key)
-            key = trim(key)
-            if (key ~ /^".*"$/) {
-                sub(/^"/, "", key)
-                sub(/"$/, "", key)
-            }
-            if (key == expected_name) {
-                value = line
-                sub(/^[^=]*=[[:space:]]*/, "", value)
-                if (match(value, /"[^"]*"/)) {
-                    print substr(value, RSTART + 1, RLENGTH - 2)
-                }
-                exit
-            }
-        }
-    ' "$catalog_file"
-}
-
-resolve_kotlin_catalog_value() {
-    local catalog_file="$1"
-    local value
-    value="$(catalog_version_value_from_file "$catalog_file" kotlin)"
-    [[ -n "$value" ]] || value="$(catalog_version_value_from_file "$catalog_file" "kotlin-version")"
-    printf '%s\n' "$value"
+module_build_text="$(strip_kotlin_comments "$build_file")"
+CONVENTION_PLUGIN_KOTLIN=0
+if grep -Eq 'id\("[^"]+"\)' <<< "$module_build_text" &&
+    ! grep -Eq 'org\.jetbrains\.kotlin|kotlin\("jvm"\)|kotlin\("multiplatform"\)|libs\.plugins\.[A-Za-z0-9_.]*kotlin' <<< "$module_build_text"; then
+    CONVENTION_PLUGIN_KOTLIN=1
+fi
+if [[ "$IS_KMP" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "1" ]]; then
+    echo "Error: module '$MODULE_PATH' applies Kotlin/JVM through a convention plugin; the installer cannot add the" >&2
+    echo "mutflow plugin and its 'mutflow {}' block there. Apply id(\"io.github.anschnapp.mutflow\") version \"1.7.1\"" >&2
+    echo "and 'mutflow { enabled = true }' in the convention plugin, or follow docs/how-to/manual-setup.md." >&2
+    echo "Use --kmp for a Kotlin Multiplatform module. No files were changed." >&2
+    exit 1
+fi
+# A literal plugin declaration in the module wins; otherwise the requested mode decides the kind.
+EXPLICIT_KOTLIN_KIND=""
+if grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' <<< "$module_build_text"; then
+    EXPLICIT_KOTLIN_KIND="multiplatform"
+elif grep -Eq 'kotlin\("jvm"\)|org\.jetbrains\.kotlin\.jvm' <<< "$module_build_text"; then
+    EXPLICIT_KOTLIN_KIND="jvm"
+fi
+requested_kotlin_kind() {
+    if [[ -n "$EXPLICIT_KOTLIN_KIND" ]]; then
+        printf '%s\n' "$EXPLICIT_KOTLIN_KIND"
+    elif [[ "$IS_KMP" == "1" ]]; then
+        printf 'multiplatform\n'
+    else
+        printf 'jvm\n'
+    fi
 }
 
 KOTLIN_PLUGIN_KIND=""
@@ -354,10 +367,7 @@ KOTLIN_PLUGIN_SOURCE=""
 
 if [[ -n "$KOTLIN_VERSION_OVERRIDE" ]]; then
     KOTLIN_PLUGIN_VERSION="$KOTLIN_VERSION_OVERRIDE"
-    KOTLIN_PLUGIN_KIND="multiplatform"
-    if grep -q 'kotlin("jvm")' "$build_file"; then
-        KOTLIN_PLUGIN_KIND="jvm"
-    fi
+    KOTLIN_PLUGIN_KIND="$(requested_kotlin_kind)"
     KOTLIN_PLUGIN_SOURCE="--kotlin-version"
 elif grep -q 'kotlin("multiplatform")' "$build_file"; then
     KOTLIN_PLUGIN_KIND="multiplatform"
@@ -373,37 +383,23 @@ elif KOTLIN_PLUGIN_VERSION="$(resolve_catalog_plugin_version "org.jetbrains.kotl
 elif KOTLIN_PLUGIN_VERSION="$(resolve_catalog_plugin_version "org.jetbrains.kotlin.jvm")"; then
     KOTLIN_PLUGIN_KIND="jvm"
     KOTLIN_PLUGIN_SOURCE="gradle/libs.versions.toml"
-elif KOTLIN_PLUGIN_VERSION="$(resolve_included_build_catalogs)"; then
-    if [[ "$IS_KMP" == "1" ]]; then
-        KOTLIN_PLUGIN_KIND="multiplatform"
-    else
-        KOTLIN_PLUGIN_KIND="jvm"
-    fi
-    KOTLIN_PLUGIN_SOURCE="included-build catalog"
-else
-    KOTLIN_PLUGIN_VERSION="$(resolve_gradle_kotlin_version || true)"
-    if [[ -n "$KOTLIN_PLUGIN_VERSION" ]]; then
-        KOTLIN_PLUGIN_KIND="multiplatform"
-        if grep -q 'kotlin("jvm")' "$build_file"; then
-            KOTLIN_PLUGIN_KIND="jvm"
-        fi
-        KOTLIN_PLUGIN_SOURCE="Gradle dependencyInsight kotlinCompilerClasspath"
-    fi
+elif included_catalog_record="$(resolve_included_build_catalogs)"; then
+    KOTLIN_PLUGIN_VERSION="${included_catalog_record%%|*}"
+    KOTLIN_PLUGIN_KIND="$(requested_kotlin_kind)"
+    KOTLIN_PLUGIN_SOURCE="included-build catalog ${included_catalog_record#*|}"
+elif KOTLIN_PLUGIN_VERSION="$(resolve_gradle_kotlin_version)"; then
+    KOTLIN_PLUGIN_KIND="$(requested_kotlin_kind)"
+    KOTLIN_PLUGIN_SOURCE="Gradle dependencyInsight kotlinCompilerClasspath"
 fi
 
 if [[ -z "$KOTLIN_PLUGIN_KIND" ]]; then
     echo "Error: could not resolve a Kotlin JVM or Multiplatform plugin pin." >&2
     echo "Looked in: --kotlin-version, module build.gradle.kts, root gradle/libs.versions.toml," >&2
-    echo "included-build catalogs (build-logic, buildSrc, and includeBuild/versionCatalog entries)," >&2
+    echo "the gradle/libs.versions.toml of build-logic, buildSrc and every settings.gradle.kts includeBuild(...)," >&2
+    echo "versionCatalogs from(files(...)) paths in those settings files," >&2
     echo "and Gradle kotlinCompilerClasspath dependencyInsight." >&2
     echo "Retry with --kotlin-version X if the project applies Kotlin only through a convention plugin." >&2
     exit 1
-fi
-CONVENTION_PLUGIN_KOTLIN=0
-if grep -q '^plugins {' "$build_file" &&
-    grep -Eq 'id\("[^"]+"\)' "$build_file" &&
-    ! grep -Eq 'org\.jetbrains\.kotlin|kotlin\("jvm"\)|kotlin\("multiplatform"\)' "$build_file"; then
-    CONVENTION_PLUGIN_KOTLIN=1
 fi
 echo "Resolved Kotlin plugin pin: ${KOTLIN_PLUGIN_VERSION:-unpinned} (source: $KOTLIN_PLUGIN_SOURCE)"
 if [[ "$CONVENTION_PLUGIN_KOTLIN" == "1" ]]; then
@@ -502,96 +498,57 @@ if [[ -d "$PROJECT_PATH/buildSrc/src/main/kotlin/io/omp/mutation" ||
     exit 1
 fi
 
-if [[ "$PRINT_SNIPPET" == "1" ]]; then
-    echo "Print-only install preview; no files will be changed."
-    echo ""
-    settings_file="$PROJECT_PATH/settings.gradle.kts"
-    if [[ -f "$settings_file" ]] && grep -q "pluginManagement" "$settings_file"; then
-        echo "settings.gradle.kts: no edit required"
-    else
-        echo "--- settings.gradle.kts"
-        echo "+++ settings.gradle.kts"
-        echo "@@"
-        echo "pluginManagement {"
-        echo "    repositories { mavenCentral(); gradlePluginPortal() }"
-        echo "}"
-    fi
-    echo ""
-    echo "--- $MODULE_PATH/build.gradle.kts"
-    echo "+++ $MODULE_PATH/build.gradle.kts"
-    if [[ "$GATED" == "1" ]]; then
-        echo '+root plugins: kotlin("multiplatform") version "2.4.21" apply false; id("io.github.anschnapp.mutflow") version "1.7.1" apply false'
-        echo '+if (mutation gate enabled) { pluginManager.apply("io.github.anschnapp.mutflow"); apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts")) }'
-        echo '+JVM-only wrappers: src/mutflowTest/kotlin'
-    else
-        if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
-            echo "+    id(\"io.github.anschnapp.mutflow\") version \"1.7.1\""
-        fi
-        echo "+apply(from = rootProject.file(\".mutation-testing/mutation-results.gradle.kts\"))"
-        if [[ "$IS_KMP" == "1" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
-            echo "+mutflow { enabled = true }"
-        elif [[ "$JUNIT4_MODE" == "1" ]]; then
-            echo '+testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")'
-            echo "+extra[\"mutationTest.junitFramework\"] = \"junit4\""
-        else
-            echo '+testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")'
-            echo '+testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")'
-            echo "+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach { useJUnitPlatform() }"
-            if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
-                echo "+mutflow { enabled = true }"
-            fi
-        fi
-    fi
-    echo ""
-    echo "Files copied:"
-    echo "  .mutation-testing/"
-    echo "  .omp/agents/ and .omp/skills/"
-    echo "  .github/agents/ and .github/skills/"
-    echo "  buildSrc/src/main/kotlin/ch/trancee/mutation/"
-    if [[ "$ROBOLECTRIC_MODE" == "1" ]]; then
-        echo "  $MODULE_PATH/src/test/kotlin/ch/trancee/mutation/robolectric/MutFlowRobolectricTestRunner.kt"
-    fi
-    exit 0
-fi
-
-echo "Bootstrapping mutation testing into: $PROJECT_PATH"
-echo "Mode: $( ((IS_KMP)) && echo "KMP" || echo "JVM" )"
-echo "Module: $MODULE_PATH"
-if [[ "$JUNIT4_MODE" == "1" ]]; then
-    echo "Test framework: JUnit 4"
-else
-    echo "Test framework: JUnit 6"
-fi
-
-# --- Install toolkit-managed payload and both native client adapters ---
-echo ""
 if ! command -v python3 >/dev/null 2>&1; then
     echo "Error: Python 3.10 or newer is required by the bootstrap command." >&2
     exit 1
 fi
-echo "Checking and installing toolkit-managed files..."
-manager_args=(--bootstrap "$PROJECT_PATH")
-if [[ "$ROBOLECTRIC_MODE" == "1" ]]; then
-    manager_args+=(--robolectric-module "${module_relative_path:-.}")
-fi
-python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}" --dry-run
-python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}"
 
-# --- Step 2: Configure settings.gradle.kts ---
-echo ""
-echo "Configuring settings.gradle.kts..."
+# --- Render Gradle edits. Preview and install both use these exact contents. ---
+# Command substitution strips trailing newlines, so filters append a sentinel that is removed afterwards.
+filter_into() {
+    local __target="$1" __input="$2" __filtered
+    shift 2
+    __filtered="$(printf '%s' "$__input" | "$@"; printf x)"
+    printf -v "$__target" '%s' "${__filtered%x}"
+}
 
-settings_file="$PROJECT_PATH/settings.gradle.kts"
-if [[ ! -f "$settings_file" && -f "$PROJECT_PATH/settings.gradle" ]]; then
-    echo "  Existing Groovy settings.gradle — skipping Kotlin settings updates"
-elif [[ ! -f "$settings_file" ]]; then
-    if [[ "$IS_KMP" == "1" ]]; then
-        root_name='rootProject.name = "my-kmp-app"'
-    else
-        root_name='rootProject.name = "my-jvm-project"'
+read_into() {
+    local __target="$1" __content
+    __content="$(cat -- "$2"; printf x)"
+    printf -v "$__target" '%s' "${__content%x}"
+}
+
+contains_line() {
+    grep -q -- "$2" <<< "$1"
+}
+
+EDIT_NOTES=()
+SETTINGS_FILE="$PROJECT_PATH/settings.gradle.kts"
+SETTINGS_EXISTS=0
+SETTINGS_CURRENT=""
+SETTINGS_NEW=""
+MODULE_CURRENT=""
+MODULE_NEW=""
+ROOT_EXISTS=0
+ROOT_CURRENT=""
+ROOT_NEW=""
+
+render_settings() {
+    local root_name
+    if [[ -f "$SETTINGS_FILE" ]]; then
+        SETTINGS_EXISTS=1
+        read_into SETTINGS_CURRENT "$SETTINGS_FILE"
     fi
-    cat > "$settings_file" << EOF
-pluginManagement {
+    SETTINGS_NEW="$SETTINGS_CURRENT"
+    if [[ "$SETTINGS_EXISTS" == "0" && -f "$PROJECT_PATH/settings.gradle" ]]; then
+        EDIT_NOTES+=("Existing Groovy settings.gradle — skipping Kotlin settings updates")
+    elif [[ "$SETTINGS_EXISTS" == "0" ]]; then
+        if [[ "$IS_KMP" == "1" ]]; then
+            root_name='rootProject.name = "my-kmp-app"'
+        else
+            root_name='rootProject.name = "my-jvm-project"'
+        fi
+        SETTINGS_NEW="pluginManagement {
     repositories {
         mavenCentral()
         gradlePluginPortal()
@@ -599,90 +556,62 @@ pluginManagement {
 }
 
 $root_name
-EOF
-    echo "  Created settings.gradle.kts with pluginManagement"
-else
-    if grep -q "pluginManagement" "$settings_file"; then
-        echo "  pluginManagement already present — skipping"
+"
+        EDIT_NOTES+=("Created settings.gradle.kts with pluginManagement")
+    elif contains_line "$SETTINGS_CURRENT" "pluginManagement"; then
+        EDIT_NOTES+=("pluginManagement already present — skipping")
     else
-        tmp=$(mktemp)
-        cat > "$tmp" << 'EOF'
-pluginManagement {
+        SETTINGS_NEW="pluginManagement {
     repositories {
         mavenCentral()
         gradlePluginPortal()
     }
 }
 
-EOF
-        cat "$settings_file" >> "$tmp"
-        mv "$tmp" "$settings_file"
-        echo "  Added pluginManagement block"
+$SETTINGS_CURRENT"
+        EDIT_NOTES+=("Added pluginManagement block")
     fi
-fi
+}
 
-# --- Step 3: Configure build.gradle.kts ---
-echo ""
-echo "Configuring module build.gradle.kts..."
-
-build_file="$MODULE_DIR/build.gradle.kts"
-if [[ ! -f "$build_file" ]]; then
-    echo "  Error: build.gradle.kts not found for module '$MODULE_PATH' at '$MODULE_DIR'."
-    exit 1
-fi
-
-# --- Add mutflow plugin ---
-if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
-    if grep -q '^plugins {' "$build_file"; then
-        perl -0pi -e 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1"\n/m' "$build_file"
-        echo "  Added mutflow plugin"
-    else
-        {
-            echo 'plugins {'
-            echo '    id("io.github.anschnapp.mutflow") version "1.7.1"'
-            echo '}'
-            echo ''
-            cat "$build_file"
-        } > "$build_file.tmp"
-        mv "$build_file.tmp" "$build_file"
-        echo "  Added plugins block with mutflow"
+render_root_build() {
+    if [[ -f "$root_build" ]]; then
+        ROOT_EXISTS=1
+        read_into ROOT_CURRENT "$root_build"
     fi
-fi
+    ROOT_NEW="$ROOT_CURRENT"
+    [[ "$ROOT_EXISTS" == "1" ]] || ROOT_NEW=$'plugins {\n}\n'
+    if ! contains_line "$ROOT_NEW" 'io.github.anschnapp.mutflow'; then
+        filter_into ROOT_NEW "$ROOT_NEW" perl -0pe 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1" apply false\n/m'
+    fi
+    if [[ -z "$root_catalog_kotlin" ]] &&
+        ! grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' <<< "$ROOT_NEW"; then
+        filter_into ROOT_NEW "$ROOT_NEW" perl -0pe 's/^plugins \{\n/$&    kotlin("multiplatform") version "2.4.21" apply false\n/m'
+    fi
+}
 
-# --- Apply mutation-results script ---
-if [[ "$GATED" == "0" ]] && ! grep -q 'mutation-results.gradle.kts' "$build_file"; then
-    if grep -q '^}$' "$build_file"; then
-        first_close=$(grep -n '^}$' "$build_file" | head -1 | cut -d: -f1)
-        tmp=$(mktemp)
-        awk -v line="$first_close" '
-            NR == line {
+render_module_build() {
+    local content="$1"
+    if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" 'io.github.anschnapp.mutflow'; then
+        filter_into content "$content" perl -0pe 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1"\n/m'
+        EDIT_NOTES+=("Added mutflow plugin")
+    fi
+    if [[ "$GATED" == "0" ]] && ! contains_line "$content" 'mutation-results.gradle.kts' && contains_line "$content" '^}$'; then
+        # shellcheck disable=SC2016
+        filter_into content "$content" awk '
+            !done && $0 == "}" {
                 print
                 print ""
                 print "apply(from = rootProject.file(\".mutation-testing/mutation-results.gradle.kts\"))"
+                done = 1
                 next
             }
             { print }
-        ' "$build_file" > "$tmp"
-        mv "$tmp" "$build_file"
-        echo "  Applied mutation-results.gradle.kts"
+        '
+        EDIT_NOTES+=("Applied mutation-results.gradle.kts")
     fi
-fi
-
-# --- Add dependencies + mutflow config ---
-if [[ "$GATED" == "1" ]]; then
-    if [[ ! -f "$root_build" ]]; then
-        printf 'plugins {\n}\n' > "$root_build"
-    fi
-    if ! grep -q 'io.github.anschnapp.mutflow' "$root_build"; then
-        perl -0pi -e 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1" apply false\n/m' "$root_build"
-    fi
-    if [[ -z "$root_catalog_kotlin" ]] &&
-        ! grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' "$root_build"; then
-        perl -0pi -e 's/^plugins \{\n/$&    kotlin("multiplatform") version "2.4.21" apply false\n/m' "$root_build"
-    fi
-    if ! grep -q 'mutation-testing: gated-kmp' "$build_file"; then
-        cat >> "$build_file" << 'EOF'
-
+    if [[ "$GATED" == "1" ]]; then
+        if ! contains_line "$content" 'mutation-testing: gated-kmp'; then
+            content+='
 // mutation-testing: gated-kmp
 val mutationTestingEnabled =
     providers.gradleProperty("mutflow").isPresent ||
@@ -704,77 +633,161 @@ if (mutationTestingEnabled) {
         }
     }
 }
-EOF
-        echo "  Added gated KMP mutation configuration"
-    fi
-elif [[ "$IS_KMP" == "1" ]]; then
-    if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q '^mutflow {' "$build_file"; then
-        cat >> "$build_file" << 'EOF'
-
+'
+            EDIT_NOTES+=("Added gated KMP mutation configuration")
+        fi
+    elif [[ "$IS_KMP" == "1" ]]; then
+        if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" '^mutflow {'; then
+            content+='
 mutflow {
     enabled = true
 }
-EOF
-        echo "  Added mutflow KMP configuration (dedicated mutflow JVM test task)"
-    fi
-else
-    if [[ "$JUNIT4_MODE" == "1" ]]; then
-        if ! grep -q 'mutflow-junit4' "$build_file"; then
-            if grep -q '^dependencies {' "$build_file"; then
-                perl -0pi -e 's/^dependencies \{\n/$&    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")\n/m' "$build_file"
-            else
-                cat >> "$build_file" << 'EOF'
-
+'
+            EDIT_NOTES+=("Added mutflow KMP configuration (dedicated mutflow JVM test task)")
+        fi
+    else
+        if [[ "$JUNIT4_MODE" == "1" ]]; then
+            if ! contains_line "$content" 'mutflow-junit4'; then
+                if contains_line "$content" '^dependencies {'; then
+                    filter_into content "$content" perl -0pe 's/^dependencies \{\n/$&    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")\n/m'
+                else
+                    content+='
 dependencies {
     testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")
 }
-EOF
+'
+                fi
+                EDIT_NOTES+=("Added MutFlow JUnit 4 runner")
             fi
-            echo "  Added MutFlow JUnit 4 runner"
-        fi
-        if ! grep -q 'mutationTest.junitFramework' "$build_file"; then
-            cat >> "$build_file" << 'EOF'
-
+            if ! contains_line "$content" 'mutationTest.junitFramework'; then
+                content+='
 extra["mutationTest.junitFramework"] = "junit4"
-EOF
-        fi
-    else
-        # For JVM, use JUnit 6 testImplementation
-        if ! grep -q 'junit-jupiter-api' "$build_file"; then
-            if grep -q '^dependencies {' "$build_file"; then
-                perl -0pi -e 's/^dependencies \{\n/$&    testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")\n    testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")\n/m' "$build_file"
-            else
-                cat >> "$build_file" << 'EOF'
-
+'
+            fi
+        else
+            if ! contains_line "$content" 'junit-jupiter-api'; then
+                if contains_line "$content" '^dependencies {'; then
+                    filter_into content "$content" perl -0pe 's/^dependencies \{\n/$&    testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")\n    testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")\n/m'
+                else
+                    content+='
 dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")
     testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")
 }
-EOF
+'
+                fi
+                EDIT_NOTES+=("Added JUnit 6 dependencies")
             fi
-            echo "  Added JUnit 6 dependencies"
         fi
-    fi
-    if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q '^mutflow {' "$build_file"; then
-        cat >> "$build_file" << 'EOF'
-
+        if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" '^mutflow {'; then
+            content+='
 mutflow {
     enabled = true
 }
-EOF
-        echo "  Added mutflow configuration"
+'
+            EDIT_NOTES+=("Added mutflow configuration")
+        fi
     fi
-fi
-
-if [[ "$IS_KMP" == "0" && "$JUNIT4_MODE" == "0" ]] && ! grep -q 'useJUnitPlatform' "$build_file"; then
-    cat >> "$build_file" << 'EOF'
-
+    if [[ "$IS_KMP" == "0" && "$JUNIT4_MODE" == "0" ]] && ! contains_line "$content" 'useJUnitPlatform'; then
+        content+='
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     useJUnitPlatform()
 }
-EOF
-    echo "  Enabled JUnit Platform"
+'
+        EDIT_NOTES+=("Enabled JUnit Platform")
+    fi
+    MODULE_NEW="$content"
+}
+
+render_settings
+read_into MODULE_CURRENT "$build_file"
+module_base="$MODULE_CURRENT"
+if [[ "$GATED" == "1" ]]; then
+    render_root_build
+    if [[ "$root_build" -ef "$build_file" ]]; then
+        module_base="$ROOT_NEW"
+    fi
 fi
+render_module_build "$module_base"
+
+project_relative() {
+    printf '%s\n' "${1#"$PROJECT_PATH"/}"
+}
+
+# Prints a unified diff from the current file (or /dev/null) to the rendered content; never writes.
+print_edit() {
+    local path="$1" exists="$2" current="$3" desired="$4" relative status=0
+    [[ "$exists" == "1" && "$current" == "$desired" ]] && return 0
+    relative="$(project_relative "$path")"
+    if [[ "$exists" == "1" ]]; then
+        diff -u -L "a/$relative" -L "b/$relative" <(printf '%s' "$current") <(printf '%s' "$desired") || status=$?
+    else
+        diff -u -L /dev/null -L "b/$relative" /dev/null <(printf '%s' "$desired") || status=$?
+    fi
+    if [[ "$status" -gt 1 ]]; then
+        echo "Error: could not render the preview diff for '$relative'." >&2
+        exit 1
+    fi
+}
+
+write_edit() {
+    local path="$1" exists="$2" current="$3" desired="$4"
+    [[ "$exists" == "1" && "$current" == "$desired" ]] && return 0
+    printf '%s' "$desired" > "$path"
+}
+
+print_gradle_edits() {
+    print_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
+    if [[ "$GATED" == "1" && ! "$root_build" -ef "$build_file" ]]; then
+        print_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
+    fi
+    print_edit "$build_file" 1 "$MODULE_CURRENT" "$MODULE_NEW"
+}
+
+manager_args=(--bootstrap "$PROJECT_PATH")
+if [[ "$ROBOLECTRIC_MODE" == "1" ]]; then
+    manager_args+=(--robolectric-module "${module_relative_path:-.}")
+fi
+
+if [[ "$PRINT_SNIPPET" == "1" ]]; then
+    echo "Print-only install preview; no files will be changed."
+    echo ""
+    echo "Toolkit-managed files (manage-installation.py --dry-run):"
+    python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}" --dry-run
+    echo ""
+    echo "Gradle edits (unified diff of the exact content install writes):"
+    echo "--- BEGIN GRADLE EDITS ---"
+    print_gradle_edits
+    echo "--- END GRADLE EDITS ---"
+    exit 0
+fi
+
+echo "Bootstrapping mutation testing into: $PROJECT_PATH"
+echo "Mode: $( ((IS_KMP)) && echo "KMP" || echo "JVM" )"
+echo "Module: $MODULE_PATH"
+if [[ "$JUNIT4_MODE" == "1" ]]; then
+    echo "Test framework: JUnit 4"
+else
+    echo "Test framework: JUnit 6"
+fi
+
+# --- Install toolkit-managed payload and both native client adapters ---
+echo ""
+echo "Checking and installing toolkit-managed files..."
+python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}" --dry-run
+python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}"
+
+# --- Write the rendered Gradle edits ---
+echo ""
+echo "Configuring Gradle build files..."
+write_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
+if [[ "$GATED" == "1" && ! "$root_build" -ef "$build_file" ]]; then
+    write_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
+fi
+write_edit "$build_file" 1 "$MODULE_CURRENT" "$MODULE_NEW"
+for note in ${EDIT_NOTES[@]+"${EDIT_NOTES[@]}"}; do
+    echo "  $note"
+done
 
 KOTLIN_VERSION="$REQUIRED_KOTLIN_VERSION"
 echo "  Verified toolkit Kotlin $KOTLIN_VERSION baseline"

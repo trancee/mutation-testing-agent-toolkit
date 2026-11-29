@@ -6,11 +6,30 @@ project, or when you want to control each step yourself.
 ## Convention-plugin projects
 
 When Kotlin is applied by `build-logic`, `buildSrc`, or another included build,
-the installer resolves the pin in this order: `--kotlin-version`,
-the module build file, the root `gradle/libs.versions.toml`, an included-build
-catalog, and Gradle's `kotlinCompilerClasspath` dependency insight. Use
-`--print-snippet` to preview edits without changing files. Convention-plugin
-module `plugins {}` blocks are preserved.
+the installer resolves the pin in this order:
+
+1. `--kotlin-version`;
+2. the module build file;
+3. the root `gradle/libs.versions.toml`;
+4. the `kotlin` version in an included-build catalog: the
+   `gradle/libs.versions.toml` of `build-logic`, `buildSrc`, and each
+   `includeBuild("…")` in the root `settings.gradle.kts`, then each
+   `versionCatalogs { from(files("…")) }` path in those settings files, resolved
+   relative to the settings file that declares it. Comments are ignored;
+5. Gradle's `kotlinCompilerClasspath` dependency insight. If Gradle fails, the
+   installer prints its output.
+
+The `--kmp` option selects the kind, `jvm` or `multiplatform`, unless the module
+build file applies one explicitly. Use `--print-snippet` to preview without
+changing files: it runs the toolkit-file conflict dry-run and prints a unified
+diff of the exact Gradle edits an install writes.
+
+For KMP modules, convention-plugin module `plugins {}` blocks are preserved and
+gated mode is used. A plain JVM module whose Kotlin comes from a convention
+plugin is refused before any write, because the installer cannot add the
+mutflow plugin there. Apply `id("io.github.anschnapp.mutflow") version "1.7.1"`
+and `mutflow { enabled = true }` in the convention plugin, or follow the steps
+below.
 
 ## Prerequisites
 

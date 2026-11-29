@@ -31,6 +31,89 @@ assert_file() {
   fi
 }
 
+hash_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum < "$1" | cut -d ' ' -f 1
+  else
+    shasum -a 256 < "$1" | cut -d ' ' -f 1
+  fi
+}
+
+# Lists every path in a tree with its type and content hash. Optional arguments
+# exclude installer-managed payload paths when only Gradle edits are compared.
+snapshot_tree() {
+  local root="$1" path excluded
+  shift
+  (
+    cd "$root"
+    find . -print | LC_ALL=C sort | while IFS= read -r path; do
+      for excluded in "$@"; do
+        case "$path" in
+          "./$excluded" | "./$excluded"/*) continue 2 ;;
+        esac
+      done
+      if [[ -L "$path" ]]; then
+        printf 'L %s -> %s\n' "$path" "$(readlink "$path")"
+      elif [[ -f "$path" ]]; then
+        printf 'F %s %s\n' "$path" "$(hash_file "$path")"
+      else
+        printf 'D %s\n' "$path"
+      fi
+    done
+  )
+}
+
+managed_paths=(.mutation-testing .omp .github buildSrc AGENTS.md)
+
+# Previews an install and proves the preview wrote nothing. Then installs and proves
+# that applying the previewed diff to the original tree reproduces every Gradle edit.
+preview_then_install() {
+  local project="$1" label="$2"
+  shift 2
+  local original="$tmp_root/$label-original"
+  snapshot_tree "$project" > "$tmp_root/$label-before.tree"
+  if ! "$bootstrap_command" install "$project" "$@" --print-snippet >"$tmp_root/$label-preview.log" 2>&1; then
+    cat "$tmp_root/$label-preview.log" >&2
+    exit 1
+  fi
+  snapshot_tree "$project" > "$tmp_root/$label-after-preview.tree"
+  if ! cmp -s "$tmp_root/$label-before.tree" "$tmp_root/$label-after-preview.tree"; then
+    echo "--print-snippet changed the $label tree:" >&2
+    diff "$tmp_root/$label-before.tree" "$tmp_root/$label-after-preview.tree" >&2 || true
+    exit 1
+  fi
+  grep -Fq 'DRY RUN: no target files were changed' "$tmp_root/$label-preview.log"
+  sed -n '/^--- BEGIN GRADLE EDITS ---$/,/^--- END GRADLE EDITS ---$/p' "$tmp_root/$label-preview.log" |
+    sed '1d;$d' > "$tmp_root/$label-preview.diff"
+  [[ -s "$tmp_root/$label-preview.diff" ]]
+  cp -R "$project" "$original"
+  if ! "$bootstrap_command" install "$project" "$@" >"$tmp_root/$label-install.log" 2>&1; then
+    cat "$tmp_root/$label-install.log" >&2
+    exit 1
+  fi
+  patch -s -p1 -d "$original" < "$tmp_root/$label-preview.diff"
+  snapshot_tree "$original" "${managed_paths[@]}" > "$tmp_root/$label-expected.tree"
+  snapshot_tree "$project" "${managed_paths[@]}" > "$tmp_root/$label-installed.tree"
+  if ! cmp -s "$tmp_root/$label-expected.tree" "$tmp_root/$label-installed.tree"; then
+    echo "--print-snippet output differs from the $label install:" >&2
+    diff "$tmp_root/$label-expected.tree" "$tmp_root/$label-installed.tree" >&2 || true
+    exit 1
+  fi
+}
+
+# Runs an install that must fail and proves that the whole tree is unchanged.
+expect_refusal() {
+  local project="$1" label="$2"
+  shift 2
+  snapshot_tree "$project" > "$tmp_root/$label-before.tree"
+  if "$bootstrap_command" install "$project" "$@" >"$tmp_root/$label.log" 2>&1; then
+    echo "Expected bootstrap to refuse $label." >&2
+    exit 1
+  fi
+  snapshot_tree "$project" > "$tmp_root/$label-after.tree"
+  cmp "$tmp_root/$label-before.tree" "$tmp_root/$label-after.tree"
+}
+
 project="$tmp_root/project"
 write_minimal_project "$project"
 
@@ -183,18 +266,18 @@ plugins {
     id("fixture.kmp-library")
 }
 EOF
-cp "$convention_project/core/build.gradle.kts" "$tmp_root/convention-build-before"
+snapshot_tree "$convention_project" > "$tmp_root/convention-tree-before"
 if ! "$bootstrap_command" install "$convention_project" --kmp --module :core --print-snippet \
     >"$tmp_root/convention-snippet.log" 2>&1; then
     cat "$tmp_root/convention-snippet.log" >&2
     exit 1
 fi
-grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog)' \
+grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog build-logic/gradle/libs.versions.toml)' \
     "$tmp_root/convention-snippet.log"
 grep -Fq 'module plugins block will be preserved' "$tmp_root/convention-snippet.log"
-grep -Fq 'mutation gate enabled' \
-    "$tmp_root/convention-snippet.log"
-cmp "$tmp_root/convention-build-before" "$convention_project/core/build.gradle.kts"
+grep -Fxq '+// mutation-testing: gated-kmp' "$tmp_root/convention-snippet.log"
+snapshot_tree "$convention_project" > "$tmp_root/convention-tree-after"
+cmp "$tmp_root/convention-tree-before" "$tmp_root/convention-tree-after"
 if ! "$bootstrap_command" install "$convention_project" --kmp --module :core \
     --kotlin-version 2.4.21 --print-snippet >"$tmp_root/convention-override.log" 2>&1; then
     cat "$tmp_root/convention-override.log" >&2
@@ -203,8 +286,7 @@ fi
 grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: --kotlin-version)' \
     "$tmp_root/convention-override.log"
 
-"$bootstrap_command" install "$convention_project" --kmp --module :core \
-    >"$tmp_root/convention-install.log" 2>&1
+preview_then_install "$convention_project" convention --kmp --module :core
 grep -Fq 'module plugins block will be preserved' "$tmp_root/convention-install.log"
 if grep -Fq 'id("io.github.anschnapp.mutflow")' "$convention_project/core/build.gradle.kts"; then
     echo "Convention module plugins block was edited." >&2
@@ -240,7 +322,7 @@ if grep -Fq 'KMP mode: gated' "$tmp_root/direct-preview.log"; then
     exit 1
 fi
 "$bootstrap_command" install "$gated_root" --kmp --gated --print-snippet >"$tmp_root/gated-preview.log" 2>&1
-grep -Fq 'mutation gate enabled' "$tmp_root/gated-preview.log"
+grep -Fxq '+// mutation-testing: gated-kmp' "$tmp_root/gated-preview.log"
 "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-root.log" 2>&1
 grep -Fq 'mutation-testing: gated-kmp' "$gated_root/build.gradle.kts"
 cp "$gated_root/build.gradle.kts" "$tmp_root/gated-root-installed"
@@ -289,5 +371,130 @@ fi
 grep -Fq "root Kotlin pin '2.3.0' conflicts" "$tmp_root/root-conflict.log"
 cmp "$tmp_root/root-conflict-before" "$root_conflict/build.gradle.kts"
 [[ ! -e "$root_conflict/.mutation-testing" ]]
+
+preview_project="$tmp_root/preview-project"
+write_minimal_project "$preview_project"
+preview_then_install "$preview_project" minimal-jvm
+grep -Fxq '+++ b/settings.gradle.kts' "$tmp_root/minimal-jvm-preview.diff"
+grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.7.1"' "$tmp_root/minimal-jvm-preview.diff"
+
+preview_gated="$tmp_root/preview-gated"
+mkdir -p "$preview_gated"
+cat > "$preview_gated/build.gradle.kts" <<'EOF'
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+}
+kotlin { jvm(); iosArm64() }
+EOF
+preview_then_install "$preview_gated" gated-same-file --kmp --gated
+grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.7.1" apply false' \
+  "$tmp_root/gated-same-file-preview.diff"
+
+jvm_convention="$tmp_root/jvm-convention"
+mkdir -p "$jvm_convention/app" "$jvm_convention/build-logic/gradle"
+printf '%s\n' 'includeBuild("build-logic")' 'include(":app")' > "$jvm_convention/settings.gradle.kts"
+printf '%s\n' '[versions]' 'kotlin = "2.4.21"' > "$jvm_convention/build-logic/gradle/libs.versions.toml"
+cat > "$jvm_convention/app/build.gradle.kts" <<'EOF'
+plugins {
+    id("fixture.jvm-library")
+}
+EOF
+for kotlin_override in no yes; do
+  if [[ "$kotlin_override" == "yes" ]]; then
+    expect_refusal "$jvm_convention" jvm-convention --module :app --kotlin-version 2.4.21
+  else
+    expect_refusal "$jvm_convention" jvm-convention --module :app
+  fi
+  grep -Fq 'applies Kotlin/JVM through a convention plugin' "$tmp_root/jvm-convention.log"
+  grep -Fq 'in the convention plugin, or follow docs/how-to/manual-setup.md' "$tmp_root/jvm-convention.log"
+done
+[[ ! -e "$jvm_convention/.mutation-testing" && ! -e "$jvm_convention/build.gradle.kts" ]]
+
+write_id_jvm_module() {
+  mkdir -p "$1"
+  cat > "$1/build.gradle.kts" <<'EOF'
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+}
+
+dependencies {
+    testImplementation(kotlin("test"))
+}
+EOF
+}
+
+id_override="$tmp_root/id-override"
+write_id_jvm_module "$id_override"
+preview_then_install "$id_override" id-override --kotlin-version 2.4.21
+grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: --kotlin-version)' "$tmp_root/id-override-install.log"
+grep -Fq 'Mode: JVM' "$tmp_root/id-override-install.log"
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.7.1"' "$id_override/build.gradle.kts"
+expect_refusal "$id_override" id-override-kmp --kmp --kotlin-version 2.4.21
+grep -Fq -- '--kmp requires a Kotlin Multiplatform plugin' "$tmp_root/id-override-kmp.log"
+
+commented_include="$tmp_root/commented-include"
+write_id_jvm_module "$commented_include"
+mkdir -p "$commented_include/legacy/gradle" "$commented_include/conventions/gradle"
+cat > "$commented_include/settings.gradle.kts" <<'EOF'
+// includeBuild("legacy")
+/*
+includeBuild("legacy")
+*/
+includeBuild("conventions") // includeBuild("legacy")
+rootProject.name = "commented-include"
+EOF
+printf '%s\n' '[versions]' 'kotlin = "2.3.0"' > "$commented_include/legacy/gradle/libs.versions.toml"
+printf '%s\n' '[versions]' 'kotlin = "2.4.21"' > "$commented_include/conventions/gradle/libs.versions.toml"
+preview_then_install "$commented_include" commented-include
+grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog conventions/gradle/libs.versions.toml)' \
+  "$tmp_root/commented-include-install.log"
+
+files_catalog="$tmp_root/files-catalog"
+write_id_jvm_module "$files_catalog"
+mkdir -p "$files_catalog/build-logic" "$files_catalog/catalogs"
+cat > "$files_catalog/settings.gradle.kts" <<'EOF'
+pluginManagement {
+    includeBuild("build-logic")
+}
+rootProject.name = "files-catalog"
+EOF
+cat > "$files_catalog/build-logic/settings.gradle.kts" <<'EOF'
+dependencyResolutionManagement {
+    versionCatalogs {
+        // create("old") { from(files("../catalogs/old.toml")) }
+        create("libs") {
+            from(files("../catalogs/kotlin.toml"))
+        }
+    }
+}
+EOF
+printf '%s\n' '[versions]' 'kotlin = "2.3.0"' > "$files_catalog/catalogs/old.toml"
+printf '%s\n' '[versions]' 'kotlin = "2.4.21"' > "$files_catalog/catalogs/kotlin.toml"
+preview_then_install "$files_catalog" files-catalog
+grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog build-logic/../catalogs/kotlin.toml)' \
+  "$tmp_root/files-catalog-install.log"
+
+stub_bin="$tmp_root/stub-bin"
+mkdir -p "$stub_bin"
+cat > "$stub_bin/gradle" <<'EOF'
+#!/usr/bin/env bash
+if [[ -n "${STUB_GRADLE_VERSION:-}" ]]; then
+  echo "org.jetbrains.kotlin:kotlin-compiler-embeddable:${STUB_GRADLE_VERSION}"
+  exit 0
+fi
+echo "stub-gradle: offline, could not resolve kotlinCompilerClasspath" >&2
+exit 3
+EOF
+chmod +x "$stub_bin/gradle"
+gradle_fallback="$tmp_root/gradle-fallback"
+write_id_jvm_module "$gradle_fallback"
+PATH="$stub_bin:$PATH" expect_refusal "$gradle_fallback" gradle-fallback-failure
+grep -Fq 'Gradle fallback failed (exit 3)' "$tmp_root/gradle-fallback-failure.log"
+grep -Fq 'gradle: stub-gradle: offline, could not resolve kotlinCompilerClasspath' \
+  "$tmp_root/gradle-fallback-failure.log"
+grep -Fq 'Looked in: --kotlin-version' "$tmp_root/gradle-fallback-failure.log"
+PATH="$stub_bin:$PATH" STUB_GRADLE_VERSION=2.4.21 preview_then_install "$gradle_fallback" gradle-fallback
+grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: Gradle dependencyInsight kotlinCompilerClasspath)' \
+  "$tmp_root/gradle-fallback-install.log"
 
 echo "OMP and Copilot adapter bootstrap checks passed."

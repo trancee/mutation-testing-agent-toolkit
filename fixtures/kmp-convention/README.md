@@ -2,7 +2,9 @@
 
 This fixture intentionally applies Kotlin and Android from an included
 `build-logic` convention plugin. The module build files contain no Kotlin or
-Android plugin version pin.
+Android plugin version pin. `build-logic/gradle/libs.versions.toml` pins the
+Kotlin, Android Gradle plugin, and coroutines versions; the root settings share
+that catalog with the convention plugin.
 
 Run the fixture with:
 

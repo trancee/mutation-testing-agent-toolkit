@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 ---
 
@@ -28,13 +28,17 @@ The 2026-11-29 audit of ticket 02 found the following:
 
 ## Acceptance
 
-- [ ] `scripts/test-bootstrap-copilot.sh` (or a new script run in CI) covers:
+- [x] `scripts/test-bootstrap-copilot.sh` (or a new script run in CI) covers:
       - the JVM convention-plugin refusal, with no writes;
       - JVM `--kotlin-version` with an `id(...)` plugin;
       - a commented `includeBuild` is ignored;
       - a `from(files(...))` catalog is resolved;
       - the `--print-snippet` output equals the real edit, and a whole-tree snapshot is unchanged.
-- [ ] `scripts/test-kmp-convention-fixture.py` stays green with the catalog-driven `build-logic`.
-- [ ] `docs/how-to/manual-setup.md` matches the supported catalog sources.
+- [x] `scripts/test-kmp-convention-fixture.py` stays green with the catalog-driven `build-logic`.
+- [x] `docs/how-to/manual-setup.md` matches the supported catalog sources.
 
 ## Comments
+
+- 2026-11-29 proof: `bootstrap-mutation-testing.sh` refuses a plain JVM module with convention-plugin Kotlin before any write and names the convention-plugin and manual-setup paths. The kind now comes from `--kmp` unless the module declares Kotlin explicitly. Settings files are read without comments, and `from(files(...))` catalogs resolve relative to their settings file. The Gradle fallback prints Gradle's output on failure. `--print-snippet` runs the manager `--dry-run`, then prints a unified diff of the content rendered by the same functions the install writes with. One catalog parser remains; the dead helper is removed. The fixture's `build-logic` and convention plugin read Kotlin, AGP and coroutines from `build-logic/gradle/libs.versions.toml`; all three pins were confirmed as the latest stable releases on Maven Central and Google Maven.
+- Tests in `scripts/test-bootstrap-copilot.sh`: JVM convention refusal with an unchanged tree snapshot (with and without `--kotlin-version`); `id("org.jetbrains.kotlin.jvm")` with `--kotlin-version`; a commented `includeBuild` that points at a 2.3.0 catalog is ignored; `from(files("../catalogs/kotlin.toml"))` in `build-logic/settings.gradle.kts` is resolved; a stub `gradle` covers fallback failure (stderr shown) and success. For seven layouts, the preview leaves a hashed whole-tree snapshot unchanged, and applying the previewed diff to a copy of the original reproduces the installed non-payload tree exactly.
+- Gates: `bash scripts/test-bootstrap-copilot.sh`, `python3 scripts/test-update-installation.py`, `python3 scripts/test-kmp-convention-fixture.py`, `python3 scripts/test-aggregate-module.py`, `python3 scripts/test-mutation-testing-command.py`, `./scripts/check-markdown.sh --offline` and `shellcheck` on the changed scripts pass.
