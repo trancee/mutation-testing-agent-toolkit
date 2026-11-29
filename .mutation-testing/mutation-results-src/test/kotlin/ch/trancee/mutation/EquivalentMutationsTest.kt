@@ -136,31 +136,6 @@ class EquivalentMutationsTest {
     }
 
     @Test
-    fun `recovered aborted run applies entries to the partial results`() {
-        val output = """
-            [mutflow] Starting baseline run
-            [mutflow] Discovered mutation point: (Decision.kt:8) with 2 variants
-            ✗ (Decision.kt:8) > → >=
-                SURVIVED - no test caught this mutation!
-            [mutflow] ABORT: test 'hangs()' has not returned after 1000ms with mutation (Decision.kt:8) > → < active.
-        """.trimIndent()
-        val abort = MutationResultsParser.parseAbort(output, "a.HangTest")!!
-        val mutations = MutationResultsParser.includeAbortedMutation(
-            MutationResultsParser.parseMutflowSummary(output), abort.mutation,
-        )
-        val timedOutEntry = entry.copy(mutation = "(Decision.kt:8) > → <")
-
-        val result = MutationResultsParser.assembleResults(
-            mutations, emptyList(), gaps = listOf(abort.gap), discoveredMutations = 2,
-            equivalents = listOf(entry, timedOutEntry),
-        )
-
-        assertEquals(1, result.equivalentCount)
-        assertEquals(listOf("ABORTED", "STALE_EQUIVALENT"), result.executionGaps.map { it.type })
-        assertNull(result.mutationScore)
-    }
-
-    @Test
     fun `all equivalent survivors leave the score unavailable`() {
         val result = MutationResultsParser.assembleResults(listOf(survivor), emptyList(), equivalents = listOf(entry))
         assertEquals(1, result.equivalentCount)

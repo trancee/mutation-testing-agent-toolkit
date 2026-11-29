@@ -28,13 +28,21 @@ object MutationResultsParser {
         return result
     }
 
+    /** Prefixes killer names with [testClass] and records it; a null class leaves [mutation] unchanged. */
+    fun qualifyTestClass(mutation: MutationResult, testClass: String?): MutationResult =
+        if (testClass == null) mutation else mutation.copy(
+            testClass = testClass,
+            killedByTest = mutation.killedByTest?.let { "$testClass::$it" },
+            killedByTests = mutation.killedByTests.map { "$testClass::$it" },
+        )
+
     fun parseAbort(stdout: String, testClass: String? = null): AbortEvidence? {
         val line = stdout.lines().firstOrNull { it.contains("[mutflow] ABORT: test '") } ?: return null
         val abortIndex = stdout.indexOf(line)
         val sessionStart = stdout.lastIndexOf("[mutflow] Starting baseline run", abortIndex)
         val previous = if (sessionStart >= 0) stdout.substring(0, sessionStart) else ""
         val session = if (sessionStart >= 0) stdout.substring(sessionStart) else stdout
-        val test = Regex("""ABORT: test '([^']+)'""").find(line)?.groupValues?.get(1)
+        val test = Regex("""ABORT: test '(.+?)' has not returned""").find(line)?.groupValues?.get(1)
         val display = Regex("""with mutation (.+?) active\.""").find(line)?.groupValues?.get(1)
         val details = display?.let {
             Regex("""^\(([^)]+)\)\s+(.+?)\s*(?:→|->)\s*(.+)$""").matchEntire(it)

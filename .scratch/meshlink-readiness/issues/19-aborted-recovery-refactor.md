@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 05
 ---
 
@@ -18,11 +18,25 @@ Blocked by: 05
 
 ## Acceptance
 
-- [ ] Unit tests cover:
+- [x] Unit tests cover:
   - several classes;
   - several test-task logs;
   - output with no class name;
   - an apostrophe in a test name.
-- [ ] `scripts/test-aborted-run.py` and `scripts/test-kmp-convention-fixture.py` stay green.
+- [x] `scripts/test-aborted-run.py` and `scripts/test-kmp-convention-fixture.py` stay green.
 
 ## Comments
+
+2026-11-29 (fix/aborted-recovery, stacked on ticket 15): recovery now lives in the pure
+`AbortedRunRecovery.recover()` / `RecoveredRun.toResults()` in `.mutation-testing/mutation-results-src`
+(copied byte-identically to `sample/buildSrc`); the Gradle task only reads the log files and the
+equivalents file. Class qualification is shared with `JUnitMutationReportReader` through
+`MutationResultsParser.qualifyTestClass()`. The abort pattern is `ABORT: test '(.+?)' has not returned`.
+The repeated KMP fixture run uses `:core:mutflowJvmTest --rerun` and asserts the test task is not
+up to date. Proof:
+
+- `gradle -p sample/buildSrc test` (AbortedRunRecoveryTest: 6 tests; all suites green)
+- `python3 scripts/test-aborted-run.py`
+- `python3 scripts/test-kmp-convention-fixture.py`
+- `python3 scripts/test-mutflow-integration.py`
+- `python3 scripts/check-upstream.py --offline`, `./scripts/check-markdown.sh --offline`

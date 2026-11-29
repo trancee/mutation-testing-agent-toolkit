@@ -36,13 +36,7 @@ object JUnitMutationReportReader {
         val abort = MutationResultsParser.parseAbort(stdout, testClass)
         val mutations = MutationResultsParser.includeAbortedMutation(
             MutationResultsParser.parseMutflowSummary(stdout), abort?.mutation,
-        ).map { mutation ->
-            mutation.copy(
-                testClass = testClass,
-                killedByTest = mutation.killedByTest?.let { "$testClass::$it" },
-                killedByTests = mutation.killedByTests.map { "$testClass::$it" },
-            )
-        }
+        ).map { MutationResultsParser.qualifyTestClass(it, testClass) }
         val failures = listOf("failure", "error").flatMap { tag ->
             val nodes = suite.getElementsByTagName(tag)
             (0 until nodes.length).map { nodes.item(it) as Element }

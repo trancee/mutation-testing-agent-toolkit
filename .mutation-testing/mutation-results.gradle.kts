@@ -1,3 +1,4 @@
+import ch.trancee.mutation.AbortedRunRecovery
 import ch.trancee.mutation.ExecutionGap
 import ch.trancee.mutation.EquivalentMutations
 import ch.trancee.mutation.JUnitMutationReportReader
@@ -147,47 +148,12 @@ open class RecoverAbortedMutationResults : DefaultTask() {
 
     @TaskAction
     fun recover() {
-        val sessions = mutableMapOf<Pair<String, String>, StringBuilder>()
-        val linePattern = Regex("""^\[([^]]*)] (.*)$""")
-        capturedOutputs.files.filter { it.isFile }.forEach { file ->
-            file.forEachLine { line ->
-                val match = linePattern.matchEntire(line) ?: return@forEachLine
-                sessions.getOrPut(file.absolutePath to match.groupValues[1]) { StringBuilder() }
-                    .appendLine(match.groupValues[2])
-            }
-        }
-        val mutations = mutableListOf<ch.trancee.mutation.MutationResult>()
-        val gaps = mutableListOf<ExecutionGap>()
-        val incomplete = mutableSetOf<String?>()
-        var discovered = 0
-        sessions.forEach { (identity, captured) ->
-            val output = captured.toString()
-            val testClass = identity.second.takeIf { it.isNotEmpty() }
-            val abort = MutationResultsParser.parseAbort(output, testClass)
-            val parsed = MutationResultsParser.includeAbortedMutation(
-                MutationResultsParser.parseMutflowSummary(output), abort?.mutation,
-            ).map { mutation ->
-                if (testClass == null) mutation else mutation.copy(
-                    testClass = testClass,
-                    killedByTest = mutation.killedByTest?.let { "$testClass::$it" },
-                    killedByTests = mutation.killedByTests.map { "$testClass::$it" },
-                )
-            }
-            mutations += parsed
-            abort?.let { gaps += it.gap }
-            val sessionDiscovered = maxOf(abort?.discovered ?: MutationResultsParser.discoveredCount(output) ?: parsed.size, parsed.size)
-            if (sessionDiscovered > parsed.size) incomplete += testClass
-            discovered += sessionDiscovered
-        }
-        if (gaps.isEmpty()) return
-        val result = MutationResultsParser.assembleResults(
-            mutations = mutations,
-            testMethods = emptyList(),
-            gaps = gaps,
-            discoveredMutations = discovered,
+        val recovered = AbortedRunRecovery.recover(
+            capturedOutputs.files.filter { it.isFile }.map { it.readText() },
+        ) ?: return
+        val result = recovered.toResults(
             equivalents = EquivalentFileReader.read(equivalentsFile.singleFile),
             module = projectPath.get(),
-            incompleteTestClasses = incomplete,
         )
         val summary = MutationResultsSummary.render(result, true)
         resultsFile.get().asFile.apply {
