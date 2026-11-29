@@ -1,6 +1,6 @@
 ---
 Type: docs
-Status: ready-for-agent
+Status: resolved
 Blocked by: 08
 ---
 
@@ -27,7 +27,17 @@ The contract regexes must match the corrected text. Both skills must state the A
 
 ## Acceptance
 
-- [ ] `scripts/check-mutation-agent-contracts.py` and `scripts/test-agent-guidance-contracts.py` enforce the corrected rule in both adapters.
-- [ ] `scripts/test-documentation-examples.py` stays green.
+- [x] `scripts/check-mutation-agent-contracts.py` and `scripts/test-agent-guidance-contracts.py` enforce the corrected rule in both adapters.
+- [x] `scripts/test-documentation-examples.py` stays green.
 
 ## Comments
+
+- 2026-11-29 — Resolved on `fix/agent-contract-guidance`. Both saboteurs, both refactor specialists, both
+  `AGENT-USAGE.md` guides, `docs/how-to/coroutine-tests.md`, `README.md` and `docs/reference/capabilities.md` now state
+  the three rules: call `MutFlow.underTest` on the test thread; mutated code may switch dispatchers inside the block;
+  all launched work must finish before the block returns, so no coroutine outlives `underTest`. The "dispatcher hops
+  lose the session" wording is gone. `check-mutation-agent-contracts.py` requires the rule in both adapters' profiles
+  and the guides, and rejects the stale wording; `test-agent-guidance-contracts.py` proves removal or stale text fails.
+  Both skills state "Android host-test mutation execution remains unsupported"; the parity check now requires it.
+  Gates: contracts, adapter parity, guidance contracts, Copilot profiles, documentation examples (coroutine guide
+  mutation killed), Copilot bootstrap and offline markdown all pass.

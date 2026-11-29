@@ -20,6 +20,25 @@ PARITY_SURFACES = {
     "AGENT-USAGE.md": PARITY_TOKENS,
     ".mutation-testing/AGENT-USAGE.md": PARITY_TOKENS,
 }
+ANDROID_SCOPE = r"Android\s+host-test\s+mutation\s+execution\s+remains\s+unsupported"
+ANDROID_SCOPE_SURFACES = (
+    ".omp/skills/mutation-testing/SKILL.md",
+    ".github/skills/mutation-testing/SKILL.md",
+)
+COROUTINE_SESSION_RULE = (
+    r"`MutFlow\.underTest`\s+on\s+the\s+test\s+thread.*"
+    r"switch\s+dispatchers\s+inside\s+the\s+block.*"
+    r"launched\s+work\s+must\s+finish\s+before\s+the\s+block\s+returns.*"
+    r"no\s+coroutine\s+outlives\s+`underTest`"
+)
+STALE_COROUTINE_GUIDANCE = r"dispatcher\s+hops?\s+(?:can|may)\s+lose|session\s+thread|thread-keyed\s+session"
+COROUTINE_GUIDANCE_SURFACES = {
+    "AGENT-USAGE.md": True,
+    ".mutation-testing/AGENT-USAGE.md": True,
+    "docs/how-to/coroutine-tests.md": True,
+    "README.md": False,
+    "docs/reference/capabilities.md": False,
+}
 INSTALLER_SCOPE = (
     r"`--kotlin-version` and\s+`--print-snippet`[^.]*installer[^.]*"
     r"not\s+`/mutation-testing`"
@@ -100,10 +119,10 @@ ROLES = {
             ),
             Contract(
                 "handles coroutine scheduling and cooperative cancellation",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup.*kill.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup.*kill.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup.*kill.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup.*kill.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
             ),
             Contract(
                 "uses whole-method wrapping only for compatible JUnit 4 suites",
@@ -214,10 +233,10 @@ ROLES = {
             ),
             Contract(
                 "preserves coroutine scheduling and uses cooperative timeouts",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup failures.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup failures.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup failures.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup failures.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
             ),
             Contract(
                 "avoids nested JUnit 4 whole-method wrappers",
@@ -250,6 +269,21 @@ def validate_parity(contents: dict[str, str]) -> list[str]:
                 errors.append(f"{path}: missing {token}")
         if not re.search(INSTALLER_SCOPE, contents[path], re.IGNORECASE):
             errors.append(f"{path}: missing installer-only option scope")
+        if path in ANDROID_SCOPE_SURFACES and not re.search(ANDROID_SCOPE, contents[path], re.IGNORECASE):
+            errors.append(f"{path}: missing Android host-test scope")
+    return errors
+
+
+def validate_coroutine_guidance(contents: dict[str, str]) -> list[str]:
+    errors = []
+    for path, requires_rule in COROUTINE_GUIDANCE_SURFACES.items():
+        if path not in contents:
+            errors.append(f"{path}: unavailable")
+            continue
+        if re.search(STALE_COROUTINE_GUIDANCE, contents[path], re.IGNORECASE):
+            errors.append(f"{path}: repeats stale coroutine session guidance")
+        if requires_rule and not re.search(COROUTINE_SESSION_RULE, contents[path], re.IGNORECASE | re.DOTALL):
+            errors.append(f"{path}: missing coroutine session rule")
     return errors
 
 
@@ -282,6 +316,10 @@ def main() -> None:
                 if not re.search(pattern, contents[client], re.IGNORECASE | re.DOTALL):
                     fail(f"{role_name} {client} profile is missing contract: {contract.name}")
                     errors += 1
+        for client, content in contents.items():
+            if re.search(STALE_COROUTINE_GUIDANCE, content, re.IGNORECASE):
+                fail(f"{role_name} {client} profile repeats stale coroutine session guidance")
+                errors += 1
 
     surfaces = {}
     for path in PARITY_SURFACES:
@@ -291,6 +329,17 @@ def main() -> None:
             fail(f"{path}: unavailable: {error}")
             errors += 1
     for error in validate_parity(surfaces):
+        fail(error)
+        errors += 1
+
+    guidance = {}
+    for path in COROUTINE_GUIDANCE_SURFACES:
+        try:
+            guidance[path] = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+        except OSError as error:
+            fail(f"{path}: unavailable: {error}")
+            errors += 1
+    for error in validate_coroutine_guidance(guidance):
         fail(error)
         errors += 1
 

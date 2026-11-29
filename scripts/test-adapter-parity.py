@@ -46,10 +46,18 @@ class AdapterParityTest(unittest.TestCase):
                 )
                 self.assertIn(f"{path}: missing installer-only option scope", CHECKER["validate_parity"](changed))
 
+    def test_android_scope_is_required_in_both_skills(self):
+        surfaces = CHECKER["PARITY_SURFACES"]
+        contents = {path: (ROOT / path).read_text(encoding="utf-8") for path in surfaces}
+        for path in CHECKER["ANDROID_SCOPE_SURFACES"]:
+            with self.subTest(path=path):
+                changed = dict(contents, **{path: contents[path].replace("remains unsupported", "is supported")})
+                self.assertIn(f"{path}: missing Android host-test scope", CHECKER["validate_parity"](changed))
+
     def test_checker_exits_nonzero_for_removed_copilot_flag_and_recovers(self):
         with tempfile.TemporaryDirectory(prefix="adapter-parity-") as directory:
             root = Path(directory)
-            paths = set(CHECKER["PARITY_SURFACES"])
+            paths = set(CHECKER["PARITY_SURFACES"]) | set(CHECKER["COROUTINE_GUIDANCE_SURFACES"])
             for role in CHECKER["ROLES"].values():
                 paths.update((role.omp_file, role.copilot_file))
             paths.add("scripts/check-mutation-agent-contracts.py")

@@ -156,8 +156,10 @@ with its configured JUnit 4 or 6 engine; KMP selects dedicated
 `mutflow<Target>Test` JVM tasks, not ordinary `jvmTest`.
 
 For coroutine tests, a compatible JVM wrapper can put the whole `runTest`
-inside `MutFlow.underTest`; setup failures can count as kills and dispatcher
-hops can lose the thread-keyed session. `withTimeout` bounds cooperative work
+inside `MutFlow.underTest`; setup failures can count as kills. Call
+`MutFlow.underTest` on the test thread; mutated code may switch dispatchers
+inside the block, but all launched work must finish before the block returns,
+so no coroutine outlives `underTest`. `withTimeout` bounds cooperative work
 only, not blocking calls or non-suspending spins. Whole-method JUnit 4 wrappers
 must not contain nested `underTest` calls.
 
