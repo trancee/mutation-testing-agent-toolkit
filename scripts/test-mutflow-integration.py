@@ -158,6 +158,13 @@ class BoundaryTest {
         assertFalse(MutFlow.underTest { Boundary().charged(false) })
     }
 }
+@MutFlowTest
+class BoundaryCallerTest {
+    @Test fun restrictedAmounts() {
+        assertTrue(MutFlow.underTest { Boundary().charged(true) })
+        assertFalse(MutFlow.underTest { Boundary().charged(false) })
+    }
+}
 """)
         write(jvm, "src/main/kotlin/SerializableTarget.kt", """
 package fixture
@@ -242,40 +249,60 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
         assert weak["survived"] == 4 and weak["killed"] == 0 and weak["gaps"] == 0, weak
         assert weak["testMethods"] == ["fixture.WeakTest::sameName()"], weak
         assert weak["generatedAt"] != strong["generatedAt"], (strong, weak)
-        boundary_command = gradle + ["-PmutationTest.includes=fixture.BoundaryTest", "mutationResults", "--configuration-cache"]
+        # Both classes observe the reviewed mutation; neither filter narrows it to one result.
+        boundary_command = gradle + [
+            "-PmutationTest.includes=fixture.BoundaryTest,fixture.BoundaryCallerTest",
+            "mutationResults",
+            "--configuration-cache",
+        ]
         run(boundary_command, success=False)
         baseline = report(jvm)
         candidates = [
             item for item in baseline["mutations"]
             if item["result"] == "Survived" and item["originalOperator"] == "0" and item["variantOperator"] == "1"
         ]
-        assert len(candidates) == 1 and baseline["killed"] > 0, baseline
+        assert {item["testClass"] for item in candidates} == {
+            "fixture.BoundaryTest", "fixture.BoundaryCallerTest",
+        } and len(candidates) == 2 and baseline["killed"] > 0, baseline
         candidate = candidates[0]
+        assert len({item["sourceLocation"] for item in candidates}) == 1, candidates
         display = f"({candidate['sourceLocation']}) {candidate['originalOperator']} → {candidate['variantOperator']}"
+        shifted = f"({candidate['sourceLocation'].split(':')[0]}:999) 0 → 1"
+        unobserved = "(Missing.kt:1) > → >="
         equivalents = jvm / ".mutation-testing/equivalents.json"
-        equivalents.write_text(json.dumps([{
-            "mutation": display, "reason": "amount is either zero or 8192",
-            "reviewedBy": "fixture owner", "date": "2026-11-29",
-        }]), encoding="utf-8")
+        review = {"reason": "amount is either zero or 8192", "reviewedBy": "fixture owner", "date": "2026-11-29"}
+        equivalents.write_text(json.dumps([
+            {"mutation": display, "module": ":", **review},
+            {"mutation": shifted, "module": ":other", **review},
+            {"mutation": unobserved, **review},
+        ]), encoding="utf-8")
         cached_review = run(boundary_command, success=False)
         assert "Reusing configuration cache." in cached_review.stdout, cached_review.stdout
         reviewed = report(jvm)
-        assert reviewed["equivalentCount"] == 1 and reviewed["gaps"] == 0, reviewed
+        assert reviewed["equivalentCount"] == 2 and reviewed["gaps"] == 0, reviewed
+        assert reviewed["unmatchedEquivalents"] == [unobserved], reviewed
         assert reviewed["mutationScore"] > baseline["mutationScore"], (baseline, reviewed)
-        assert any(item.get("classification") == "equivalent" and item["result"] == "Survived"
-                   for item in reviewed["mutations"]), reviewed
-        equivalents.write_text(json.dumps([{
-            "mutation": "(Missing.kt:1) > → >=", "reason": "stale",
-            "reviewedBy": "fixture owner", "date": "2026-11-29",
-        }]), encoding="utf-8")
+        assert {
+            item["testClass"] for item in reviewed["mutations"]
+            if item.get("classification") == "equivalent" and item["result"] == "Survived"
+        } == {"fixture.BoundaryTest", "fixture.BoundaryCallerTest"}, reviewed
+        equivalents.write_text(json.dumps([{"mutation": shifted, **review}]), encoding="utf-8")
         run(boundary_command, success=False)
         stale = report(jvm)
-        assert stale["mutationScore"] is None and any(
-            gap["type"] == "STALE_EQUIVALENT" for gap in stale["executionGaps"]
-        ), stale
+        assert stale["mutationScore"] is None and [
+            gap["mutation"] for gap in stale["executionGaps"] if gap["type"] == "STALE_EQUIVALENT"
+        ] == [shifted], stale
+        killed = strong["mutations"][0]
+        killed_display = f"({killed['sourceLocation']}) {killed['originalOperator']} → {killed['variantOperator']}"
+        equivalents.write_text(json.dumps([
+            {"mutation": killed_display, **review},
+            {"mutation": shifted, **review},
+        ]), encoding="utf-8")
         run(gradle + ["-PmutationTest.includes=fixture.StrongTest", "mutationResults"], success=False)
         stale_strong = report(jvm)
         assert stale_strong["killed"] == 4 and stale_strong["gaps"] == 1, stale_strong
+        assert stale_strong["executionGaps"][0]["mutation"] == killed_display, stale_strong
+        assert stale_strong["unmatchedEquivalents"] == [shifted], stale_strong
         equivalents.write_text("not JSON", encoding="utf-8")
         malformed = run(gradle + ["-PmutationTest.includes=fixture.StrongTest", "mutationResults"], success=False)
         assert "Invalid equivalents file" in malformed.stdout, malformed.stdout

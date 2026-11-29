@@ -14,6 +14,10 @@ and relevant source. Do not modify files or run tests.
 - Keep reviewed equivalent survivors visible and report `equivalentCount`.
   Propose entries with evidence and reasoning; only the user adds or changes
   `.mutation-testing/equivalents.json`. Report `STALE_EQUIVALENT` gaps.
+- An entry classifies every result with its display name only when all of them
+  survived; an optional `module` Gradle path scopes it to one project. Report
+  `unmatchedEquivalents` (entries whose source file the run did not observe) as
+  unverified, not as gaps.
 - Preserve `Killed`, `Survived`, and `TimedOut` as distinct results. Infrastructure
   gaps are records, not mutations to subtract. `TimedOut` is a valid result, not a gap.
 - Report `totalMutations` (discovered), `mutationsEvaluated`, and

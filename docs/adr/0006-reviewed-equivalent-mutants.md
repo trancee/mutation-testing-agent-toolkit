@@ -15,9 +15,14 @@ formula without versioning would silently change consumer interpretation.
 
 The owner may maintain `.mutation-testing/equivalents.json` as a user-owned
 array of reviewed display names, reasons, reviewers, and dates. Agents may
-propose entries with evidence but do not write them. An entry must match
-exactly one surviving result in the selected run. An absent, ambiguous, or
-non-surviving match produces a `STALE_EQUIVALENT` execution gap.
+propose entries with evidence but do not write them. An optional `module`
+Gradle path scopes an entry to one project; other projects ignore it. An entry
+classifies every result with its display name (one per observing test class)
+when all of them survived. A killed or timed-out match produces a
+`STALE_EQUIVALENT` execution gap. An entry with no match is stale only when the
+run observed another mutation in the entry's source file, which is how a line
+shift appears; otherwise its display name is listed in the optional
+`unmatchedEquivalents` array, which is not a gap.
 
 Schema 3 keeps each raw outcome and counts reviewed equivalent survivors
 separately. The score and Wilson interval use `mutationsEvaluated -
@@ -29,7 +34,10 @@ gates when migrating.
 ## Consequences
 
 An entry can become unobservable when a selected run is filtered, budgeted, or
-aborted. The gap prevents a false score but does not prove that the underlying
-entry is obsolete. MutFlow's strict survivor failures remain unchanged.
+aborted, or when it belongs to another module. Such runs list it as unmatched
+rather than failing, so they do not verify it. A stale gap prevents a false
+score but does not prove that the underlying entry is obsolete. The narrowed
+stale rule and the `module` and `unmatchedEquivalents` fields are additive
+schema 3 changes (ticket 15). MutFlow's strict survivor failures remain unchanged.
 Display names contain line numbers and can be ambiguous, so reviews must be
 revisited after source changes.

@@ -92,6 +92,8 @@ Key mutflow constraints that affect orchestration:
   `abortedRun` timeout before interpreting other findings.
 - Report `executionGaps[].type`, optional `mutations[].classification`, and
   `equivalentCount`; classification does not change the survivor outcome.
+  Report optional `unmatchedEquivalents` as unverified entries, not gaps, and do
+  not propose tests for equivalent survivors.
 - Score bands and the mock-count review heuristic are toolkit policy, not Scott-CC thresholds.
 
 The toolkit repository documents architecture in `docs/explanation/mutflow-architecture.md`

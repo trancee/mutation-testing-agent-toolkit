@@ -8,7 +8,9 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Delete
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
@@ -30,6 +32,7 @@ val mutationResults = tasks.register<MutationResultsTask>("mutationResults") {
     group = "verification"
     description = "Writes schema 3 mutation results and a readable summary from current JVM JUnit reports"
     equivalentsFile.from(rootProject.layout.projectDirectory.file(".mutation-testing/equivalents.json"))
+    projectPath.set(project.path)
 }
 val prepareMutationResults = tasks.register<Delete>("prepareMutationResults") {
     delete(
@@ -51,6 +54,7 @@ fun configureMutationTests(isKmp: Boolean) {
     val recovery = tasks.register<RecoverAbortedMutationResults>("recoverAbortedMutationResults") {
         mustRunAfter(selectedTests)
         equivalentsFile.from(rootProject.layout.projectDirectory.file(".mutation-testing/equivalents.json"))
+        projectPath.set(project.path)
         resultsFile.set(layout.buildDirectory.file("reports/mutation-results.json"))
         summaryFile.set(layout.buildDirectory.file("reports/mutation-results.md"))
     }
@@ -132,6 +136,9 @@ open class RecoverAbortedMutationResults : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     val equivalentsFile: ConfigurableFileCollection = project.objects.fileCollection()
 
+    @get:Input
+    val projectPath: Property<String> = project.objects.property(String::class.java)
+
     @get:Internal
     val resultsFile: RegularFileProperty = project.objects.fileProperty()
 
@@ -176,6 +183,7 @@ open class RecoverAbortedMutationResults : DefaultTask() {
             gaps = gaps,
             discoveredMutations = discovered,
             equivalents = EquivalentFileReader.read(equivalentsFile.singleFile),
+            module = projectPath.get(),
         )
         val summary = MutationResultsSummary.render(result, true)
         resultsFile.get().asFile.apply {
@@ -196,6 +204,9 @@ open class MutationResultsTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     val equivalentsFile: ConfigurableFileCollection = project.objects.fileCollection()
+
+    @get:Input
+    val projectPath: Property<String> = project.objects.property(String::class.java)
 
     @get:OutputFile
     val resultsFile: RegularFileProperty = project.objects.fileProperty()
@@ -226,6 +237,7 @@ open class MutationResultsTask : DefaultTask() {
             gaps = gaps,
             discoveredMutations = reports.sumOf { it.discoveredMutations },
             equivalents = EquivalentFileReader.read(equivalentsFile.singleFile),
+            module = projectPath.get(),
         )
         val runFailed = reports.any { it.hasTestFailures } || results.gaps > 0
         val summary = MutationResultsSummary.render(results, runFailed)

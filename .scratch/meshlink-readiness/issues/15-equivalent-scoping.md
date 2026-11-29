@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 06
 ---
 
@@ -28,14 +28,30 @@ The 2026-11-29 audit of ticket 06 found the following:
 
 ## Acceptance
 
-- [ ] Unit tests cover:
+- [x] Unit tests cover:
   - two classes observing one survivor;
   - one class killing an entry's mutation, which must be a gap;
   - an entry whose file was not observed, which is unmatched and not a gap;
   - an observed file without the mutation, which must be a gap;
   - module scoping;
   - the recovery path.
-- [ ] The integration fixture classifies a mutation that both classes observe in an unfiltered run.
-- [ ] Docs, both auditors, both refactor specialists, and the schema reference describe the new fields.
+- [x] The integration fixture classifies a mutation that both classes observe in an unfiltered run.
+- [x] Docs, both auditors, both refactor specialists, and the schema reference describe the new fields.
 
 ## Comments
+
+2026-11-29 (fix/equivalent-scoping): `EquivalentMutations.classify()` now classifies every
+surviving per-class match, treats any killed or timed-out match as `STALE_EQUIVALENT`, scopes
+entries by the optional `module` Gradle path (both tasks pass `project.path` as an input), and
+reports entries for unobserved source files in the optional `unmatchedEquivalents` array.
+An absent entry in an observed file stays a gap. The integration fixture adds
+`BoundaryCallerTest`, so `BoundaryTest` and `BoundaryCallerTest` both observe and survive the
+reviewed `0 → 1` mutation in one run. StrongTest cannot be used here: a survivor would break its
+strict passing run. The filtered StrongTest run that kills an entry is still a gap. Proof:
+
+- `gradle -p sample/buildSrc test` (EquivalentMutationsTest: 10 tests, all suites green)
+- `python3 scripts/test-mutflow-integration.py`
+- `python3 scripts/test-aborted-run.py` (recovery path: stale timed-out entry, ignored `:other` entry, unmatched entry)
+- `python3 scripts/check-mutation-agent-contracts.py`, `python3 scripts/test-agent-guidance-contracts.py`,
+  `python3 scripts/test-adapter-parity.py`
+- `python3 scripts/check-upstream.py --offline`, `./scripts/check-markdown.sh --offline`

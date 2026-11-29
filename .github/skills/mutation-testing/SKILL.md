@@ -67,6 +67,8 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   `abortedRun` timeout before interpreting other findings.
 - Report `executionGaps[].type`, optional `mutations[].classification`, and
   `equivalentCount`; classification does not change the survivor outcome.
+  Report optional `unmatchedEquivalents` as unverified entries, not gaps, and do
+  not propose tests for equivalent survivors.
 
 Setup and update require Python 3.10 or newer in the toolkit checkout. To
 update an existing installation, run `"/absolute/toolkit/bootstrap.sh"

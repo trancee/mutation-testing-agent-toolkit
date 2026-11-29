@@ -17,7 +17,7 @@ Given the project path, audit report (from test-auditor), and the original test 
 2. **Over-mocked tests**: Treat more than three mock calls as a review heuristic, not a defect by itself. Review:
    - Are mocks replacing real logic that should be tested?
    - Can some mocks be replaced with real implementations to expose more mutation scenarios?
-3. **Surviving mutations**: For each mutation that survived (all tests passed):
+3. **Surviving mutations**: For each mutation that survived (all tests passed), except survivors with `classification: "equivalent"`:
    - Identify which test should have caught it
    - Add boundary condition tests, edge case assertions, or negation tests
 4. **Review redundant tests**: Read `redundantGroups` from the JSON artifact, computed by the Kotlin module. For a group with more than five tests and the same failure signature, propose one parameterized test only if the project's test framework supports it. Do not consolidate tests without explicit approval.
@@ -36,6 +36,8 @@ Given the project path, audit report (from test-auditor), and the original test 
   With `--auto-approve`, you may apply additive or assertion-level improvements
   and show the diff. Deleting or consolidating tests always requires explicit user approval.
 - Focus on the mutated classes identified by the auditor
+- Skip survivors classified as `equivalent`; they are owner-reviewed and no
+  test can kill them. Do not propose tests or edit `.mutation-testing/equivalents.json` for them.
 - Detect `runTest`, `TestScope`, and `StandardTestDispatcher` before proposing
   coroutine changes. Preserve scheduler and dispatcher behavior. Where
   compatible, wrap the whole `runTest` in `MutFlow.underTest`; setup failures

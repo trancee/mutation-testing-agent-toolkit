@@ -358,6 +358,7 @@ object MutationResultsParser {
      * names, execution gaps, redundant groups, and the generated-at timestamp.
      *
      * If [redundantGroups] is null, redundant groups are computed from the mutations.
+     * [module] is the Gradle project path that selects module-scoped [equivalents].
      */
     fun assembleResults(
         mutations: List<MutationResult>,
@@ -367,10 +368,12 @@ object MutationResultsParser {
         redundantGroups: List<RedundantGroup>? = null,
         discoveredMutations: Int = mutations.size,
         equivalents: List<EquivalentMutation> = emptyList(),
+        module: String? = null,
     ): MutationResults {
         require(discoveredMutations >= mutations.size) { "Discovered count is smaller than evaluated count" }
-        val (classified, equivalentGaps) = EquivalentMutations.classify(mutations, equivalents)
-        val allGaps = gaps + equivalentGaps
+        val review = EquivalentMutations.classify(mutations, equivalents, module)
+        val classified = review.mutations
+        val allGaps = gaps + review.gaps
         val stats = calculateMetrics(classified, allGaps.size)
         val testKillerMatrix = buildTestKillerMatrix(classified)
         val rg = redundantGroups ?: detectRedundantTestGroups(classified)
@@ -395,6 +398,7 @@ object MutationResultsParser {
             redundantGroups = rg,
             untestedMutations = discoveredMutations - mutations.size,
             equivalentCount = classified.count { it.classification == "equivalent" },
+            unmatchedEquivalents = review.unmatched,
         )
     }
 }

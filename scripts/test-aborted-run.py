@@ -58,6 +58,14 @@ def main() -> None:
             assert report["mutationScore"] is None, report
             aborted = [gap for gap in report["executionGaps"] if gap["type"] == "ABORTED"]
             assert len(aborted) == 1, report
+            stale = [gap["mutation"] for gap in report["executionGaps"] if gap["type"] == "STALE_EQUIVALENT"]
+            if attempt:
+                # Recovery applies module-scoped review entries: a timed-out match is stale,
+                # another module's entry is ignored, and an unobserved file is only listed.
+                assert stale == [aborted[0]["mutation"]], report
+                assert report["unmatchedEquivalents"] == [unobserved], report
+            else:
+                assert stale == [] and "unmatchedEquivalents" not in report, report
             assert aborted[0]["test"] and aborted[0]["mutation"], report
             assert aborted[0]["testClass"] == "fixture.HangTest", report
             assert aborted[0]["remainingUntested"] == 0, report
@@ -77,6 +85,15 @@ def main() -> None:
             if attempt == 0:
                 with log.open("a") as stream:
                     stream.write("stale-output-sentinel\n")
+                unobserved = "(Missing.kt:1) > → >="
+                review = {"reason": "reviewed", "reviewedBy": "fixture owner", "date": "2026-11-29"}
+                equivalents = project / ".mutation-testing/equivalents.json"
+                equivalents.parent.mkdir(exist_ok=True)
+                equivalents.write_text(json.dumps([
+                    {"mutation": aborted[0]["mutation"], "module": ":core", **review},
+                    {"mutation": aborted[0]["mutation"].replace(":", ":9", 1), "module": ":other", **review},
+                    {"mutation": unobserved, **review},
+                ]), encoding="utf-8")
             else:
                 assert "stale-output-sentinel" not in log.read_text()
         assert workflow_summary.read_text().count("## Mutation testing results") == 2

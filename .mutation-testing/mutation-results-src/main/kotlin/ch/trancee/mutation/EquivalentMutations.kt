@@ -11,50 +11,90 @@ data class EquivalentMutation(
     val reason: String,
     val reviewedBy: String,
     val date: String,
+    val module: String? = null,
+)
+
+/**
+ * Outcome of applying reviewed entries to one module's results. [unmatched] lists entries whose
+ * source file was not observed by the run; they are neither classified nor gaps.
+ */
+data class EquivalentClassification(
+    val mutations: List<MutationResult>,
+    val gaps: List<ExecutionGap>,
+    val unmatched: List<String>,
 )
 
 object EquivalentMutations {
+    private val displayNamePattern = Regex("""^\(([^)]+)\) \S.* → \S.*$""")
+    private val gradlePathPattern = Regex("""^:(?:[^:\s]+(?::[^:\s]+)*)?$""")
+
     fun parse(input: String): List<EquivalentMutation> =
         Json.decodeFromString<List<EquivalentMutation>>(input).also(::validate)
 
+    /**
+     * Applies the entries scoped to [module] (unscoped entries always apply). An entry classifies
+     * every matching result when all of them survived. A killed or timed-out match, or an absent
+     * match in an observed source file (for example after a line shift), is a `STALE_EQUIVALENT` gap.
+     */
     fun classify(
         mutations: List<MutationResult>,
         entries: List<EquivalentMutation>,
-    ): Pair<List<MutationResult>, List<ExecutionGap>> {
+        module: String? = null,
+    ): EquivalentClassification {
         validate(entries)
         val classified = mutations.toMutableList()
         val gaps = mutableListOf<ExecutionGap>()
-        entries.forEach { entry ->
+        val unmatched = mutableListOf<String>()
+        val observedFiles = mutations.map { sourceFile(it.sourceLocation) }.toSet()
+        entries.filter { it.module == null || it.module == module }.forEach { entry ->
             val matches = mutations.indices.filter { displayName(mutations[it]) == entry.mutation }
-            if (matches.size != 1 || mutations[matches.single()].result != MutationResultType.Survived) {
-                val detail = when {
-                    matches.isEmpty() -> "was not observed in the selected results"
-                    matches.size > 1 -> "is ambiguous in the selected results"
-                    else -> "is not a surviving mutation"
+            val entryFile = sourceFile(displayNamePattern.matchEntire(entry.mutation)!!.groupValues[1])
+            val detail = when {
+                matches.isEmpty() && entryFile !in observedFiles -> {
+                    unmatched += entry.mutation
+                    null
                 }
+                matches.isEmpty() -> "was not observed although $entryFile was; the reviewed line may have moved"
+                matches.any { mutations[it].result != MutationResultType.Survived } ->
+                    "is not a surviving mutation in every matching result"
+                else -> {
+                    matches.forEach { classified[it] = mutations[it].copy(classification = "equivalent") }
+                    null
+                }
+            }
+            if (detail != null) {
                 gaps += ExecutionGap(
                     type = "STALE_EQUIVALENT",
                     reason = "Reviewed equivalent ${entry.mutation} $detail",
                     mutation = entry.mutation,
                 )
-            } else {
-                val index = matches.single()
-                classified[index] = mutations[index].copy(classification = "equivalent")
             }
         }
-        return classified to gaps
+        return EquivalentClassification(classified, gaps, unmatched)
     }
 
     private fun displayName(mutation: MutationResult): String =
         "(${mutation.sourceLocation}) ${mutation.originalOperator} → ${mutation.variantOperator}"
 
+    private fun sourceFile(location: String): String =
+        location.replace(Regex(""":\d+$"""), "")
+
     private fun validate(entries: List<EquivalentMutation>) {
-        require(entries.map { it.mutation }.distinct().size == entries.size) {
-            "Equivalent mutation entries must be unique"
+        entries.groupBy { it.mutation }.values.forEach { group ->
+            val modules = group.map { it.module }
+            require(group.size == 1 || (null !in modules && modules.distinct().size == modules.size)) {
+                "Equivalent mutation entries must be unique per module"
+            }
         }
         entries.forEach { entry ->
             require(listOf(entry.mutation, entry.reason, entry.reviewedBy, entry.date).all { it.isNotBlank() }) {
                 "Equivalent mutation entries require nonblank mutation, reason, reviewedBy, and date"
+            }
+            require(displayNamePattern.matches(entry.mutation)) {
+                "Equivalent mutation must be a MutFlow display name such as (File.kt:8) > → >=: ${entry.mutation}"
+            }
+            require(entry.module == null || gradlePathPattern.matches(entry.module)) {
+                "Equivalent mutation module must be a Gradle project path such as :core: ${entry.module}"
             }
             try {
                 LocalDate.parse(entry.date)

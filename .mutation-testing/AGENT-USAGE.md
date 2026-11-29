@@ -111,8 +111,11 @@ Report: `<module>/build/reports/mutation-results.json`. Require schema 3:
   adds reviewed entries to `.mutation-testing/equivalents.json`; agents may
   propose entries with evidence. Reviewed survivors remain visible.
 - Any execution gap or zero non-equivalent evaluations makes score/interval unavailable.
-- `STALE_EQUIVALENT` means an identity is absent, ambiguous, or not a survivor
-  in the selected results. A filtered or budgeted run may not observe an entry.
+- `STALE_EQUIVALENT` means an entry for this module matched a killed or
+  timed-out result, or is absent although its source file was observed. An
+  entry classifies all of its surviving per-class results. An optional `module`
+  scopes an entry; entries whose file the run did not observe are listed in
+  `unmatchedEquivalents`, which is not a gap.
 - A terminated test JVM produces an `ABORTED` gap when its diagnostic is
   captured. Preserve partial console output, any XML, and the current
   `build/test-results/mutation-output/` logs; `abortedRun` identifies its
