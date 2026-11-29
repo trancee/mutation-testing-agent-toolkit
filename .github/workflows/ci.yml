@@ -129,6 +129,7 @@ jobs:
         run: |
           python3 scripts/check-mutation-agent-contracts.py
           python3 scripts/test-agent-guidance-contracts.py
+          python3 scripts/test-adapter-parity.py
       - name: Markdown lint + link check
         run: ./scripts/check-markdown.sh --offline
       - name: YAML lint

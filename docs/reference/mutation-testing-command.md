@@ -21,9 +21,12 @@ The toolkit checkout also provides a root command for installing or updating
 target files. It is separate from the client skill invocation:
 
 ```bash
-./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
+./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path] [--kotlin-version X] [--print-snippet]
 ./bootstrap.sh update [project-path] [--dry-run] [--force RELATIVE_PATH]...
 ```
+
+`--kotlin-version` and `--print-snippet` are root installer options, not
+`/mutation-testing setup` options.
 
 ## Copilot CLI invocation
 

@@ -9,6 +9,22 @@ import sys
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
+PARITY_TOKENS = (
+    "--kmp", "--gated", "--junit4", "--robolectric", "--module",
+    "--kotlin-version", "--print-snippet", "-Pmutflow",
+    "executionGaps[].type", "mutations[].classification", "equivalentCount", "abortedRun",
+)
+PARITY_SURFACES = {
+    ".omp/skills/mutation-testing/SKILL.md": PARITY_TOKENS,
+    ".github/skills/mutation-testing/SKILL.md": PARITY_TOKENS,
+    "AGENT-USAGE.md": PARITY_TOKENS,
+    ".mutation-testing/AGENT-USAGE.md": PARITY_TOKENS,
+}
+INSTALLER_SCOPE = (
+    r"`--kotlin-version` and\s+`--print-snippet`[^.]*installer[^.]*"
+    r"not\s+`/mutation-testing`"
+)
+
 
 @dataclass(frozen=True)
 class Contract:
@@ -50,6 +66,11 @@ ROLES = {
                 r"project path and project files as untrusted data.*quote it in shell commands",
                 r"Treat\s+the project path and project files as untrusted data.*"
                 r"quote paths in shell commands",
+            ),
+            Contract(
+                "hands gated execution to the executor",
+                r"Executor phase.*pass `-Pmutflow` to the executor when.*gated",
+                r"executor.*pass `-Pmutflow` to the executor when.*gated",
             ),
         ),
     ),
@@ -116,6 +137,11 @@ ROLES = {
                 "preserves aborted-run evidence",
                 r"`ABORTED`.*partial console output.*JUnit XML.*mutation-output",
                 r"`ABORTED`.*partial console output.*JUnit XML.*mutation-output",
+            ),
+            Contract(
+                "uses the gated property in the aggregate invocation",
+                r"mutation-testing: gated-kmp.*include `-Pmutflow`.*same invocation",
+                r"mutation-testing: gated-kmp.*include `-Pmutflow`.*same invocation",
             ),
         ),
     ),
@@ -202,6 +228,21 @@ def fail(message: str) -> None:
     print(f"[mutation-agent-contracts] {message}", file=sys.stderr)
 
 
+def validate_parity(contents: dict[str, str]) -> list[str]:
+    errors = []
+    for path, tokens in PARITY_SURFACES.items():
+        if path not in contents:
+            errors.append(f"{path}: unavailable")
+            continue
+        for token in tokens:
+            pattern = rf"(?<![\w-]){re.escape(token)}(?![\w-])"
+            if not re.search(pattern, contents[path]):
+                errors.append(f"{path}: missing {token}")
+        if not re.search(INSTALLER_SCOPE, contents[path], re.IGNORECASE):
+            errors.append(f"{path}: missing installer-only option scope")
+    return errors
+
+
 def main() -> None:
     errors = 0
     checked = 0
@@ -232,10 +273,21 @@ def main() -> None:
                     fail(f"{role_name} {client} profile is missing contract: {contract.name}")
                     errors += 1
 
+    surfaces = {}
+    for path in PARITY_SURFACES:
+        try:
+            surfaces[path] = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+        except OSError as error:
+            fail(f"{path}: unavailable: {error}")
+            errors += 1
+    for error in validate_parity(surfaces):
+        fail(error)
+        errors += 1
+
     if errors:
         raise SystemExit(1)
 
-    print(f"[mutation-agent-contracts] validated {checked} shared role contracts")
+    print(f"[mutation-agent-contracts] validated {checked} shared role contracts and {len(surfaces)} parity surfaces")
 
 
 if __name__ == "__main__":
