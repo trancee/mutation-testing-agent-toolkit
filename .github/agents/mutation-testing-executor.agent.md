@@ -1,6 +1,6 @@
 ---
 name: mutation-testing-executor
-description: Runs selected JVM mutation tests in one aggregate Gradle invocation and captures JUnit XML and schema 2 evidence without changing source files.
+description: Runs selected JVM mutation tests in one aggregate Gradle invocation and captures JUnit XML and schema 3 evidence without changing source files.
 tools: ["read", "search", "execute"]
 user-invocable: false
 ---
@@ -24,7 +24,7 @@ files.
    GitHub Actions, verify that the summary was appended to the workflow run's
    job summary when `GITHUB_STEP_SUMMARY` is available. KMP uses dedicated
    `mutflow<Target>Test` report directories, not ordinary `jvmTest`.
-   Require schema 2 JSON from this run under the selected module's build
+   Require schema 3 JSON from this run under the selected module's build
    directory. The configured adapter selects JUnit 4 or JUnit 6 for plain JVM;
    KMP JVM uses its generated JUnit 6 integration. Never use stale JSON after a
    compilation or discovery failure. The results task writes current JSON

@@ -18,6 +18,7 @@ FORMAT_VERSION = 1
 MANIFEST_PATH = ".mutation-testing/manifest.json"
 ROBOLECTRIC_TEMPLATE = ".mutation-testing/templates/MutFlowRobolectricTestRunner.kt"
 ROBOLECTRIC_RUNNER = "src/test/kotlin/ch/trancee/mutation/robolectric/MutFlowRobolectricTestRunner.kt"
+RESULTS_MODEL = ".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/MutationResults.kt"
 NEW_POINTER = "For mutation-testing setup, execution, audits, or troubleshooting, read [.mutation-testing/AGENT-USAGE.md](.mutation-testing/AGENT-USAGE.md) first."
 IGNORED_SOURCE_DIRS = {".gradle", "build", "__pycache__"}
 SKIPPED_TARGET_DIRS = {".git", ".gradle", ".kotlin", "build", "buildSrc", ".mutation-testing", ".omp"}
@@ -527,10 +528,29 @@ class InstallManager:
             return
         print("UPDATED {}".format(MANIFEST_PATH))
 
+    def schema_migration_pending(self):
+        if not self.previous_hashes or RESULTS_MODEL not in self.asset_sources:
+            return False
+        pattern = rb"\bval\s+schemaVersion\s*:\s*Int\s*=\s*(\d+)"
+        desired = re.search(pattern, self.asset_sources[RESULTS_MODEL])
+        if desired is None:
+            return True
+        for relative in (RESULTS_MODEL, "buildSrc/src/main/kotlin/ch/trancee/mutation/MutationResults.kt"):
+            try:
+                installed = re.search(pattern, self.safe_read(relative) or b"")
+            except UnsafePath:
+                return True
+            if installed is None or installed.group(1) != desired.group(1):
+                return True
+        return False
+
     def run(self):
         self.plan_assets()
         self.plan_agent_pointer()
         self.report_plan()
+        if self.conflicts and self.schema_migration_pending():
+            print("Schema migration blocked by conflicts; no files were changed")
+            return 2
         if self.dry_run:
             self.write_manifest()
             if self.conflicts:

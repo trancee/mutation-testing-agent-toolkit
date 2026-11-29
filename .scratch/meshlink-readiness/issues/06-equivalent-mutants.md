@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-human
+Status: resolved
 Blocked by: 01
 ---
 
@@ -11,7 +11,10 @@ Some survivors cannot be killed by any test. In MeshLink, `(Reassembly.kt:94) ch
 `// mutflow:falsePositive` comment in production code (`MutflowIrTransformer.kt:205,909`). Owners who don't want
 test markers in production code (see upstream discussion #2, which led to Gradle-DSL `targets`) have no other option.
 
-## Decision needed (owner)
+## Owner decision
+
+The owner selected option A and approved a schema 3 migration for the changed
+score semantics.
 
 | Option | What | Cost |
 |---|---|---|
@@ -21,14 +24,15 @@ test markers in production code (see upstream discussion #2, which led to Gradle
 
 ## Behaviour if A
 
-- Optional fields only: `mutations[].classification` (`"equivalent"`, absent otherwise) and `equivalentCount`.
+- Schema 3 adds `mutations[].classification` (`"equivalent"`, absent otherwise) and `equivalentCount`.
 - Score is `killed / (mutationsEvaluated - equivalent)`. Document the formula in `CONTEXT.md` and an ADR.
-- A stale entry (no matching discovered mutation) is listed in `executionGaps` as `kind: "staleEquivalent"`.
+- An entry that does not match exactly one evaluated survivor is listed in `executionGaps` as `type: "STALE_EQUIVALENT"`. Filtered, budgeted, or aborted runs can leave a valid entry unobserved.
 - `test-auditor` may *propose* an equivalent entry with its argument. Only the user adds it.
+- Classification does not change MutFlow's strict survivor failure behavior.
 
 ## Acceptance (A)
 
-- [ ] Parser and serializer tests cover a match, a stale entry and the score formula.
-- [ ] Fixture: the `> LIMIT` boundary survivor marked equivalent raises the score and still lists the mutation.
+- [x] Parser and serializer tests cover a match, a stale entry and the score formula.
+- [x] Fixture: a boundary survivor marked equivalent raises the score and still lists the mutation.
 
 ## Comments

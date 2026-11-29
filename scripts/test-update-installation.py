@@ -40,6 +40,7 @@ class InstallManagerTest(unittest.TestCase):
         self.write(self.source, MANAGER.ROBOLECTRIC_TEMPLATE, "// runner-" + version + "\n")
         self.write(self.source, ".mutation-testing/mutation-results-src/build.gradle.kts", "// build-" + version + "\n")
         self.write(self.source, ".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Results.kt", "// source-" + version + "\n")
+        self.write(self.source, MANAGER.RESULTS_MODEL, "val schemaVersion: Int = 2\n")
         self.write(self.source, ".mutation-testing/mutation-results-src/test/kotlin/ch/trancee/mutation/ResultsTest.kt", "// test-" + version + "\n")
         self.write(self.source, ".omp/agents/test-quality-reviewer.md", "omp-agent-" + version + "\n")
         self.write(self.source, ".omp/skills/mutation-testing/SKILL.md", "omp-skill-" + version + "\n")
@@ -189,6 +190,46 @@ class InstallManagerTest(unittest.TestCase):
         self.assertIn("Update complete: 0 file(s) changed", output)
         self.assertEqual(original, manifest.read_bytes())
         self.assertEqual(timestamp, manifest.stat().st_mtime_ns)
+
+    def test_user_equivalents_file_is_never_managed_or_overwritten(self):
+        reviewed = self.write(self.target, ".mutation-testing/equivalents.json", '[{"user": "review"}]\n')
+        self.install_initial()
+        self.write_source("2")
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        self.assertEqual('[{"user": "review"}]\n', reviewed.read_text())
+        manifest = json.loads((self.target / MANAGER.MANIFEST_PATH).read_text())
+        self.assertNotIn(".mutation-testing/equivalents.json", manifest["managedFiles"])
+
+    def test_schema_migration_conflict_stops_all_writes(self):
+        self.install_initial()
+        guide = self.target / ".mutation-testing/AGENT-USAGE.md"
+        manifest = self.target / MANAGER.MANIFEST_PATH
+        original_guide = guide.read_bytes()
+        original_manifest = manifest.read_bytes()
+        conflict = self.target / ".github/agents/mutation-testing-auditor.agent.md"
+        conflict.write_text("custom auditor\n")
+        self.write_source("2")
+        self.write(self.source, MANAGER.RESULTS_MODEL, "val schemaVersion: Int = 3\n")
+
+        status, output = self.run_manager()
+        self.assertEqual(2, status, output)
+        self.assertIn("Schema migration blocked by conflicts; no files were changed", output)
+        self.assertEqual(original_guide, guide.read_bytes())
+        self.assertEqual(original_manifest, manifest.read_bytes())
+        self.assertEqual("custom auditor\n", conflict.read_text())
+        self.assertEqual("val schemaVersion: Int = 2\n", (self.target / MANAGER.RESULTS_MODEL).read_text())
+
+        (self.target / MANAGER.RESULTS_MODEL).write_text("val schemaVersion: Int = 3\n")
+        status, output = self.run_manager()
+        self.assertEqual(2, status, output)
+        self.assertIn("Schema migration blocked by conflicts; no files were changed", output)
+        self.assertEqual(original_guide, guide.read_bytes())
+        (self.target / MANAGER.RESULTS_MODEL).write_text("val schemaVersion: Int = 2\n")
+
+        status, output = self.run_manager(force_paths=[".github/agents/mutation-testing-auditor.agent.md"])
+        self.assertEqual(0, status, output)
+        self.assertEqual("val schemaVersion: Int = 3\n", (self.target / MANAGER.RESULTS_MODEL).read_text())
 
     def test_robolectric_runner_is_opt_in_and_updates_the_selected_module(self):
         self.install_initial()

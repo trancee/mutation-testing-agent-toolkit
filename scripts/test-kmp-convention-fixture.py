@@ -148,6 +148,7 @@ class MutationWrapper {
         first_run = run(mutation_command, expect_success=False)
         report_file = installed_fixture / "core/build/reports/mutation-results.json"
         first_report = json.loads(report_file.read_text())
+        assert first_report["schemaVersion"] == 3 and first_report["equivalentCount"] == 0
         assert first_report["killed"] > 0 and first_report["survived"] > 0 and first_report["gaps"] == 0
         assert any(
             mutation["originalOperator"] == ">" and mutation["variantOperator"] == ">="

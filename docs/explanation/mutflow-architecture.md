@@ -67,7 +67,7 @@ can still produce resolution diagnostics for those common dependencies.
 Gated mode prevents MutFlow from affecting ordinary builds; see
 [ADR 0005](../adr/0005-gated-kmp-mutation-testing.md).
 
-The schema 2 results task declares its XML inputs, so changed tests and filters
+The schema 3 results task declares its XML inputs, so changed tests and filters
 invalidate cached JSON. A repeated invocation can reuse up-to-date test XML and
 regenerate JSON; a fresh `generatedAt` is the report-generation timestamp, not
 proof that tests executed again. Environment-based mutation overrides require

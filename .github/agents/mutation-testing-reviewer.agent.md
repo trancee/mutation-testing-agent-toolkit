@@ -48,7 +48,7 @@ are attached to common source sets. In the validated MutFlow `1.7.1` baseline,
 iOS and Android Native variants are absent; selecting only `mutflowJvmTest`
 can still produce variant-resolution diagnostics. Report any unsupported target failures or resolution diagnostics;
 do not claim those targets were validated by the JVM run.
-Require schema 2 reports, preserve class-qualified test identities, and report
+Require schema 3 reports, preserve class-qualified test identities, and report
 discovered/evaluated/untested counts separately. Scores and intervals are null
 when execution gaps exist. Never trust old JSON after compilation failure.
 

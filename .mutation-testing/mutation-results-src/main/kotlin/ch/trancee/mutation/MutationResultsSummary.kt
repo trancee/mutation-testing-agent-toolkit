@@ -15,6 +15,7 @@ object MutationResultsSummary {
         appendLine("| 95% Wilson CI | ${confidenceInterval(results)} |")
         appendLine("| Mutations | ${results.totalMutations} discovered, ${results.mutationsEvaluated} evaluated, ${results.untestedMutations} untested |")
         appendLine("| Outcomes | ${results.killed} killed, ${results.survived} survived, ${results.timedOut} timed out |")
+        appendLine("| Reviewed equivalents | ${results.equivalentCount} |")
         appendLine("| Execution gaps | ${results.gaps} |")
         appendLine("| Reported test methods | ${results.testMethods.size} |")
         appendLine()
@@ -36,7 +37,7 @@ object MutationResultsSummary {
             appendLine("| --- | --- | --- |")
             reviewMutations.forEach { mutation ->
                 appendLine(
-                    "| ${outcomeLabel(mutation.result)} | ${code(mutation.sourceLocation)} | " +
+                    "| ${outcomeLabel(mutation.result)}${if (mutation.classification == "equivalent") " (equivalent)" else ""} | ${code(mutation.sourceLocation)} | " +
                         "${code(mutation.originalOperator)} -> ${code(mutation.variantOperator)} |",
                 )
             }

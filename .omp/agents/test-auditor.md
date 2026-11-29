@@ -18,8 +18,8 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
    - Survived mutations (mutations not caught by this run)
    - Timed-out mutations
    - Full `testKillerMatrix`: map of test name → list of mutation source locations it killed
-2. **Calculate mutation score**: Require `schemaVersion = 2`; do not reinterpret legacy reports. Use `killed / mutationsEvaluated`. Returns a ratio (0.0–1.0), not a percentage. Returns `null` when no mutations are evaluable or any execution gap exists. Infrastructure gap records never subtract evaluated mutations. Report discovered `totalMutations`, `mutationsEvaluated`, and `untestedMutations` separately; budget-limited untested mutations are not gaps.
-3. **Execution gap reporting**: Preserve `executionGaps` and executor evidence. Types include `NO_OUTPUT`, `PARTIAL_RUN` (actual upstream tested counter mismatch), `TEST_FAILURE` (baseline/ordinary failure), `ABORTED`, `COMPILATION_FAILURE`, and `BACKSTOP_TIMEOUT`. Do not trust a pre-existing report after a compilation failure. **Note:** `TimedOut` is NOT a gap — it is a valid mutation result.
+2. **Calculate mutation score**: Require `schemaVersion = 3`; do not reinterpret legacy reports. Use `killed / (mutationsEvaluated - equivalentCount)`. Returns a ratio (0.0–1.0), not a percentage. Returns `null` when the denominator is zero or any execution gap exists. Infrastructure gap records never subtract evaluated mutations. Report discovered `totalMutations`, `mutationsEvaluated`, and `untestedMutations` separately; budget-limited untested mutations are not gaps. Keep reviewed equivalent survivors visible and report `equivalentCount`. Propose entries with evidence and reasoning; only the user adds or changes `.mutation-testing/equivalents.json`.
+3. **Execution gap reporting**: Preserve `executionGaps` and executor evidence. Types include `NO_OUTPUT`, `PARTIAL_RUN` (actual upstream tested counter mismatch), `TEST_FAILURE` (baseline/ordinary failure), `ABORTED`, `STALE_EQUIVALENT`, `COMPILATION_FAILURE`, and `BACKSTOP_TIMEOUT`. Do not trust a pre-existing report after a compilation failure. **Note:** `TimedOut` is NOT a gap — it is a valid mutation result.
 4. **Confidence intervals**: Read `confidenceIntervalLow` and `confidenceIntervalHigh` from the JSON artifact. These are Wilson score 95% confidence intervals for the mutation score proportion (z=1.96). When `mutationScore` is `null`, both CI bounds are also `null`.
 5. **Redundant test group detection**: Read `redundantGroups`. Each group has class-qualified `tests`, their `count`, and `failureSignature` composite mutation keys (`sourceLocation:originalOperator->variantOperator`). Interpret equivalent killer signatures as review candidates, not proof of semantic redundancy; any consolidation needs explicit approval.
 6. **Quality bands**:
@@ -27,7 +27,7 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
    - Good: >60% and ≤80%
    - Fair: >30% and ≤60%
    - Poor: ≤30%
-7. **Confidence level**: Based on mutation count:
+7. **Confidence level**: Based on non-equivalent evaluated mutation count:
    - Low: <10 mutations
    - Medium: 10-50 mutations
    - High: more than 50 mutations
@@ -45,14 +45,14 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
 
 ## Known limitations
 
-- Schema 2 identifiers are `testClass::displayName`; preserve the class prefix during normalization. JUnit display names can differ from method names, and upstream may truncate long killer names. Do not claim exact zombie or redundancy evidence for unresolved identities.
+- Schema 3 identifiers are `testClass::displayName`; preserve the class prefix during normalization. JUnit display names can differ from method names, and upstream may truncate long killer names. Do not claim exact zombie or redundancy evidence for unresolved identities.
 - Surviving mutations still require manual investigation to determine if the mutation is genuinely untested or if the test is over-mocked.
 
 ## Output format
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "generatedAt": 1700000000000,
   "mutationScore": 0.85,
   "qualityBand": "Excellent",
@@ -63,6 +63,7 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
   "timedOut": 1,
   "gaps": 0,
   "mutationsEvaluated": 20,
+  "equivalentCount": 0,
   "untestedMutations": 0,
   "confidenceIntervalLow": 0.65,
   "confidenceIntervalHigh": 0.95,

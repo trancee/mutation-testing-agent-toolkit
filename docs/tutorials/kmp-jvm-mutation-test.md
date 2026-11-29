@@ -125,7 +125,7 @@ contains:
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "totalMutations": 4,
   "mutationsEvaluated": 1,
   "killed": 1,

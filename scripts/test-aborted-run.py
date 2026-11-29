@@ -54,6 +54,7 @@ def main() -> None:
             report_file = project / "core/build/reports/mutation-results.json"
             assert report_file.is_file(), f"Missing abort report.\n{result.stdout}"
             report = json.loads(report_file.read_text())
+            assert report["schemaVersion"] == 3 and report["equivalentCount"] == 0, report
             assert report["mutationScore"] is None, report
             aborted = [gap for gap in report["executionGaps"] if gap["type"] == "ABORTED"]
             assert len(aborted) == 1, report

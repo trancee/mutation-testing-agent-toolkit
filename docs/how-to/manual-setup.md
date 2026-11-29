@@ -268,7 +268,7 @@ gradle mutationResults '-PmutationTest.includes=example.CalculatorTest'
 
 Replace the filter with your test class. Expect
 `build/reports/mutation-results.md` for the human-readable summary and
-`build/reports/mutation-results.json` with `schemaVersion: 2` and current
+`build/reports/mutation-results.json` with `schemaVersion: 3` and current
 class-qualified identities. GitHub Actions also adds the summary table to the
 workflow run's job summary. Strict survivors/timeouts fail the task after
 writing both reports. Compilation or no-match discovery failures may produce
@@ -301,14 +301,15 @@ strategy.
 
 The dry run previews creates, updates, conflicts, and diffs. If a canonical
 results source conflicts, its generated `buildSrc` copy is not refreshed. The
-updater does not rewrite Gradle build wiring, change dependency pins, or alter
-the schema 2 report contract. OMP-native agents and skills remain under
+updater does not rewrite Gradle build wiring or change dependency pins. The
+results module may migrate the report schema; update external consumers and
+CI gates together. OMP-native agents and skills remain under
 `.omp/agents/` and `.omp/skills/`.
 
 For older `io.omp.mutation` namespace installations, namespace changes are not a
 path-only migration. Manually compare the `buildSrc` sources and tests, preserve
 unrelated convention code, update imports and the results script together, and
-validate schema 2 consumers. Never delete legacy code merely to clear an
+validate schema 3 consumers. Never delete legacy code merely to clear an
 installer conflict. See the
 [results contract](../reference/mutation-results-format.md).
 

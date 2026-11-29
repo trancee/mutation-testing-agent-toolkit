@@ -37,16 +37,16 @@ summary. MutFlow also prints its per-mutation console summary:
 
 ## Step 2: Calculate your mutation score
 
-For JSON, require `schemaVersion: 2`. Upgrade legacy reports using
+For JSON, require `schemaVersion: 3`. Upgrade legacy reports using
 [manual setup](manual-setup.md#upgrade-an-existing-installation); do not apply
-schema 2 arithmetic to unversioned results.
+schema 3 arithmetic to older results.
 
 ```
-mutation score = killed / mutationsEvaluated
+mutation score = killed / (mutationsEvaluated - equivalentCount)
 ```
 
-For schema 2, first check the run's exit status and `executionGaps`. Any gap or
-zero evaluated mutations makes the score null. Gap records never subtract
+For schema 3, first check the run's exit status and `executionGaps`. Any gap or
+zero non-equivalent evaluated mutations makes the score null. Gap records never subtract
 recorded outcomes. Check `untestedMutations` too: a high score on a budgeted run
 does not mean every discovered mutation was tested.
 
@@ -69,7 +69,7 @@ Each survived mutation shows the source location and the operator change:
 
 ## Step 4: Choose the next action
 
-For each surviving mutation, identify an input where the original and mutated operators produce different results. Add an assertion for that input.
+For each surviving mutation, identify an input where the original and mutated operators produce different results. Add an assertion for that input. If the owner determines a survivor is equivalent, follow [the reviewed equivalents procedure](review-equivalent-mutants.md).
 
 Follow [How to fix surviving mutations](fix-surviving-mutations.md) for operator-specific boundary patterns and mutation traps.
 

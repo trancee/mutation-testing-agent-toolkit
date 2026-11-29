@@ -110,9 +110,14 @@ ROLES = {
         ".github/agents/mutation-testing-auditor.agent.md",
         (
             Contract(
-                "uses schema 2 evaluated denominator and invalidates incomplete scores",
-                r"schemaVersion = 2.*killed / mutationsEvaluated.*Returns `null`.*execution gap",
-                r"schemaVersion = 2.*killed / mutationsEvaluated.*Return `null`.*execution gap",
+                "uses schema 3 non-equivalent denominator and invalidates incomplete scores",
+                r"schemaVersion = 3.*killed / \(mutationsEvaluated - equivalentCount\).*Returns `null`.*execution gap",
+                r"schemaVersion = 3.*killed / \(mutationsEvaluated - equivalentCount\).*Return `null`.*execution gap",
+            ),
+            Contract(
+                "keeps equivalent survivor classification user-controlled",
+                r"only the user adds or changes `\.mutation-testing/equivalents\.json`",
+                r"only the user adds or changes\s+`\.mutation-testing/equivalents\.json`",
             ),
             Contract(
                 "uses identical quality-band boundaries",

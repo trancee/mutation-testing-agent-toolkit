@@ -15,9 +15,12 @@ improvements. They do not create mutation operators.
 
 Mutation testing injects small faults into code during test compilation and
 runs tests against them. A test kills a mutation when it fails under that
-variant. The schema 2 score is `killed / mutationsEvaluated`. A higher score
+variant. The schema 3 score is `killed / (mutationsEvaluated - equivalentCount)`.
+A reviewed equivalent is a surviving mutation the owner has determined cannot
+change observable behavior. It remains a recorded survivor but is excluded from
+the score denominator. A higher score
 means tests detected a larger share of recorded outcomes. The score is null
-when no mutations were evaluated or an execution gap exists.
+when the non-equivalent denominator is zero or an execution gap exists.
 
 ### Meta-mutant (mutflow)
 
@@ -106,7 +109,7 @@ schedule for them.
 ## Results module ownership
 
 The shared results module uses `ch.trancee.mutation`, not a client-specific
-namespace. Schema 2 reports discovered, evaluated, and untested counts.
+namespace. Schema 3 reports discovered, evaluated, and untested counts.
 It qualifies tests as `testClass::displayName` and sets the score to null when
 execution gaps exist. Existing `io.omp.mutation` installations need a
 coordinated source and consumer migration.
@@ -117,4 +120,5 @@ coordinated source and consumer migration.
 - [ADR-001: Use mutflow as the mutation engine](docs/adr/0001-use-mutflow-as-mutation-engine.md)
 - [ADR-002: Agent structure and orchestration](docs/adr/0002-agent-structure-and-orchestration-model.md)
 - [ADR-003: Native GitHub Copilot CLI adapter](docs/adr/0003-copilot-cli-adapter.md)
+- [ADR-006: Reviewed equivalent mutants and schema 3](docs/adr/0006-reviewed-equivalent-mutants.md)
 - `.scratch/omp-mutation-testing/map.md`, the Wayfinder map

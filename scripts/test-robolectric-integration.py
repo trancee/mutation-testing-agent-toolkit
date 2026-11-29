@@ -49,6 +49,7 @@ def main() -> None:
             success=False,
         )
         report = json.loads((project / "build/reports/mutation-results.json").read_text())
+        assert report["schemaVersion"] == 3 and report["equivalentCount"] == 0, report
         assert report["killed"] > 0 and report["survived"] > 0 and report["gaps"] == 0, report
         assert any(
             mutation["result"] == "Killed" and

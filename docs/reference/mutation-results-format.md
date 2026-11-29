@@ -5,11 +5,13 @@ This reference describes the structured output produced by the `mutationResults`
 ## Compatibility
 
 The JSON field names, types, and meanings are consumed by toolkit agents and
-are part of the report contract. The current format is **schema 2**.
-Reports without `schemaVersion` are legacy schema 1; do not reinterpret them.
-Upgrade the results module, Gradle script, both client profiles, and consumers
-together. Schema 2 changes total/evaluated/gap accounting and class-qualifies
-test identities; namespace migration is described in the
+are part of the report contract. The current format is **schema 3**.
+Reports without `schemaVersion` are legacy schema 1. Schema 2 defines score as
+`killed / mutationsEvaluated`; schema 3 excludes reviewed equivalent survivors.
+Do not reinterpret older reports using the new formula. Upgrade the results
+module, Gradle script, both client profiles, external consumers, and CI score
+gates together. Schema 2 introduced total/evaluated/gap accounting and
+class-qualified test identities; namespace migration is described in the
 [upgrade procedure](../how-to/manual-setup.md#upgrade-an-existing-installation).
 
 ## File location
@@ -29,8 +31,7 @@ so it remains available when the build fails.
 
 In GitHub Actions, the task appends the summary as a Markdown table to the
 workflow run's job summary using `GITHUB_STEP_SUMMARY`. This is separate from
-the machine-readable JSON contract below; no `schemaVersion` change is
-required. A compilation, configuration, or discovery failure that prevents the
+the machine-readable JSON contract below. A compilation, configuration, or discovery failure that prevents the
 results task from running may leave no current summary; do not reuse an older
 file as evidence.
 
@@ -38,17 +39,18 @@ file as evidence.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schemaVersion` | number | `2`; reports without this field use the legacy contract |
+| `schemaVersion` | number | `3`; reports without this field use the legacy contract |
 | `generatedAt` | number | Unix timestamp (milliseconds) when JSON was generated; test XML may have been reused by Gradle |
-| `mutationScore` | number/null | `killed / mutationsEvaluated` (0.0–1.0). `null` for zero evaluations or any execution gap. |
+| `mutationScore` | number/null | `killed / (mutationsEvaluated - equivalentCount)` (0.0–1.0). `null` for a zero denominator or any execution gap. |
 | `qualityBand` | string | Excellent / Good / Fair / Poor (see quality bands table) |
-| `confidence` | string | Low / Medium / High (based on evaluated outcomes, not discovered totals) |
+| `confidence` | string | Low / Medium / High (based on non-equivalent evaluated outcomes, not discovered totals) |
 | `totalMutations` | number | Discovered mutations summed across selected test-class sessions, not globally deduplicated |
 | `killed` | number | Mutations caught by at least one test |
 | `survived` | number | Mutations not caught by any test |
 | `timedOut` | number | Mutations exceeding loop or wall-clock budgets |
 | `gaps` | number | Infrastructure-gap records; never subtracted from evaluated mutation counts |
 | `mutationsEvaluated` | number | Recorded outcomes: `killed + survived + timedOut` |
+| `equivalentCount` | number | Reviewed equivalent survivors among evaluated outcomes; they remain included in `survived` |
 | `untestedMutations` | number | `totalMutations - mutationsEvaluated`; budget limits are not execution gaps |
 | `confidenceIntervalLow` | number/null | Wilson score 95% CI lower bound (z=1.96). `null` when mutationScore is null. |
 | `confidenceIntervalHigh` | number/null | Wilson score 95% CI upper bound (z=1.96). `null` when mutationScore is null. |
@@ -79,6 +81,11 @@ The mutated operator or value, e.g. `>=`, `1`, `101`, `||`.
 
 One of `Killed`, `Survived`, `TimedOut`.
 
+### mutations[].classification
+
+`"equivalent"` for a reviewed equivalent survivor; absent otherwise. The
+classification does not alter the recorded outcome or MutFlow's strict exit.
+
 ### mutations[].abortedRun
 
 `true` for the identifiable mutation active when MutFlow terminated the test
@@ -98,7 +105,7 @@ evidence.
 
 ### executionGaps[].type
 
-One of `NO_OUTPUT`, `PARTIAL_RUN`, `TEST_FAILURE`, `ABORTED`, `COMPILATION_FAILURE`, `BACKSTOP_TIMEOUT`,
+One of `NO_OUTPUT`, `PARTIAL_RUN`, `TEST_FAILURE`, `ABORTED`, `STALE_EQUIVALENT`, `COMPILATION_FAILURE`, `BACKSTOP_TIMEOUT`,
 or `IR_TRANSFORMATION_ERROR`. The current task/parser-produced types are
 described below.
 
@@ -132,6 +139,11 @@ or discovered/tested/remaining counters are missing or inconsistent,
 and `TEST_FAILURE` for ordinary/baseline XML failures. Strict survivors and
 mutation timeouts remain outcomes, not gaps. All gaps invalidate aggregate
 scores and Wilson intervals.
+
+`STALE_EQUIVALENT` means a reviewed display name does not match exactly one
+surviving mutation in the selected results. A filtered, budgeted, or aborted
+run may not have evaluated an otherwise valid entry. See
+[reviewed equivalents](../how-to/review-equivalent-mutants.md).
 
 `ABORTED` means the worker JVM exited after a test failed to stop on
 interruption. A finalizer reads the current test-output log and writes partial
@@ -170,7 +182,7 @@ shared across the group.
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "generatedAt": 1788029817104,
   "mutationScore": 1.0,
   "qualityBand": "Excellent",
@@ -181,6 +193,7 @@ shared across the group.
   "timedOut": 0,
   "gaps": 0,
   "mutationsEvaluated": 32,
+  "equivalentCount": 0,
   "untestedMutations": 0,
   "confidenceIntervalLow": 0.8928172849426366,
   "confidenceIntervalHigh": 1.0,
@@ -217,7 +230,7 @@ These thresholds are toolkit policy and are not inherited from Scott-CC.
 
 ## Confidence levels
 
-| Level | Evaluated mutation count |
+| Level | Non-equivalent evaluated mutation count |
 |-------|---------------|
 | Low | <10 |
 | Medium | 10–50 |

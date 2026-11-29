@@ -94,6 +94,8 @@ require a valid `.mutation-testing/manifest.json`; if it is absent, the updater
 stops before writing. The updater does not migrate untracked installations or
 rewrite project Gradle build wiring. OMP-native discovery files remain under
 `.omp/agents/` and `.omp/skills/`.
+During a detected schema migration, any preflight conflict blocks all writes;
+an unexpected write failure may still require manual reconciliation.
 
 **Installed:** setup exits zero, the expected client files and typed module
 exist, and build configuration resolves. A preflight conflict is a stop, not
@@ -159,10 +161,12 @@ and [the results task](.mutation-testing/mutation-results.gradle.kts).
 
 | Evidence | Interpretation |
 |----------|----------------|
-| `schemaVersion != 2` or absent | Legacy/unsupported contract; migrate before schema 2 analysis |
+| `schemaVersion != 3` or absent | Legacy/unsupported contract; migrate before schema 3 analysis |
 | Recorded outcomes | `mutationsEvaluated = killed + survived + timedOut` |
 | Budget-limited run | `totalMutations = mutationsEvaluated + untestedMutations`; score covers evaluated outcomes only |
-| Any execution gap or zero evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes |
+| Reviewed equivalent survivor | Remains visible; score is `killed / (mutationsEvaluated - equivalentCount)`; only the user edits the equivalents file |
+| Any execution gap or zero non-equivalent evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes |
+| `STALE_EQUIVALENT` | A reviewed identity is absent, ambiguous, or no longer a survivor in the selected results |
 | Nonzero exit, survivors/timeouts, current JSON without gaps | Recorded mutation outcomes; strict failures do not imply incomplete reporting |
 | Worker abort and current recovered JSON | `ABORTED` gap; retain partial output, XML and `build/test-results/mutation-output/` logs |
 | Ordinary/baseline failure or inconsistent/missing summary | Gap; aggregate quality is not valid |

@@ -2,7 +2,9 @@
 
 Use the root `bootstrap.sh` command from the toolkit checkout to update a
 target project. Python 3.10 or newer is required. Updates use the local checkout
-only and do not change dependency pins or the schema 2 report contract.
+only and do not change dependency pins. Updating the results module and consumers
+together can migrate the report contract; see the schema 3 migration guidance in
+[the results reference](../reference/mutation-results-format.md#compatibility).
 
 ## Select the update source
 
@@ -42,6 +44,10 @@ incompatible file type, the updater preserves it and reports a conflict with a
 diff when text comparison is possible. Safe unrelated files may still update.
 The command returns a conflict status so automation cannot mistake a partial
 update for a clean one.
+If the results schema is changing, any detected conflict blocks the entire
+update before writes; resolve each conflict and preview the migration again.
+An unexpected write failure can still leave a partial update, so inspect the
+reported status before running consumers.
 
 After reviewing a conflict, approve only that project-relative path:
 

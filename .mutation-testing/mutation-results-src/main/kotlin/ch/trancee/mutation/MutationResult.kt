@@ -2,6 +2,8 @@ package ch.trancee.mutation
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 
 /**
  * The result of a single mutation analysis.
@@ -20,6 +22,9 @@ data class MutationResult(
     @SerialName("killedByTests") val killedByTests: List<String> = emptyList(),
     @SerialName("testClass") val testClass: String? = null,
     @SerialName("abortedRun") val abortedRun: Boolean? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("classification") val classification: String? = null,
 )
 
 /**

@@ -30,7 +30,7 @@ Given a Kotlin project path, selected Gradle module, and optional test-class pat
 - For an `ABORTED` run, preserve partial console output, any JUnit XML, and
   `build/test-results/mutation-output/` logs. Capture the nonzero exit and
   current recovered JSON even if the worker JVM terminated.
-- Require schema 2 JSON generated from this invocation's XML or captured abort output. Compilation/discovery failures can prevent report generation: do not use an older JSON file. `mutationResults` writes JSON before restoring the nonzero status of test failures; strict survivors and timeouts can therefore have a current report despite nonzero exit.
+- Require schema 3 JSON generated from this invocation's XML or captured abort output. Compilation/discovery failures can prevent report generation: do not use an older JSON file. `mutationResults` writes JSON before restoring the nonzero status of test failures; strict survivors and timeouts can therefore have a current report despite nonzero exit.
 
 ## Constraints
 
