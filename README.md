@@ -42,6 +42,8 @@ For KMP JVM projects, append `--kmp` and select a subproject with
 append `--junit4`. See [manual setup](docs/how-to/manual-setup.md).
 For a preconfigured Robolectric JVM companion, add `--junit4 --robolectric`;
 see [the Robolectric guide](docs/how-to/robolectric-jvm-companion.md).
+Owners can [review equivalent survivors](docs/how-to/review-equivalent-mutants.md)
+without adding mutation markers to production code.
 Mixed-target KMP projects and projects with unknown targets default to gated
 mode; use `--kmp --gated` to select it explicitly. Gated mutation runs use
 `-Pmutflow` and JVM-only wrappers, leaving ordinary builds free of MutFlow.

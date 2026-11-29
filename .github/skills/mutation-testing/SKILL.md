@@ -51,8 +51,9 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   annotation to those classes. KMP common tests remain plain `kotlin.test`.
 - KMP common tests use plain `kotlin.test`; configure DSL `maxMutationRuns`
   as 10/30/`Int.MAX_VALUE` for quick/standard/deep, without counting baseline.
-- Require schema 2 JSON with class-qualified identities, discovered/evaluated/
-  untested totals, and null scores for gaps. Never reuse a report left by an
+- Require schema 3 JSON with class-qualified identities, discovered/evaluated/
+  untested totals, equivalent counts, and null scores for gaps or a zero
+  non-equivalent denominator. Only the user edits reviewed equivalents. Never reuse a report left by an
   earlier invocation after compilation or discovery failure.
 - A worker abort is an `ABORTED` gap; preserve partial output and report the
   `abortedRun` timeout before interpreting other findings.
@@ -69,5 +70,5 @@ falling back to OMP-specific dispatch. Preserve existing user changes and presen
 the affected paths and diffs in the final report.
 
 The `mutationResults` task prints and writes a human-readable Markdown summary in
-addition to schema 2 JSON. In GitHub Actions, it also appends the summary table
+addition to schema 3 JSON. In GitHub Actions, it also appends the summary table
 to the workflow run's job summary when `GITHUB_STEP_SUMMARY` is available.

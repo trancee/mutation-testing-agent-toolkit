@@ -232,7 +232,7 @@ The task also writes a human-readable summary to
 summary table to the workflow run's job summary.
 
 The deliberately weak test leaves survivors. With upstream's default strict
-mode, `mutationResults` writes the Markdown summary and schema 2 JSON before it
+mode, `mutationResults` writes the Markdown summary and schema 3 JSON before it
 returns a nonzero exit status. Survivors are mutation outcomes, not execution
 gaps. The structured report is
 `build/reports/mutation-results.json`. Its `gaps` field should be zero for a

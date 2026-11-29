@@ -58,8 +58,8 @@ jobs:
               raise SystemExit(f"Mutation report not found: {report_path}")
 
           results = json.loads(report_path.read_text())
-          if results.get("schemaVersion") != 2:
-              raise SystemExit("Expected mutation results schema 2")
+          if results.get("schemaVersion") != 3:
+              raise SystemExit("Expected mutation results schema 3")
 
           gap_count = results["gaps"]
           if gap_count:
@@ -71,7 +71,7 @@ jobs:
               )
 
           score = results["mutationScore"]
-          if score is None or results["mutationsEvaluated"] == 0:
+          if score is None or results["mutationsEvaluated"] - results["equivalentCount"] == 0:
               raise SystemExit("Mutation run produced no evaluable mutations")
 
           if results["untestedMutations"]:

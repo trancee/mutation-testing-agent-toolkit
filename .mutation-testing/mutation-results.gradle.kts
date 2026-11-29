@@ -1,4 +1,5 @@
 import ch.trancee.mutation.ExecutionGap
+import ch.trancee.mutation.EquivalentMutations
 import ch.trancee.mutation.JUnitMutationReportReader
 import ch.trancee.mutation.MutationResultsParser
 import ch.trancee.mutation.MutationResultsSerializer
@@ -27,7 +28,8 @@ require(includesProperty == null || mutationTestIncludes.all { it.isNotEmpty() }
 
 val mutationResults = tasks.register<MutationResultsTask>("mutationResults") {
     group = "verification"
-    description = "Writes schema 2 mutation results and a readable summary from current JVM JUnit reports"
+    description = "Writes schema 3 mutation results and a readable summary from current JVM JUnit reports"
+    equivalentsFile.from(rootProject.layout.projectDirectory.file(".mutation-testing/equivalents.json"))
 }
 val prepareMutationResults = tasks.register<Delete>("prepareMutationResults") {
     delete(
@@ -48,6 +50,7 @@ fun configureMutationTests(isKmp: Boolean) {
     }
     val recovery = tasks.register<RecoverAbortedMutationResults>("recoverAbortedMutationResults") {
         mustRunAfter(selectedTests)
+        equivalentsFile.from(rootProject.layout.projectDirectory.file(".mutation-testing/equivalents.json"))
         resultsFile.set(layout.buildDirectory.file("reports/mutation-results.json"))
         summaryFile.set(layout.buildDirectory.file("reports/mutation-results.md"))
     }
@@ -125,6 +128,10 @@ open class RecoverAbortedMutationResults : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     val capturedOutputs: ConfigurableFileCollection = project.objects.fileCollection()
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val equivalentsFile: ConfigurableFileCollection = project.objects.fileCollection()
+
     @get:Internal
     val resultsFile: RegularFileProperty = project.objects.fileProperty()
 
@@ -168,6 +175,7 @@ open class RecoverAbortedMutationResults : DefaultTask() {
             testMethods = emptyList(),
             gaps = gaps,
             discoveredMutations = discovered,
+            equivalents = EquivalentFileReader.read(equivalentsFile.singleFile),
         )
         val summary = MutationResultsSummary.render(result, true)
         resultsFile.get().asFile.apply {
@@ -184,6 +192,10 @@ open class MutationResultsTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     val junitReports: ConfigurableFileCollection = project.objects.fileCollection()
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val equivalentsFile: ConfigurableFileCollection = project.objects.fileCollection()
 
     @get:OutputFile
     val resultsFile: RegularFileProperty = project.objects.fileProperty()
@@ -213,8 +225,9 @@ open class MutationResultsTask : DefaultTask() {
             testMethods = reports.flatMap { it.testMethods }.distinct().sorted(),
             gaps = gaps,
             discoveredMutations = reports.sumOf { it.discoveredMutations },
+            equivalents = EquivalentFileReader.read(equivalentsFile.singleFile),
         )
-        val runFailed = reports.any { it.hasTestFailures } || gaps.isNotEmpty()
+        val runFailed = reports.any { it.hasTestFailures } || results.gaps > 0
         val summary = MutationResultsSummary.render(results, runFailed)
         resultsFile.get().asFile.apply {
             parentFile.mkdirs()
@@ -235,6 +248,24 @@ open class MutationResultsTask : DefaultTask() {
         }
     }
 
+}
+
+object EquivalentFileReader {
+    fun read(file: java.io.File): List<ch.trancee.mutation.EquivalentMutation> {
+        val path = file.toPath()
+        if (java.nio.file.Files.isSymbolicLink(path.parent) || java.nio.file.Files.isSymbolicLink(path)) {
+            throw GradleException("Refusing symlinked equivalents file or parent: $file")
+        }
+        if (!java.nio.file.Files.exists(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return emptyList()
+        if (!java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw GradleException("Equivalents path is not a regular file: $file")
+        }
+        return try {
+            EquivalentMutations.parse(file.readText())
+        } catch (error: IllegalArgumentException) {
+            throw GradleException("Invalid equivalents file $file: ${error.message}", error)
+        }
+    }
 }
 
 object GithubMutationSummary {

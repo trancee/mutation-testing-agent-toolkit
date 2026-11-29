@@ -23,7 +23,7 @@ Given a Kotlin project path, optional Gradle module and test target class names,
 
 1. **Saboteur phase**: Dispatch `test-saboteur` with the selected module, test-class patterns, and mode. It analyzes source code, adds `@MutationTarget`, uses the module's correct JUnit integration, applies the mode's budget, adds applicable suppressions, and configures mutflow.
 2. **Executor phase**: Dispatch exactly one `test-executor` to run `./gradlew [-PmutationTest.includes=<patterns>] <task>` once for the selected module and classes. Use `:module:mutationResults` for a subproject and `mutationResults` for the root. Do not launch per-class Gradle processes in parallel: they share build and JUnit report paths, and mutflow's lock is JVM-local. The JUnit 4 runner or JUnit 6 integration handles baseline + mutation runs internally.
-3. **Audit phase**: Dispatch `test-auditor` to analyze schema 2 JSON and JUnit XML. Score is `killed / mutationsEvaluated`, or null for gaps/zero evaluations. Preserve discovered and untested totals and class-qualified identities.
+3. **Audit phase**: Dispatch `test-auditor` to analyze schema 3 JSON and JUnit XML. Score is `killed / (mutationsEvaluated - equivalentCount)`, or null for gaps/zero denominator. Preserve discovered and untested totals and class-qualified identities.
 4. **Refactor phase**: Dispatch `test-refactor-specialist` to review flagged issues and generate improved test code.
 5. **Approval gate**: If `--auto-approve` is set, the specialist may apply additive or assertion-level test changes directly (still prints diffs). Deletion or consolidation of tests always requires explicit user approval. After any applied refactor, dispatch one executor to rerun the same aggregate task and report the validation result; a failed or incomplete rerun means the refactor is unverified.
 6. **Final report**: Synthesize auditor's analysis (mutation score, quality band, confidence, CI, gaps, redundant groups) with refactorer's suggestions. If mode is `deep`, include full redundant test group details and per-mutation killer matrices.
@@ -61,7 +61,7 @@ Given a Kotlin project path, optional Gradle module and test target class names,
 
 After all phases complete, produce a final report:
 
-- Mutation score (killed / mutationsEvaluated) with quality band (Excellent/Good/Fair/Poor), or null when gaps exist or no mutations are evaluable
+- Mutation score (killed / (mutationsEvaluated - equivalentCount)) with quality band (Excellent/Good/Fair/Poor), or null when gaps exist or the denominator is zero
 - Confidence level (based on mutation count)
 - 95% Wilson score confidence intervals (confidenceIntervalLow, confidenceIntervalHigh)
 - Execution gaps detected (type, reason, gradleExitCode)

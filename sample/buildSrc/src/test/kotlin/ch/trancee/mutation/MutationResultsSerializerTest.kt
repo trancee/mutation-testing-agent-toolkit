@@ -156,7 +156,7 @@ class MutationResultsSerializerTest {
         assertEquals(1, parsed["gaps"]!!.jsonPrimitive.int)
         assertNotNull(parsed["mutationsEvaluated"])
         assertEquals(2, parsed["mutationsEvaluated"]!!.jsonPrimitive.int)
-        assertEquals(2, parsed["schemaVersion"]!!.jsonPrimitive.int)
+        assertEquals(3, parsed["schemaVersion"]!!.jsonPrimitive.int)
         assertEquals(JsonNull, parsed["mutationScore"])
         assertNotNull(parsed["confidenceIntervalLow"])
         assertNotNull(parsed["confidenceIntervalHigh"])
@@ -199,7 +199,7 @@ class MutationResultsSerializerTest {
 
         val parsed = testJson.parseToJsonElement(MutationResultsSerializer.toJson(results)).jsonObject
 
-        assertEquals(2, parsed["schemaVersion"]!!.jsonPrimitive.int)
+        assertEquals(3, parsed["schemaVersion"]!!.jsonPrimitive.int)
         assertEquals(4, parsed["totalMutations"]!!.jsonPrimitive.int)
         assertEquals(1, parsed["mutationsEvaluated"]!!.jsonPrimitive.int)
         assertEquals(3, parsed["untestedMutations"]!!.jsonPrimitive.int)
@@ -246,7 +246,7 @@ class MutationResultsSerializerTest {
 
         val json = testJson.parseToJsonElement(MutationResultsSerializer.toJson(result)).jsonObject
 
-        assertEquals(2, json["schemaVersion"]!!.jsonPrimitive.int)
+        assertEquals(3, json["schemaVersion"]!!.jsonPrimitive.int)
         assertEquals(JsonNull, json["mutationScore"])
         val outcome = json["mutations"]!!.jsonArray.single().jsonObject
         assertEquals("TimedOut", outcome["result"]!!.jsonPrimitive.content)

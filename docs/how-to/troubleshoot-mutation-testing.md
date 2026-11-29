@@ -16,7 +16,7 @@ gradle mutationResults '-PmutationTest.includes=example.CalculatorTest' --rerun-
 
 Use the project's wrapper and qualified module task when appropriate. Check
 `build/reports/mutation-results.md` for the human-readable summary and
-`build/reports/mutation-results.json` for schema 2 details; in GitHub Actions,
+`build/reports/mutation-results.json` for schema 3 details; in GitHub Actions,
 the same table appears in the workflow run's job summary. Then examine
 `executionGaps`, evaluated/untested counts, and matching JUnit XML. A new
 `generatedAt` means JSON was generated, not necessarily that tests executed

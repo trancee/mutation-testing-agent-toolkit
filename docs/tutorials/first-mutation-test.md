@@ -147,7 +147,7 @@ that does not prove every possible fault is covered.
 
 ## Continue
 
-To install agent orchestration and schema 2 JSON reporting, follow
+To install agent orchestration and schema 3 JSON reporting, follow
 [the bootstrap tutorial](bootstrap-existing-project.md). For a larger
 working example, run the repository's
 [sample project](../../README.md#sample-project).

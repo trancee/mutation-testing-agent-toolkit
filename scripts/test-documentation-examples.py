@@ -70,6 +70,7 @@ def test_jvm_and_ci(project):
 
     for invalid in [
         {"schemaVersion": 1},
+        {"schemaVersion": 2},
         {"gaps": 1, "executionGaps": [{"type": "PARTIAL_RUN"}]},
         {"mutationScore": None}, {"mutationsEvaluated": 0}, {"untestedMutations": 1},
     ]:
@@ -97,7 +98,7 @@ def test_kmp(project):
     report_file = project / "build/reports/mutation-results.json"
     limited = json.loads(report_file.read_text())
     expected = {
-        "schemaVersion": 2, "totalMutations": 4, "mutationsEvaluated": 1,
+        "schemaVersion": 3, "totalMutations": 4, "mutationsEvaluated": 1,
         "killed": 1, "untestedMutations": 3, "gaps": 0, "mutationScore": 1.0,
     }
     assert {key: limited[key] for key in expected} == expected, limited

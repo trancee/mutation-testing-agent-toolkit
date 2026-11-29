@@ -156,7 +156,7 @@ object MutationResultsParser {
      * Calculates mutation score, quality band, confidence level, confidence interval,
      * and totals from parsed mutation results, accounting for execution gaps.
      *
-     * Score = killed / evaluated. Infrastructure gaps never subtract evaluated
+     * Score = killed / (evaluated - reviewed equivalents). Infrastructure gaps never subtract evaluated
      * mutations; any gap makes the aggregate score and interval unavailable.
      *
      * Confidence interval uses the Wilson score interval (appropriate for proportions,
@@ -170,9 +170,14 @@ object MutationResultsParser {
         val killed = mutations.count { it.result == MutationResultType.Killed }
         val survived = mutations.count { it.result == MutationResultType.Survived }
         val timedOut = mutations.count { it.result == MutationResultType.TimedOut }
+        require(mutations.all {
+            it.classification == null ||
+                (it.classification == "equivalent" && it.result == MutationResultType.Survived)
+        }) { "Only surviving mutations can be classified as equivalent" }
+        val eligible = total - mutations.count { it.classification == "equivalent" }
         require(gaps >= 0) { "Execution gap count must be nonnegative" }
         val evaluated = total
-        val score: Double? = if (evaluated > 0 && gaps == 0) killed.toDouble() / evaluated else null
+        val score: Double? = if (eligible > 0 && gaps == 0) killed.toDouble() / eligible else null
 
         val band = score?.let { s ->
             when {
@@ -183,15 +188,15 @@ object MutationResultsParser {
             }
         } ?: QualityBand.Poor
 
-        val (ciLow, ciHigh) = if (evaluated > 0 && score != null) {
-            wilsonInterval(killed, evaluated)
+        val (ciLow, ciHigh) = if (eligible > 0 && score != null) {
+            wilsonInterval(killed, eligible)
         } else {
             null to null
         }
 
         val confidence = when {
-            total < 10 -> ConfidenceLevel.Low
-            total <= 50 -> ConfidenceLevel.Medium
+            eligible < 10 -> ConfidenceLevel.Low
+            eligible <= 50 -> ConfidenceLevel.Medium
             else -> ConfidenceLevel.High
         }
 
@@ -361,11 +366,14 @@ object MutationResultsParser {
         gaps: List<ExecutionGap> = emptyList(),
         redundantGroups: List<RedundantGroup>? = null,
         discoveredMutations: Int = mutations.size,
+        equivalents: List<EquivalentMutation> = emptyList(),
     ): MutationResults {
         require(discoveredMutations >= mutations.size) { "Discovered count is smaller than evaluated count" }
-        val stats = calculateMetrics(mutations, gaps.size)
-        val testKillerMatrix = buildTestKillerMatrix(mutations)
-        val rg = redundantGroups ?: detectRedundantTestGroups(mutations)
+        val (classified, equivalentGaps) = EquivalentMutations.classify(mutations, equivalents)
+        val allGaps = gaps + equivalentGaps
+        val stats = calculateMetrics(classified, allGaps.size)
+        val testKillerMatrix = buildTestKillerMatrix(classified)
+        val rg = redundantGroups ?: detectRedundantTestGroups(classified)
 
         return MutationResults(
             generatedAt = generatedAt,
@@ -382,10 +390,11 @@ object MutationResultsParser {
             confidenceIntervalHigh = stats.confidenceIntervalHigh,
             testMethods = testMethods,
             testKillerMatrix = testKillerMatrix,
-            mutations = mutations,
-            executionGaps = gaps,
+            mutations = classified,
+            executionGaps = allGaps,
             redundantGroups = rg,
             untestedMutations = discoveredMutations - mutations.size,
+            equivalentCount = classified.count { it.classification == "equivalent" },
         )
     }
 }

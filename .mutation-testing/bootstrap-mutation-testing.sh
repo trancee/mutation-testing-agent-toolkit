@@ -498,7 +498,7 @@ if [[ "$GATED" == "1" ]]; then
 fi
 if [[ -d "$PROJECT_PATH/buildSrc/src/main/kotlin/io/omp/mutation" ||
       -d "$PROJECT_PATH/buildSrc/src/test/kotlin/io/omp/mutation" ]]; then
-    echo "Error: legacy io.omp.mutation sources found. Follow the schema 2 migration guide before installing ch.trancee.mutation." >&2
+    echo "Error: legacy io.omp.mutation sources found. Follow the schema 3 migration guide before installing ch.trancee.mutation." >&2
     exit 1
 fi
 

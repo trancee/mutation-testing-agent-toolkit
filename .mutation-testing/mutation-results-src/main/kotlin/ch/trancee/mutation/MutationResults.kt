@@ -73,7 +73,7 @@ data class MutationStats(
  * The complete mutation testing results output, serialized to
  * `mutation-results.json` for consumption by the test-auditor agent.
  *
- * Schema 2 versions corrected counts and class-qualified test identities.
+ * Schema 3 scores exclude reviewed equivalent survivors.
  */
 @Serializable
 data class MutationResults(
@@ -94,6 +94,7 @@ data class MutationResults(
     @SerialName("mutations") val mutations: List<MutationResult>,
     @SerialName("executionGaps") val executionGaps: List<ExecutionGap> = emptyList(),
     @SerialName("redundantGroups") val redundantGroups: List<RedundantGroup> = emptyList(),
-    @SerialName("schemaVersion") val schemaVersion: Int = 2,
+    @SerialName("schemaVersion") val schemaVersion: Int = 3,
     @SerialName("untestedMutations") val untestedMutations: Int = 0,
+    @SerialName("equivalentCount") val equivalentCount: Int = 0,
 )

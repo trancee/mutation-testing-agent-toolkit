@@ -82,12 +82,17 @@ runs. Other target build plugins may have their own cache limitations.
 
 ## Audit
 
-Report: `<module>/build/reports/mutation-results.json`. Require schema 2:
+Report: `<module>/build/reports/mutation-results.json`. Require schema 3:
 
 - Evaluated outcomes are `killed + survived + timedOut`.
 - Discovered totals equal evaluated plus untested mutations; budget-limited
   scores cover only evaluated outcomes.
-- Any execution gap or zero evaluations makes score/interval unavailable.
+- Score is `killed / (mutationsEvaluated - equivalentCount)`. Only the user
+  adds reviewed entries to `.mutation-testing/equivalents.json`; agents may
+  propose entries with evidence. Reviewed survivors remain visible.
+- Any execution gap or zero non-equivalent evaluations makes score/interval unavailable.
+- `STALE_EQUIVALENT` means an identity is absent, ambiguous, or not a survivor
+  in the selected results. A filtered or budgeted run may not observe an entry.
 - A terminated test JVM produces an `ABORTED` gap when its diagnostic is
   captured. Preserve partial console output, any XML, and the current
   `build/test-results/mutation-output/` logs; `abortedRun` identifies its

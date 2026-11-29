@@ -39,7 +39,7 @@ def run(
 
 def report(project: Path) -> dict:
     data = json.loads((project / "build/reports/mutation-results.json").read_text())
-    assert data["schemaVersion"] == 2, data
+    assert data["schemaVersion"] == 3, data
     assert data["mutationsEvaluated"] == data["killed"] + data["survived"] + data["timedOut"], data
     assert data["totalMutations"] == data["mutationsEvaluated"] + data["untestedMutations"], data
     assert data["mutationScore"] is None or 0 <= data["mutationScore"] <= 1, data
@@ -134,6 +134,31 @@ class TimeoutTest {
     @Test fun loopCompletes() { assertEquals(1, MutFlow.underTest { Loop().count() }) }
 }
 """)
+        write(jvm, "src/main/kotlin/Boundary.kt", """
+package fixture
+import io.github.anschnapp.mutflow.MutationTarget
+@MutationTarget
+class Boundary {
+    fun charged(active: Boolean): Boolean {
+        val amount = if (active) 8192 else 0
+        return amount > 0
+    }
+}
+""")
+        write(jvm, "src/test/kotlin/BoundaryTest.kt", """
+package fixture
+import io.github.anschnapp.mutflow.MutFlow
+import io.github.anschnapp.mutflow.junit.MutFlowTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Assertions.*
+@MutFlowTest
+class BoundaryTest {
+    @Test fun restrictedAmounts() {
+        assertTrue(MutFlow.underTest { Boundary().charged(true) })
+        assertFalse(MutFlow.underTest { Boundary().charged(false) })
+    }
+}
+""")
         write(jvm, "src/main/kotlin/SerializableTarget.kt", """
 package fixture
 import kotlinx.serialization.Serializable
@@ -217,6 +242,52 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
         assert weak["survived"] == 4 and weak["killed"] == 0 and weak["gaps"] == 0, weak
         assert weak["testMethods"] == ["fixture.WeakTest::sameName()"], weak
         assert weak["generatedAt"] != strong["generatedAt"], (strong, weak)
+        boundary_command = gradle + ["-PmutationTest.includes=fixture.BoundaryTest", "mutationResults", "--configuration-cache"]
+        run(boundary_command, success=False)
+        baseline = report(jvm)
+        candidates = [
+            item for item in baseline["mutations"]
+            if item["result"] == "Survived" and item["originalOperator"] == "0" and item["variantOperator"] == "1"
+        ]
+        assert len(candidates) == 1 and baseline["killed"] > 0, baseline
+        candidate = candidates[0]
+        display = f"({candidate['sourceLocation']}) {candidate['originalOperator']} → {candidate['variantOperator']}"
+        equivalents = jvm / ".mutation-testing/equivalents.json"
+        equivalents.write_text(json.dumps([{
+            "mutation": display, "reason": "amount is either zero or 8192",
+            "reviewedBy": "fixture owner", "date": "2026-11-29",
+        }]), encoding="utf-8")
+        cached_review = run(boundary_command, success=False)
+        assert "Reusing configuration cache." in cached_review.stdout, cached_review.stdout
+        reviewed = report(jvm)
+        assert reviewed["equivalentCount"] == 1 and reviewed["gaps"] == 0, reviewed
+        assert reviewed["mutationScore"] > baseline["mutationScore"], (baseline, reviewed)
+        assert any(item.get("classification") == "equivalent" and item["result"] == "Survived"
+                   for item in reviewed["mutations"]), reviewed
+        equivalents.write_text(json.dumps([{
+            "mutation": "(Missing.kt:1) > → >=", "reason": "stale",
+            "reviewedBy": "fixture owner", "date": "2026-11-29",
+        }]), encoding="utf-8")
+        run(boundary_command, success=False)
+        stale = report(jvm)
+        assert stale["mutationScore"] is None and any(
+            gap["type"] == "STALE_EQUIVALENT" for gap in stale["executionGaps"]
+        ), stale
+        run(gradle + ["-PmutationTest.includes=fixture.StrongTest", "mutationResults"], success=False)
+        stale_strong = report(jvm)
+        assert stale_strong["killed"] == 4 and stale_strong["gaps"] == 1, stale_strong
+        equivalents.write_text("not JSON", encoding="utf-8")
+        malformed = run(gradle + ["-PmutationTest.includes=fixture.StrongTest", "mutationResults"], success=False)
+        assert "Invalid equivalents file" in malformed.stdout, malformed.stdout
+        assert not (jvm / "build/reports/mutation-results.json").exists()
+        equivalents.unlink()
+        outside = base / "outside-equivalents.json"
+        outside.write_text("[]", encoding="utf-8")
+        equivalents.symlink_to(outside)
+        symlink = run(gradle + ["-PmutationTest.includes=fixture.StrongTest", "mutationResults"], success=False)
+        assert "Refusing symlinked equivalents file" in symlink.stdout, symlink.stdout
+        assert outside.read_text() == "[]"
+        equivalents.unlink()
         failed_summary = workflow_summary.read_text()
         assert failed_summary.count("## Mutation testing results") == 2, failed_summary
         assert "| Gradle task | FAILED |" in failed_summary, failed_summary

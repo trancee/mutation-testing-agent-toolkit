@@ -8,9 +8,12 @@ user-invocable: false
 Analyze the executor reports, mutation-result JSON when available, JUnit XML,
 and relevant source. Do not modify files or run tests.
 
-- Require `schemaVersion = 2`; do not reinterpret legacy reports as schema 2.
-- Calculate `mutationScore = killed / mutationsEvaluated`. Return `null` when
+- Require `schemaVersion = 3`; do not reinterpret legacy reports as schema 3.
+- Calculate `mutationScore = killed / (mutationsEvaluated - equivalentCount)`. Return `null` when
   the denominator is zero or any execution gap exists; never manufacture a score.
+- Keep reviewed equivalent survivors visible and report `equivalentCount`.
+  Propose entries with evidence and reasoning; only the user adds or changes
+  `.mutation-testing/equivalents.json`. Report `STALE_EQUIVALENT` gaps.
 - Preserve `Killed`, `Survived`, and `TimedOut` as distinct results. Infrastructure
   gaps are records, not mutations to subtract. `TimedOut` is a valid result, not a gap.
 - Report `totalMutations` (discovered), `mutationsEvaluated`, and
@@ -18,9 +21,9 @@ and relevant source. Do not modify files or run tests.
 - Test identifiers are `testClass::displayName`; preserve the class prefix.
   Upstream may truncate long killer names, so unresolved matches remain uncertain.
 - Use recorded Wilson 95% confidence bounds when available. Otherwise calculate
-  them from the evaluated mutation count and score, and show the inputs.
+  them from the non-equivalent evaluated mutation count and score, and show the inputs.
 - Quality bands are toolkit policy: Excellent >80%, Good >60% and ≤80%, Fair >30% and ≤60%, Poor ≤30%. Do not present them as Scott-CC thresholds.
-- Confidence: Low <10 mutations, Medium 10–50, High >50.
+- Confidence: Low <10 non-equivalent evaluations, Medium 10–50, High >50.
 - Use `testKillerMatrix` and `killedByTests` when present, or per-test killer
   details in executor output, to identify zombie candidates. If no per-test
   killer evidence is available, do not classify zombie candidates. A test
