@@ -8,15 +8,22 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ROLES = runpy.run_path(str(ROOT / "scripts/check-mutation-agent-contracts.py"))["ROLES"]
+CHECKER = runpy.run_path(str(ROOT / "scripts/check-mutation-agent-contracts.py"))
+ROLES = CHECKER["ROLES"]
 
 
 class GuidanceContractTest(unittest.TestCase):
     def test_removed_rule_is_detected_in_each_adapter(self):
         cases = (
             ("saboteur", "handles coroutine scheduling and cooperative cancellation", "StandardTestDispatcher"),
+            ("saboteur", "handles coroutine scheduling and cooperative cancellation", "thread"),
+            ("saboteur", "handles coroutine scheduling and cooperative cancellation", "outlives"),
+            ("saboteur", "handles coroutine scheduling and cooperative cancellation", "switch"),
             ("saboteur", "uses whole-method wrapping only for compatible JUnit 4 suites", "wrapTestMethods = true"),
             ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "StandardTestDispatcher"),
+            ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "test thread"),
+            ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "outlives"),
+            ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "switch"),
             ("refactor specialist", "avoids nested JUnit 4 whole-method wrappers", "wrapTestMethods = true"),
             ("saboteur", "keeps the plugin gated and edits only the gated extension", "do not add or apply"),
             ("saboteur", "keeps the plugin gated and edits only the gated extension", "edit only the gated"),
@@ -34,8 +41,32 @@ class GuidanceContractTest(unittest.TestCase):
                     content = (ROOT / path).read_text(encoding="utf-8")
                     self.assertIsNotNone(re.search(pattern, content, re.IGNORECASE | re.DOTALL))
                     self.assertIn(missing, content)
-                    modified = content.replace(missing, "", 1)
+                    modified = content.replace(missing, "")
                     self.assertIsNone(re.search(pattern, modified, re.IGNORECASE | re.DOTALL))
+
+    def test_coroutine_guidance_surfaces_reject_missing_or_stale_rules(self):
+        surfaces = CHECKER["COROUTINE_GUIDANCE_SURFACES"]
+        validate = CHECKER["validate_coroutine_guidance"]
+        contents = {path: (ROOT / path).read_text(encoding="utf-8") for path in surfaces}
+        self.assertEqual(validate(contents), [])
+        for path, requires_rule in surfaces.items():
+            if requires_rule:
+                with self.subTest(path=path, change="missing rule"):
+                    changed = dict(contents, **{path: contents[path].replace("outlives", "")})
+                    self.assertIn(f"{path}: missing coroutine session rule", validate(changed))
+            with self.subTest(path=path, change="stale rule"):
+                changed = dict(contents, **{path: contents[path] + "\nDispatcher hops can lose the session.\n"})
+                self.assertIn(f"{path}: repeats stale coroutine session guidance", validate(changed))
+
+    def test_stale_coroutine_guidance_is_rejected_in_profiles(self):
+        stale = CHECKER["STALE_COROUTINE_GUIDANCE"]
+        for role_name in ("saboteur", "refactor specialist"):
+            role = ROLES[role_name]
+            for path in (role.omp_file, role.copilot_file):
+                with self.subTest(path=path):
+                    content = (ROOT / path).read_text(encoding="utf-8")
+                    self.assertIsNone(re.search(stale, content, re.IGNORECASE))
+                    self.assertIsNotNone(re.search(stale, content + "\nKeep scheduler work on the session thread.", re.IGNORECASE))
 
 
 if __name__ == "__main__":

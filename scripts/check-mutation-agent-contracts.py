@@ -13,12 +13,57 @@ PARITY_TOKENS = (
     "--kmp", "--gated", "--junit4", "--robolectric", "--module",
     "--kotlin-version", "--print-snippet", "-Pmutflow", "bootstrap.sh aggregate",
     "executionGaps[].type", "mutations[].classification", "equivalentCount", "abortedRun",
+    "STALE_EQUIVALENT", ".mutation-testing/equivalents.json", "--modules", "--module :mutation",
 )
 PARITY_SURFACES = {
     ".omp/skills/mutation-testing/SKILL.md": PARITY_TOKENS,
     ".github/skills/mutation-testing/SKILL.md": PARITY_TOKENS,
     "AGENT-USAGE.md": PARITY_TOKENS,
     ".mutation-testing/AGENT-USAGE.md": PARITY_TOKENS,
+}
+INSTALLER_USAGE = "bootstrap.sh"
+INSTALLER_ONLY_OPTIONS = frozenset({"--kotlin-version", "--print-snippet"})
+SETUP_SYNOPSIS_SURFACES = {
+    ".omp/skills/mutation-testing/SKILL.md": True,
+    ".github/skills/mutation-testing/SKILL.md": True,
+    "AGENT-USAGE.md": False,
+    ".mutation-testing/AGENT-USAGE.md": False,
+    "docs/reference/mutation-testing-command.md": True,
+    "docs/how-to/use-with-copilot.md": True,
+}
+OPTION_CONSTRAINTS = (("--gated", "--kmp"), ("--robolectric", "--junit4"))
+OPTION_CONSTRAINT_SURFACES = (
+    ".omp/skills/mutation-testing/SKILL.md",
+    ".github/skills/mutation-testing/SKILL.md",
+    "AGENT-USAGE.md",
+    ".mutation-testing/AGENT-USAGE.md",
+    "docs/reference/mutation-testing-command.md",
+)
+SETUP_SYNOPSIS = r"/mutation-testing setup \[project[ -]path\]([^\n`]*)"
+INSTALLER_SYNOPSIS = r"\./bootstrap\.sh install \[project-path\]([^\n`]*)"
+OPTION = r"(?<![\w-])--[a-z][\w-]*"
+ANDROID_SCOPE = r"Android\s+host-test\s+mutation\s+execution\s+remains\s+unsupported"
+ANDROID_SCOPE_SURFACES = (
+    ".omp/skills/mutation-testing/SKILL.md",
+    ".github/skills/mutation-testing/SKILL.md",
+)
+SENTENCE_TEXT = r"(?:[^.]|\.(?!\s))*?"
+STALE_EQUIVALENT_AMBIGUITY = (
+    rf"STALE_EQUIVALENT{SENTENCE_TEXT}\bambiguous\b|\bambiguous\b{SENTENCE_TEXT}STALE_EQUIVALENT"
+)
+COROUTINE_SESSION_RULE = (
+    r"`MutFlow\.underTest`\s+on\s+the\s+test\s+thread.*"
+    r"switch\s+dispatchers\s+inside\s+the\s+block.*"
+    r"launched\s+work\s+must\s+finish\s+before\s+the\s+block\s+returns.*"
+    r"no\s+coroutine\s+outlives\s+`underTest`"
+)
+STALE_COROUTINE_GUIDANCE = r"dispatcher\s+hops?\s+(?:can|may)\s+lose|session\s+thread|thread-keyed\s+session"
+COROUTINE_GUIDANCE_SURFACES = {
+    "AGENT-USAGE.md": True,
+    ".mutation-testing/AGENT-USAGE.md": True,
+    "docs/how-to/coroutine-tests.md": True,
+    "README.md": False,
+    "docs/reference/capabilities.md": False,
 }
 INSTALLER_SCOPE = (
     r"`--kotlin-version` and\s+`--print-snippet`[^.]*installer[^.]*"
@@ -69,8 +114,9 @@ ROLES = {
             ),
             Contract(
                 "hands gated execution to the executor",
-                r"Executor phase.*pass `-Pmutflow` to the executor when.*gated",
-                r"executor.*pass `-Pmutflow` to the executor when.*gated",
+                r"Executor phase[^\n]{0,400}?pass `-Pmutflow` to the executor when the selected module is gated",
+                r"mutation-testing-executor`[^\n]{0,200}\n(?:[^\n]*\n){0,3}?[^\n]*"
+                r"pass `-Pmutflow` to the executor when\s+the selected module\s+is gated",
             ),
         ),
     ),
@@ -100,10 +146,10 @@ ROLES = {
             ),
             Contract(
                 "handles coroutine scheduling and cooperative cancellation",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup.*kill.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup.*kill.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup.*kill.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup.*kill.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
             ),
             Contract(
                 "uses whole-method wrapping only for compatible JUnit 4 suites",
@@ -145,8 +191,8 @@ ROLES = {
             ),
             Contract(
                 "uses the gated property in the aggregate invocation",
-                r"mutation-testing: gated-kmp.*include `-Pmutflow`.*same invocation",
-                r"mutation-testing: gated-kmp.*include `-Pmutflow`.*same invocation",
+                r"mutation-testing: gated-kmp`,\s+include `-Pmutflow`\s+in\s+the\s+same invocation",
+                r"mutation-testing: gated-kmp`,\s+include `-Pmutflow`\s+in\s+this\s+same invocation",
             ),
         ),
     ),
@@ -214,10 +260,10 @@ ROLES = {
             ),
             Contract(
                 "preserves coroutine scheduling and uses cooperative timeouts",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup failures.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
-                r"setup failures.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup failures.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup failures.*"
+                + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
             ),
             Contract(
                 "avoids nested JUnit 4 whole-method wrappers",
@@ -250,6 +296,72 @@ def validate_parity(contents: dict[str, str]) -> list[str]:
                 errors.append(f"{path}: missing {token}")
         if not re.search(INSTALLER_SCOPE, contents[path], re.IGNORECASE):
             errors.append(f"{path}: missing installer-only option scope")
+        if path in ANDROID_SCOPE_SURFACES and not re.search(ANDROID_SCOPE, contents[path], re.IGNORECASE):
+            errors.append(f"{path}: missing Android host-test scope")
+        if path in ANDROID_SCOPE_SURFACES and re.search(STALE_EQUIVALENT_AMBIGUITY, contents[path], re.IGNORECASE):
+            errors.append(f"{path}: describes STALE_EQUIVALENT as ambiguous")
+    return errors
+
+
+def options(text: str) -> frozenset[str]:
+    return frozenset(re.findall(OPTION, text))
+
+
+def requires_pattern(option: str, dependency: str) -> str:
+    return (
+        rf"`{re.escape(option)}`(?:(?!\b(?:not?|never|optional)\b)[^\n.;]){{0,100}}?"
+        rf"\brequires\s+`{re.escape(dependency)}`"
+    )
+
+
+def validate_setup_options(contents: dict[str, str]) -> list[str]:
+    """Compare every setup synopsis with the installer's setup options and each other."""
+    errors = []
+    installer = re.search(INSTALLER_SYNOPSIS, contents.get(INSTALLER_USAGE, ""))
+    if installer is None:
+        return [f"{INSTALLER_USAGE}: missing install synopsis"]
+    expected = options(installer.group(1)) - INSTALLER_ONLY_OPTIONS
+    for option, dependency in OPTION_CONSTRAINTS:
+        if option not in expected or dependency not in expected:
+            errors.append(f"{INSTALLER_USAGE}: install synopsis lacks {option} or {dependency}")
+
+    for path, required in SETUP_SYNOPSIS_SURFACES.items():
+        if path not in contents:
+            errors.append(f"{path}: unavailable")
+            continue
+        synopses = [options(match) for match in re.findall(SETUP_SYNOPSIS, contents[path])]
+        if required and not synopses:
+            errors.append(f"{path}: missing /mutation-testing setup synopsis")
+        for found in synopses:
+            leaked = sorted(found & INSTALLER_ONLY_OPTIONS)
+            if leaked:
+                errors.append(f"{path}: setup synopsis lists installer-only {', '.join(leaked)}")
+            missing = sorted(expected - found)
+            extra = sorted(found - expected - INSTALLER_ONLY_OPTIONS)
+            if missing or extra:
+                errors.append(
+                    f"{path}: setup synopsis options differ: missing {missing or 'none'}, extra {extra or 'none'}"
+                )
+
+    for path in OPTION_CONSTRAINT_SURFACES:
+        if path not in contents:
+            continue
+        for option, dependency in OPTION_CONSTRAINTS:
+            if not re.search(requires_pattern(option, dependency), contents[path], re.IGNORECASE):
+                errors.append(f"{path}: missing constraint {option} requires {dependency}")
+    return errors
+
+
+def validate_coroutine_guidance(contents: dict[str, str]) -> list[str]:
+    errors = []
+    for path, requires_rule in COROUTINE_GUIDANCE_SURFACES.items():
+        if path not in contents:
+            errors.append(f"{path}: unavailable")
+            continue
+        if re.search(STALE_COROUTINE_GUIDANCE, contents[path], re.IGNORECASE):
+            errors.append(f"{path}: repeats stale coroutine session guidance")
+        if requires_rule and not re.search(COROUTINE_SESSION_RULE, contents[path], re.IGNORECASE | re.DOTALL):
+            errors.append(f"{path}: missing coroutine session rule")
     return errors
 
 
@@ -282,6 +394,10 @@ def main() -> None:
                 if not re.search(pattern, contents[client], re.IGNORECASE | re.DOTALL):
                     fail(f"{role_name} {client} profile is missing contract: {contract.name}")
                     errors += 1
+        for client, content in contents.items():
+            if re.search(STALE_COROUTINE_GUIDANCE, content, re.IGNORECASE):
+                fail(f"{role_name} {client} profile repeats stale coroutine session guidance")
+                errors += 1
 
     surfaces = {}
     for path in PARITY_SURFACES:
@@ -294,10 +410,33 @@ def main() -> None:
         fail(error)
         errors += 1
 
+    option_surfaces = {}
+    for path in (INSTALLER_USAGE, *SETUP_SYNOPSIS_SURFACES):
+        try:
+            option_surfaces[path] = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+        except OSError as error:
+            fail(f"{path}: unavailable: {error}")
+            errors += 1
+    for error in validate_setup_options(option_surfaces):
+        fail(error)
+        errors += 1
+
+    guidance = {}
+    for path in COROUTINE_GUIDANCE_SURFACES:
+        try:
+            guidance[path] = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+        except OSError as error:
+            fail(f"{path}: unavailable: {error}")
+            errors += 1
+    for error in validate_coroutine_guidance(guidance):
+        fail(error)
+        errors += 1
+
     if errors:
         raise SystemExit(1)
 
-    print(f"[mutation-agent-contracts] validated {checked} shared role contracts and {len(surfaces)} parity surfaces")
+    print(f"[mutation-agent-contracts] validated {checked} shared role contracts, {len(surfaces)} parity surfaces, "
+          f"and {len(SETUP_SYNOPSIS_SURFACES)} setup synopsis surfaces")
 
 
 if __name__ == "__main__":

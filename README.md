@@ -146,8 +146,10 @@ accepts an incompatible update automatically.
 
 ## Known limitations
 
-- **Coroutine tests:** `underTest` is non-suspending and sessions are thread-keyed;
-  [whole `runTest` wrappers](docs/how-to/coroutine-tests.md) include setup and
+- **Coroutine tests:** `underTest` is non-suspending and must be called on the
+  test thread; mutated code may switch dispatchers inside the block, but no
+  launched coroutine may outlive it.
+  [Whole `runTest` wrappers](docs/how-to/coroutine-tests.md) include setup and
   cooperative timeouts cannot stop every hang. Tracking: U2 in the
   [capability matrix](docs/reference/capabilities.md#tracking-labels).
 - **Generated tests:** Cucumber/Gherkin and KSP-generated classes may lack

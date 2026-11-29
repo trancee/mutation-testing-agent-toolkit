@@ -1,9 +1,18 @@
 # Mutation-test coroutine code on the JVM
 
-Use this approach for JVM tests that use `runTest` and can keep the code under
-test on the test scheduler's thread. MutFlow `1.7.1` uses a non-suspending
-`underTest` block and thread-keyed sessions; a dispatcher hop can lose the
-session. Prefer testing a non-suspending business-rule seam directly when that
+Use this approach for JVM tests that use `runTest`. MutFlow `1.7.1` uses a
+non-suspending `underTest` block. Only the `underTest` entry looks up the
+session by thread; the active mutation is process-wide, so mutated code reached
+inside the block sees it on any thread. Follow three rules:
+
+- Call `MutFlow.underTest` on the test thread.
+- Mutated code may switch dispatchers inside the block, for example with
+  `withContext(Dispatchers.Default)`.
+- All launched work must finish before the block returns, so no coroutine
+  outlives `underTest`. Work in production or `GlobalScope` scopes, or a leaked
+  job, runs unmutated or under the next session's mutant.
+
+Prefer testing a non-suspending business-rule seam directly when that
 preserves the behavior under test.
 
 ## Wrap the coroutine test
@@ -73,7 +82,7 @@ a setup failure can count as a kill, so inspect the failing path. Do not nest
 For gated KMP, preserve common tests and place JVM-only wrappers under
 `src/mutflowTest/kotlin`; use the project's source sets and available dependencies.
 Keep dispatcher injection and test-scheduler ownership consistent with the
-original tests. Do not claim coverage across threads without evidence.
+original tests. Do not claim coverage for work that can outlive the block.
 
 ## Handle hangs and interpret results
 

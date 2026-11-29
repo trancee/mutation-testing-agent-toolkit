@@ -156,8 +156,10 @@ with its configured JUnit 4 or 6 engine; KMP selects dedicated
 `mutflow<Target>Test` JVM tasks, not ordinary `jvmTest`.
 
 For coroutine tests, a compatible JVM wrapper can put the whole `runTest`
-inside `MutFlow.underTest`; setup failures can count as kills and dispatcher
-hops can lose the thread-keyed session. `withTimeout` bounds cooperative work
+inside `MutFlow.underTest`; setup failures can count as kills. Call
+`MutFlow.underTest` on the test thread; mutated code may switch dispatchers
+inside the block, but all launched work must finish before the block returns,
+so no coroutine outlives `underTest`. `withTimeout` bounds cooperative work
 only, not blocking calls or non-suspending spins. Whole-method JUnit 4 wrappers
 must not contain nested `underTest` calls.
 
@@ -185,7 +187,7 @@ and [the results task](.mutation-testing/mutation-results.gradle.kts).
 | `schemaVersion != 3` or absent | Legacy/unsupported contract; migrate before schema 3 analysis |
 | Recorded outcomes | `mutationsEvaluated = killed + survived + timedOut` |
 | Budget-limited run | `totalMutations = mutationsEvaluated + untestedMutations`; score covers evaluated outcomes only |
-| Reviewed equivalent survivor | Remains visible; score is `killed / (mutationsEvaluated - equivalentCount)`; only the user edits the equivalents file |
+| Reviewed equivalent survivor | Remains visible; score is `killed / (mutationsEvaluated - equivalentCount)`; only the user edits `.mutation-testing/equivalents.json` |
 | Any execution gap or zero non-equivalent evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes |
 | `STALE_EQUIVALENT` | A reviewed entry for this module matched a killed or timed-out result, or is absent although every class observing its source file ran exhaustively |
 | `unmatchedEquivalents` | Optional list of unmatched reviewed entries not provably stale (file unobserved or an observing class left mutations untested); unverified, not a gap |

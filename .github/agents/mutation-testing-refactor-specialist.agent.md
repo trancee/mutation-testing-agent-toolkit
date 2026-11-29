@@ -26,7 +26,9 @@ mutations, credible zombie candidates, and over-mocked behavior.
 - Detect `runTest`, `TestScope`, and `StandardTestDispatcher` before proposing
   coroutine changes. Preserve scheduler and dispatcher behavior. Where
   compatible, wrap the whole `runTest` in `MutFlow.underTest`; setup failures
-  can count as kills and dispatcher hops can lose the session. A `withTimeout`
+  can count as kills. Call `MutFlow.underTest` on the test thread; mutated code
+  may switch dispatchers inside the block, but all launched work must finish
+  before the block returns, so no coroutine outlives `underTest`. A `withTimeout`
   only bounds cooperative work; it cannot stop blocking or non-suspending
   spins. Prefer testing a non-suspending seam when appropriate.
 - For compatible plain JVM JUnit 4 tests, prefer `@MutFlowTest(wrapTestMethods = true)`

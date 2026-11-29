@@ -44,8 +44,10 @@ mode.
    assertions, except JUnit 4 tests wrapped whole as above. Detect `runTest`,
    `TestScope`, and `StandardTestDispatcher`: for a compatible JVM test, wrap
    the whole `runTest` in `MutFlow.underTest`, not a suspend call. Setup inside
-   the wrapper may count as a kill. Keep scheduler work on the session thread;
-   dispatcher hops can lose it. A `withTimeout` inside the wrapper helps only
+   the wrapper may count as a kill. Call `MutFlow.underTest` on the test
+   thread; mutated code may switch dispatchers inside the block, but all
+   launched work must finish before the block returns, so no coroutine outlives
+   `underTest`. A `withTimeout` inside the wrapper helps only
    cooperative work and is not protection against blocking or non-suspending
    spins. Prefer a non-suspending seam when appropriate; report unsupported
    cases rather than changing behavior or claiming coverage.

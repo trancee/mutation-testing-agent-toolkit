@@ -23,7 +23,7 @@ an installer, executor, or results adapter for that path.
 
 | Capability | Toolkit support | Validated baseline | Workaround or limitation | Tracking |
 |------------|-----------------|--------------------|--------------------------|----------|
-| Coroutine `runTest` | Partial | MutFlow `1.7.1`; current checkout | `underTest` is non-suspending and sessions are thread-keyed. Wrapping the whole `runTest` also mutates setup; a thread hop may lose the session | U2 |
+| Coroutine `runTest` | Partial | MutFlow `1.7.1`; current checkout | `underTest` is non-suspending and must be called on the test thread. Mutated code may switch dispatchers inside the block, but work that outlives the block runs unmutated or under the next mutant. Wrapping the whole `runTest` also mutates setup | U2 |
 | Hanging mutant / worker abort | Partial recovery | MutFlow `1.7.1`; current checkout | When the abort diagnostic is captured, the toolkit preserves partial evidence and reports an `ABORTED` gap with no score; it does not resume remaining mutants | [anschnapp/mutflow#23](https://github.com/anschnapp/mutflow/issues/23), U3 |
 | Cucumber and generated tests | Not automatically discovered for mutation runs | MutFlow `1.7.1`; current checkout | Mutation-capable test classes need explicit `underTest` instrumentation; generated classes may require handwritten wrappers | U6 |
 | Per-mutation exclusions | Upstream source comments | MutFlow `1.7.1`; current checkout | `mutflow:ignore` and `mutflow:falsePositive` are source comments; reviewed configuration-file equivalents are not implemented | U4 |

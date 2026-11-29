@@ -116,7 +116,10 @@ legacy, gapped, empty, and budget-limited reports. The agent guidance contract
 test checks that removing rules from either adapter is detected. Neither check
 invokes a live AI client. The adapter parity test also removes supported
 options and result fields from each skill and guide, and verifies the checker
-rejects the missing contract.
+rejects the missing contract. It also compares every `/mutation-testing setup`
+synopsis with the installer's options, rejects installer-only options there,
+requires the `--gated`/`--kmp` and `--robolectric`/`--junit4` dependencies,
+and keeps gated hand-off checks within one statement.
 
 To verify released versions and upstream source drift online:
 
