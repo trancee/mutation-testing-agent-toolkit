@@ -13,6 +13,7 @@ PARITY_TOKENS = (
     "--kmp", "--gated", "--junit4", "--robolectric", "--module",
     "--kotlin-version", "--print-snippet", "-Pmutflow", "bootstrap.sh aggregate",
     "executionGaps[].type", "mutations[].classification", "equivalentCount", "abortedRun",
+    "STALE_EQUIVALENT", ".mutation-testing/equivalents.json", "--modules", "--module :mutation",
 )
 PARITY_SURFACES = {
     ".omp/skills/mutation-testing/SKILL.md": PARITY_TOKENS,
@@ -20,6 +21,27 @@ PARITY_SURFACES = {
     "AGENT-USAGE.md": PARITY_TOKENS,
     ".mutation-testing/AGENT-USAGE.md": PARITY_TOKENS,
 }
+INSTALLER_USAGE = "bootstrap.sh"
+INSTALLER_ONLY_OPTIONS = frozenset({"--kotlin-version", "--print-snippet"})
+SETUP_SYNOPSIS_SURFACES = {
+    ".omp/skills/mutation-testing/SKILL.md": True,
+    ".github/skills/mutation-testing/SKILL.md": True,
+    "AGENT-USAGE.md": False,
+    ".mutation-testing/AGENT-USAGE.md": False,
+    "docs/reference/mutation-testing-command.md": True,
+    "docs/how-to/use-with-copilot.md": True,
+}
+OPTION_CONSTRAINTS = (("--gated", "--kmp"), ("--robolectric", "--junit4"))
+OPTION_CONSTRAINT_SURFACES = (
+    ".omp/skills/mutation-testing/SKILL.md",
+    ".github/skills/mutation-testing/SKILL.md",
+    "AGENT-USAGE.md",
+    ".mutation-testing/AGENT-USAGE.md",
+    "docs/reference/mutation-testing-command.md",
+)
+SETUP_SYNOPSIS = r"/mutation-testing setup \[project[ -]path\]([^\n`]*)"
+INSTALLER_SYNOPSIS = r"\./bootstrap\.sh install \[project-path\]([^\n`]*)"
+OPTION = r"(?<![\w-])--[a-z][\w-]*"
 ANDROID_SCOPE = r"Android\s+host-test\s+mutation\s+execution\s+remains\s+unsupported"
 ANDROID_SCOPE_SURFACES = (
     ".omp/skills/mutation-testing/SKILL.md",
@@ -88,8 +110,9 @@ ROLES = {
             ),
             Contract(
                 "hands gated execution to the executor",
-                r"Executor phase.*pass `-Pmutflow` to the executor when.*gated",
-                r"executor.*pass `-Pmutflow` to the executor when.*gated",
+                r"Executor phase[^\n]{0,400}?pass `-Pmutflow` to the executor when the selected module is gated",
+                r"mutation-testing-executor`[^\n]{0,200}\n(?:[^\n]*\n){0,3}?[^\n]*"
+                r"pass `-Pmutflow` to the executor when\s+the selected module\s+is gated",
             ),
         ),
     ),
@@ -164,8 +187,8 @@ ROLES = {
             ),
             Contract(
                 "uses the gated property in the aggregate invocation",
-                r"mutation-testing: gated-kmp.*include `-Pmutflow`.*same invocation",
-                r"mutation-testing: gated-kmp.*include `-Pmutflow`.*same invocation",
+                r"mutation-testing: gated-kmp`,\s+include `-Pmutflow`\s+in\s+the\s+same invocation",
+                r"mutation-testing: gated-kmp`,\s+include `-Pmutflow`\s+in\s+this\s+same invocation",
             ),
         ),
     ),
@@ -274,6 +297,55 @@ def validate_parity(contents: dict[str, str]) -> list[str]:
     return errors
 
 
+def options(text: str) -> frozenset[str]:
+    return frozenset(re.findall(OPTION, text))
+
+
+def requires_pattern(option: str, dependency: str) -> str:
+    return (
+        rf"`{re.escape(option)}`(?:(?!\b(?:not?|never|optional)\b)[^\n.;]){{0,100}}?"
+        rf"\brequires\s+`{re.escape(dependency)}`"
+    )
+
+
+def validate_setup_options(contents: dict[str, str]) -> list[str]:
+    """Compare every setup synopsis with the installer's setup options and each other."""
+    errors = []
+    installer = re.search(INSTALLER_SYNOPSIS, contents.get(INSTALLER_USAGE, ""))
+    if installer is None:
+        return [f"{INSTALLER_USAGE}: missing install synopsis"]
+    expected = options(installer.group(1)) - INSTALLER_ONLY_OPTIONS
+    for option, dependency in OPTION_CONSTRAINTS:
+        if option not in expected or dependency not in expected:
+            errors.append(f"{INSTALLER_USAGE}: install synopsis lacks {option} or {dependency}")
+
+    for path, required in SETUP_SYNOPSIS_SURFACES.items():
+        if path not in contents:
+            errors.append(f"{path}: unavailable")
+            continue
+        synopses = [options(match) for match in re.findall(SETUP_SYNOPSIS, contents[path])]
+        if required and not synopses:
+            errors.append(f"{path}: missing /mutation-testing setup synopsis")
+        for found in synopses:
+            leaked = sorted(found & INSTALLER_ONLY_OPTIONS)
+            if leaked:
+                errors.append(f"{path}: setup synopsis lists installer-only {', '.join(leaked)}")
+            missing = sorted(expected - found)
+            extra = sorted(found - expected - INSTALLER_ONLY_OPTIONS)
+            if missing or extra:
+                errors.append(
+                    f"{path}: setup synopsis options differ: missing {missing or 'none'}, extra {extra or 'none'}"
+                )
+
+    for path in OPTION_CONSTRAINT_SURFACES:
+        if path not in contents:
+            continue
+        for option, dependency in OPTION_CONSTRAINTS:
+            if not re.search(requires_pattern(option, dependency), contents[path], re.IGNORECASE):
+                errors.append(f"{path}: missing constraint {option} requires {dependency}")
+    return errors
+
+
 def validate_coroutine_guidance(contents: dict[str, str]) -> list[str]:
     errors = []
     for path, requires_rule in COROUTINE_GUIDANCE_SURFACES.items():
@@ -332,6 +404,17 @@ def main() -> None:
         fail(error)
         errors += 1
 
+    option_surfaces = {}
+    for path in (INSTALLER_USAGE, *SETUP_SYNOPSIS_SURFACES):
+        try:
+            option_surfaces[path] = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+        except OSError as error:
+            fail(f"{path}: unavailable: {error}")
+            errors += 1
+    for error in validate_setup_options(option_surfaces):
+        fail(error)
+        errors += 1
+
     guidance = {}
     for path in COROUTINE_GUIDANCE_SURFACES:
         try:
@@ -346,7 +429,8 @@ def main() -> None:
     if errors:
         raise SystemExit(1)
 
-    print(f"[mutation-agent-contracts] validated {checked} shared role contracts and {len(surfaces)} parity surfaces")
+    print(f"[mutation-agent-contracts] validated {checked} shared role contracts, {len(surfaces)} parity surfaces, "
+          f"and {len(SETUP_SYNOPSIS_SURFACES)} setup synopsis surfaces")
 
 
 if __name__ == "__main__":

@@ -187,7 +187,7 @@ and [the results task](.mutation-testing/mutation-results.gradle.kts).
 | `schemaVersion != 3` or absent | Legacy/unsupported contract; migrate before schema 3 analysis |
 | Recorded outcomes | `mutationsEvaluated = killed + survived + timedOut` |
 | Budget-limited run | `totalMutations = mutationsEvaluated + untestedMutations`; score covers evaluated outcomes only |
-| Reviewed equivalent survivor | Remains visible; score is `killed / (mutationsEvaluated - equivalentCount)`; only the user edits the equivalents file |
+| Reviewed equivalent survivor | Remains visible; score is `killed / (mutationsEvaluated - equivalentCount)`; only the user edits `.mutation-testing/equivalents.json` |
 | Any execution gap or zero non-equivalent evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes |
 | `STALE_EQUIVALENT` | A reviewed entry for this module matched a killed or timed-out result, or is absent although every class observing its source file ran exhaustively |
 | `unmatchedEquivalents` | Optional list of unmatched reviewed entries not provably stale (file unobserved or an observing class left mutations untested); unverified, not a gap |

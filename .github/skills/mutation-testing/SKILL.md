@@ -61,8 +61,10 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   as 10/30/`Int.MAX_VALUE` for quick/standard/deep, without counting baseline.
 - Require schema 3 JSON with class-qualified identities, discovered/evaluated/
   untested totals, equivalent counts, and null scores for gaps or a zero
-  non-equivalent denominator. Only the user edits reviewed equivalents. Never reuse a report left by an
-  earlier invocation after compilation or discovery failure.
+  non-equivalent denominator. Only the user edits reviewed equivalents in
+  `.mutation-testing/equivalents.json`; a `STALE_EQUIVALENT` gap means a
+  reviewed identity is absent, ambiguous, or no longer a survivor. Never reuse
+  a report left by an earlier invocation after compilation or discovery failure.
 - A worker abort is an `ABORTED` gap; preserve partial output and report the
   `abortedRun` timeout before interpreting other findings.
 - Report `executionGaps[].type`, optional `mutations[].classification`, and
