@@ -32,3 +32,9 @@ MeshLink worked around this with a separate gated `jvm()`-only aggregate module 
   The normal `testAndroidHostTest` is unchanged.
 
 ## Comments
+
+- Toolkit fixture probe: `-Pfixture.android=true -Pmutflow :core:compileAndroidMain`
+  succeeded with MutFlow `1.7.1` while the iOS compile failed on its missing
+  annotations variant. This establishes Android main compilation only, not
+  Android host-test mutation support or runtime variant resolution.
+  Reproduce with `python3 scripts/test-kmp-convention-fixture.py` and an Android SDK.

@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage:
-  ./bootstrap.sh install [project-path] [--kmp] [--junit4] [--module :path] [--kotlin-version X] [--print-snippet]
+  ./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--module :path] [--kotlin-version X] [--print-snippet]
   ./bootstrap.sh update [project-path] [--dry-run] [--force RELATIVE_PATH]...
   ./bootstrap.sh --help
 

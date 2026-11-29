@@ -16,6 +16,8 @@ files.
    script applies the patterns to the configured `Test` tasks, and
    `mutationResults` writes the aggregate JSON report from their JUnit XML.
    This is an aggregate report task, not a per-class replacement.
+   If the module build has `mutation-testing: gated-kmp`, include `-Pmutflow`
+   in this same invocation.
 2. Capture the Gradle exit status, mutation summary, JUnit XML paths,
    `mutation-results.json`, and `mutation-results.md` paths when present. In
    GitHub Actions, verify that the summary was appended to the workflow run's

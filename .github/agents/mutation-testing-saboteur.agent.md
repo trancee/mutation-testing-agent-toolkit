@@ -13,6 +13,13 @@ mode.
 1. Inspect production and test source sets. Target business rules, calculations,
    branching logic, and state transitions; avoid framework wiring, data holders,
    and trivial accessors.
+   If the selected build contains `mutation-testing: gated-kmp`, do not add
+   MutFlow imports, annotations, wrappers, or suppressions to common sources.
+   Add fully qualified production target patterns to the gated
+   `MutflowExtension` and create JVM-only wrapper tests under
+   `src/mutflowTest/kotlin`, preserving the existing tests and assertions.
+   Wrap the wrapper tests' calls with `MutFlow.underTest`; configure the KMP
+   budget on that same extension. Skip steps 2-4 for common sources.
 2. Add `@MutationTarget` to meaningful business-logic classes and use the
    selected test integration:
    - Plain JVM/JUnit 6: add `@MutFlowTest` from

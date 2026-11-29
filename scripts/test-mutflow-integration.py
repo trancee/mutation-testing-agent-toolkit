@@ -221,6 +221,29 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
         assert failed_summary.count("## Mutation testing results") == 2, failed_summary
         assert "| Gradle task | FAILED |" in failed_summary, failed_summary
 
+        weak_cache_command = gradle + [
+            "--configuration-cache",
+            "--configuration-cache-problems=fail",
+            "-PmutationTest.includes=fixture.WeakTest",
+            "mutationResults",
+        ]
+        run(weak_cache_command, success=False)
+        first_weak_report = report(jvm)
+        cached_weak_run = run(weak_cache_command, success=False)
+        assert "Reusing configuration cache." in cached_weak_run.stdout, cached_weak_run.stdout
+        second_weak_report = report(jvm)
+        assert first_weak_report["survived"] == second_weak_report["survived"] == 4
+        assert first_weak_report["gaps"] == second_weak_report["gaps"] == 0
+        direct_test_command = gradle + [
+            "--configuration-cache",
+            "--configuration-cache-problems=fail",
+            "-PmutationTest.includes=fixture.WeakTest",
+            "test",
+        ]
+        run(direct_test_command, success=False)
+        direct_cached = run(direct_test_command, success=False)
+        assert "Reusing configuration cache." in direct_cached.stdout, direct_cached.stdout
+
         run(gradle + ["-PmutationTest.includes=fixture.StrongTest,fixture.BrokenTest", "mutationResults"], success=False)
         broken = report(jvm)
         assert broken["mutationScore"] is None and broken["mutationsEvaluated"] == 4, broken
@@ -309,6 +332,16 @@ class DecisionTest {
         junit4_report = report(junit4)
         assert junit4_report["totalMutations"] == junit4_report["killed"] == 4, junit4_report
         assert junit4_report["gaps"] == 0, junit4_report
+        junit4_cache_command = junit4_gradle + [
+            "--configuration-cache",
+            "--configuration-cache-problems=fail",
+            "-PmutationTest.includes=fixture.DecisionTest",
+            "mutationResults",
+        ]
+        run(junit4_cache_command)
+        junit4_cached = run(junit4_cache_command)
+        assert "Reusing configuration cache." in junit4_cached.stdout, junit4_cached.stdout
+        assert report(junit4)["killed"] == 4
 
         kmp = base / "kmp"
         write(kmp, "build.gradle.kts", """
@@ -363,12 +396,30 @@ class DecisionTest {
         assert full["totalMutations"] == full["killed"] == 4 and full["untestedMutations"] == 0, full
 
         build_file = kmp / "build.gradle.kts"
-        build_file.write_text(build_file.read_text().replace("jvm()", 'jvm("backend")'))
+        build_file.write_text(
+            build_file.read_text().replace("jvm()", 'jvm("backend")')
+            + '\ntasks.named("mutationResults").get()\n'
+        )
         named = run(kmp_gradle + ["-PmutationTest.includes=fixture.DecisionTest", "mutationResults"])
         assert ":mutflowBackendTest" in named.stdout, named.stdout
         named_report = report(kmp)
         assert named_report["totalMutations"] == named_report["killed"] == 4, named_report
         assert named_report["gaps"] == 0 and named_report["untestedMutations"] == 0, named_report
+
+        cache_command = kmp_gradle + [
+            "--configuration-cache",
+            "--configuration-cache-problems=fail",
+            "-PmutationTest.includes=fixture.DecisionTest",
+            "mutationResults",
+        ]
+        run(cache_command)
+        first_cached_report = report(kmp)
+        cached_run = run(cache_command)
+        assert "Reusing configuration cache." in cached_run.stdout, cached_run.stdout
+        second_cached_report = report(kmp)
+        first_cached_report.pop("generatedAt")
+        second_cached_report.pop("generatedAt")
+        assert first_cached_report == second_cached_report, (first_cached_report, second_cached_report)
 
         preserved = base / "owned-buildsrc"
         preserved.mkdir()
@@ -379,6 +430,74 @@ class DecisionTest {
         assert (preserved / "build.gradle.kts").read_bytes() == original
         assert not (preserved / ".omp").exists()
         assert (preserved / "buildSrc/build.gradle.kts").read_text() == "// user-owned convention build\n"
+        with build_file.open("a") as build:
+            build.write("""
+afterEvaluate {
+    val original = tasks.named<org.gradle.api.tasks.testing.Test>("mutflowBackendTest")
+    tasks.register<org.gradle.api.tasks.testing.Test>("mutflowLateTest") {
+        testClassesDirs = original.get().testClassesDirs
+        classpath = original.get().classpath
+        dependsOn(original)
+    }
+}
+""")
+        late = run(kmp_gradle + ["-PmutationTest.includes=fixture.DecisionTest", "mutationResults"])
+        assert ":mutflowLateTest" in late.stdout, late.stdout
+        late_report = report(kmp)
+        assert late_report["totalMutations"] == late_report["killed"] == 8, late_report
+        assert late_report["gaps"] == 0, late_report
+        build_file.write_text(build_file.read_text().split("afterEvaluate {")[0])
+        build_file.write_text(build_file.read_text().replace('jvm("backend")', "linuxX64()"))
+        no_jvm = run(kmp_gradle + ["mutationResults"], success=False)
+        assert "No supported JVM mutation test task found" in no_jvm.stdout, no_jvm.stdout
+        assert not (kmp / "build/reports/mutation-results.json").exists()
+        assert not (kmp / "build/reports/mutation-results.md").exists()
+
+        gated_root = base / "gated-root"
+        write(gated_root, "build.gradle.kts", """
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+}
+repositories { mavenCentral() }
+kotlin {
+    jvm()
+    jvmToolchain(26)
+    sourceSets { commonTest.dependencies { implementation(kotlin("test")) } }
+}
+""")
+        write(gated_root, "src/commonMain/kotlin/Decision.kt", """
+package fixture
+class Decision { fun positive(value: Int): Boolean = value > 0 }
+""")
+        write(gated_root, "src/mutflowTest/kotlin/DecisionTest.kt", """
+package fixture
+import io.github.anschnapp.mutflow.MutFlow
+import kotlin.test.Test
+import kotlin.test.assertTrue
+class DecisionTest {
+    @Test fun positive() { assertTrue(MutFlow.underTest { Decision().positive(1) }) }
+}
+""")
+        run([bootstrap_command, "install", str(gated_root), "--kmp", "--gated"])
+        gated_build = gated_root / "build.gradle.kts"
+        gated_build.write_text(gated_build.read_text().replace(
+            "// Add fully qualified production targets here.",
+            'targets.add("fixture.Decision")',
+        ))
+        gated_gradle = [args.gradle, "-p", str(gated_root), "--console=plain"]
+        run(gated_gradle + ["jvmTest"])
+        gated_command = gated_gradle + [
+            "--configuration-cache", "--configuration-cache-problems=fail",
+            "-Pmutflow", "mutationResults",
+        ]
+        run(gated_command, success=False)
+        gated_report = report(gated_root)
+        assert gated_report["killed"] > 0 and gated_report["survived"] > 0, gated_report
+        assert gated_report["gaps"] == 0, gated_report
+        gated_cached = run(gated_command, success=False)
+        assert "Reusing configuration cache." in gated_cached.stdout, gated_cached.stdout
+        assert report(gated_root)["mutations"] == gated_report["mutations"]
+
         incompatible = base / "incompatible"
         write(incompatible, "build.gradle.kts", 'plugins {\n    kotlin("jvm") version "2.3.0"\n}\n')
         rejected = run([bootstrap_command, "install", str(incompatible)], success=False)

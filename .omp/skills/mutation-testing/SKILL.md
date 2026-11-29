@@ -13,6 +13,7 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 - `--module`: Optional Gradle project path to select within a multi-module build
 - `--targets`: Optional comma-separated Gradle test class patterns (default: all tests in the selected mutation task)
 - `--kmp`: (setup only) Configure the toolkit's KMP JVM integration.
+- `--gated`: (setup only, requires `--kmp`) Defer MutFlow application until `-Pmutflow`. Mixed or unknown KMP targets default to gated mode; use FQN targets and JVM-only wrappers.
 - `--junit4`: (setup only) Select the plain JVM JUnit 4 runner instead of the default JUnit 6 integration. KMP JVM uses its generated JUnit 6 integration.
 - `--auto-approve`: Permits additive or assertion-level test changes to be applied. Deleting or consolidating tests always requires explicit approval.
 - `--mode quick`: At most 10 mutation runs per selected test class (`maxRuns=11`, including the baseline for plain JVM; KMP excludes baseline). Skip refactoring — only audit and report.
@@ -21,19 +22,19 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 
 ```
 /mutation-testing [project path] [--module :path] [--targets <patterns>] [--auto-approve] [--mode quick|standard|deep]
-/mutation-testing setup [project path] [--kmp] [--junit4] [--module :path]
+/mutation-testing setup [project path] [--kmp] [--gated] [--junit4] [--module :path]
 ```
 
 ### Setup subcommand
 
-`/mutation-testing setup [project path] [--kmp] [--junit4] [--module :path]`
+`/mutation-testing setup [project path] [--kmp] [--gated] [--junit4] [--module :path]`
 sets up the system in the selected project or Gradle module:
 
 1. **Shared toolkit payload**: guide, Gradle results script, canonical typed sources, and manifest installed under `project-path/.mutation-testing/`; OMP agents and skills remain under `.omp/`
 2. **`settings.gradle.kts`**: `pluginManagement` block added with `mavenCentral()` + `gradlePluginPortal()`
 3. **Selected module `build.gradle.kts`**: mutflow plugin, results script, and framework-specific wiring; `--junit4` installs the JUnit 4 runner for plain JVM, while the default and KMP JVM use JUnit 6
 4. **`buildSrc/` generated**: typed `MutationResults` module copied from `.mutation-testing/mutation-results-src/` with Kotlin JVM and serialization plugins
-5. **`test-saboteur`** (via `task`) annotates business-logic and test classes, applies the per-class mode budget, and wraps applicable calls in `MutFlow.underTest { }`
+5. **`test-saboteur`** (via `task`) targets business logic, applies the per-class mode budget, and wraps applicable calls in `MutFlow.underTest { }`; in gated KMP mode it uses FQNs and JVM-only wrappers instead of editing common sources
 
 Setup and update use the root command in the toolkit checkout. For example,
 run `"/absolute/toolkit/bootstrap.sh" install "/absolute/target"` for an
@@ -46,7 +47,7 @@ skills remain OMP-native under `.omp/agents/` and `.omp/skills/`.
 ### What happens (full mutation test run, standard mode by default)
 
 1. **`test-quality-reviewer`** (orchestrator) receives the task and coordinates the pipeline
-2. **`test-saboteur`** analyzes source code, adds `@MutationTarget` to business-logic classes, uses the selected JUnit integration (`@MutFlowTest`, JUnit 4 `@RunWith(MutFlowRunner::class)`, or KMP common tests), and adds suppression comments to framework noise
+2. **`test-saboteur`** analyzes source code, targets business logic with annotations or gated FQNs, and configures the selected JUnit integration
 3. **`test-executor`** runs one `mutationResults` Gradle invocation in the
    selected module, optionally filtered by `--targets`; this produces aggregate
    JSON and a readable Markdown summary, which is also added to the GitHub
@@ -69,11 +70,11 @@ skills remain OMP-native under `.omp/agents/` and `.omp/skills/`.
 Key mutflow constraints that affect orchestration:
 
 - Toolkit support: plain JVM/JUnit 4 or JUnit 6, plus KMP JVM through MutFlow's
-  generated JUnit 6 integration when every declared target can resolve its
-  common-source-set dependencies. In the validated MutFlow `1.7.1` baseline,
+  generated JUnit 6 integration. When applied, MutFlow adds common-source-set
+  dependencies. In the validated MutFlow `1.7.1` baseline,
   artifacts publish JVM, `linuxX64`, and `mingwX64`, but not iOS or Android
-  Native variants; selecting only the JVM task does not avoid dependency
-  resolution. The toolkit does not prune unsupported targets or provide
+  Native variants; a gated JVM run can still emit resolution diagnostics.
+  The toolkit does not prune unsupported targets or provide
   Native, Android, and JS execution adapters.
 - Test-only mutation compilation — production artifacts stay free of mutation code
 - Per-JVM overlap guard — avoid concurrent sessions; separate test JVMs are independent
@@ -96,5 +97,5 @@ Decisions and issues tracked in `.scratch/omp-mutation-testing/`. See `docs/agen
 
 This skill spawns subagents via the `task` tool:
 
-- **Setup**: `task with agent: "test-quality-reviewer", task: "Bootstrap mutation testing into [project path], module [Gradle path], KMP [true|false], JUnit 4 [true|false]"` — the orchestrator runs the toolkit checkout root `bootstrap.sh install` command, then invokes test-saboteur to configure tests.
+- **Setup**: `task with agent: "test-quality-reviewer", task: "Bootstrap mutation testing into [project path], module [Gradle path], KMP [true|false], gated [true|false], JUnit 4 [true|false]"` — the orchestrator runs the toolkit checkout root `bootstrap.sh install` command, then invokes test-saboteur to configure tests.
 - **Mutation test**: `task with agent: "test-quality-reviewer", task: "Run mutation testing on [project path], module [Gradle path], targets [targets], mode [quick|standard|deep], autoApprove [true|false]"` — the orchestrator dispatches the pipeline with the specified module, mode, selected tests, and approval gate.

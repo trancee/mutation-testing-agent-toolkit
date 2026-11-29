@@ -36,14 +36,14 @@ invocation, even when they still exist after an early configuration failure.
 | No tests match the filter | Fully qualified class name and selected task | Correct `mutationTest.includes`; remove method-only filtering for complete sessions |
 | KMP runs ordinary `jvmTest` only | Applied results script, mutflow enabled, JVM target | Invoke `mutationResults`; it must select `mutflow<Target>Test` |
 | Common tests fail to compile | JUnit imports or `@MutFlowTest` in common sources | Use `kotlin.test`; follow [KMP setup](manual-setup.md#configure-kmp-jvm-projects) |
-| KMP dependency resolution reports no matching variant for iOS or Android Native | MutFlow dependencies are attached to common source sets; the validated `1.7.1` artifacts do not publish those variants | Use an explicitly scoped JVM-only build model or compatible upstream artifacts; selecting only the JVM mutation task is insufficient |
+| KMP dependency resolution reports no matching variant for iOS or Android Native | MutFlow dependencies are attached to common source sets; the validated `1.7.1` artifacts do not publish those variants | Use gated mode for clean ordinary builds; if platform tasks fail during a gated run, use an explicitly scoped JVM-only model or compatible upstream artifacts |
 | Strict survivors fail Gradle but JSON has no gaps | `survived`, verification mode, current XML | Strengthen tests; for a deliberate threshold policy use the [CI guide](run-in-github-actions.md) |
 | Baseline/ordinary tests fail | `TEST_FAILURE` and XML failure/error entries | Fix the original failing test before interpreting mutation quality |
 | `NO_OUTPUT` or `PARTIAL_RUN` | Missing summary, counters, or truncated output | Inspect XML and console; do not calculate a complete score |
 | Score is null | Zero evaluations or any gap | Resolve gaps and confirm mutation execution was not disabled |
 | High score but untested mutations remain | Annotation/DSL budget and `MUTFLOW_MAX_RUNS` | Run deep/full scope or explicitly report budget-limited evidence |
 | A second active session fails | JUnit parallelism or concurrent runs sharing output | Avoid overlapping sessions within one JVM and competing Gradle processes |
-| Configuration-cache serialization fails | `prepareMutationResults` script references | Run with `--no-configuration-cache`; current adapter does not support it |
+| Configuration-cache serialization fails | Gradle's configuration-cache report and installed toolkit version | Update the toolkit and inspect the report for the plugin or task causing the failure |
 | Client skill or role is unavailable | Installed skill/profile paths and active workspace | Start a fresh session; do not replace missing native delegation with another client's tools |
 
 ## Investigate timeouts without hiding them

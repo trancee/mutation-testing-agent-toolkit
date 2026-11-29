@@ -1,6 +1,5 @@
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("com.android.kotlin.multiplatform.library") apply false
     id("maven-publish")
 }
 
@@ -9,22 +8,13 @@ version = "1.0.0"
 
 val androidEnabled = providers.gradleProperty("fixture.android").getOrElse("true").toBoolean()
 if (androidEnabled) {
-    apply(plugin = "com.android.kotlin.multiplatform.library")
+    apply(plugin = "fixture.android-library")
 }
 
 kotlin {
     jvmToolchain(21)
     jvm()
     iosSimulatorArm64()
-
-    if (androidEnabled) {
-        android {
-            namespace = "fixture.core"
-            compileSdk = 36
-            minSdk = 26
-            withHostTest {}
-        }
-    }
 
     sourceSets {
         commonMain.dependencies {

@@ -39,3 +39,9 @@ Add the MeshLink evidence below, and present the docs part as a separate direct 
 - Default behaviour unchanged for existing JVM+Linux projects.
 
 ## Comments
+
+- Toolkit fixture probe: `-Pmutflow :core:compileKotlinIosSimulatorArm64` fails
+  because `mutflow-annotations:1.7.1` has no `ios_simulator_arm64` variant.
+  The gated JVM mutation run still produced killed and surviving mutants with
+  zero reporting gaps; ordinary ungated publication metadata contained no
+  MutFlow dependency. Reproduce with `python3 scripts/test-kmp-convention-fixture.py`.

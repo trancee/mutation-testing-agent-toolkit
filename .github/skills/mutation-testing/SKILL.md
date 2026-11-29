@@ -12,7 +12,7 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
 
 ```text
 /mutation-testing [project path] [--module :path] [--targets <patterns>] [--auto-approve] [--mode quick|standard|deep]
-/mutation-testing setup [project path] [--kmp] [--junit4] [--module :path]
+/mutation-testing setup [project path] [--kmp] [--gated] [--junit4] [--module :path]
 ```
 
 - `--module` selects an installed Gradle subproject; the executor uses its
@@ -23,19 +23,22 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
 - `--mode deep` runs all available mutations per selected class and includes detailed killer data.
 - `--auto-approve` permits applying proposed test refactors; it never permits deleting
   zombie tests or redundant groups without explicit user approval.
-- `setup` invokes the toolkit checkout root command, `bootstrap.sh install [project-path] [--kmp] [--junit4] [--module :path]`, and changes Gradle files, `.mutation-testing/`, `buildSrc/`, and both native client adapters.
+- `setup` invokes the toolkit checkout root command, `bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--module :path]`, and changes Gradle files, `.mutation-testing/`, `buildSrc/`, and both native client adapters.
   Run it only when the user explicitly asks for setup.
 - `--kmp` is setup-only; this toolkit validates the KMP JVM mutation task.
   The `bootstrap.sh install` command supports a conventional `gradle/libs.versions.toml` Kotlin
   plugin alias and a selected module using its default directory mapping.
+- `--gated` is setup-only and requires `--kmp`; mixed or unknown KMP target
+  sets also default to gated mode. Gated runs use `-Pmutflow`, FQN targets,
+  and wrappers under `src/mutflowTest/kotlin`; normal builds do not apply MutFlow.
 - `--junit4` is setup-only and selects MutFlow's JUnit 4 runner for a plain
   Kotlin/JVM module. The default is JUnit 6; KMP JVM uses MutFlow's generated
   JUnit 6 integration. Select one adapter per module.
 - Supported execution includes plain JVM/JUnit 4, plain JVM/JUnit 6, and KMP
-  JVM when every declared KMP target can resolve MutFlow's common-source-set
-  dependencies. In the validated MutFlow `1.7.1` baseline, artifacts publish
+  JVM. When MutFlow is applied, its common-source-set dependencies may not
+  resolve for every target. In the validated MutFlow `1.7.1` baseline, artifacts publish
   JVM, `linuxX64`, and `mingwX64`, but not iOS or Android Native variants;
-  selecting only the JVM task does not avoid dependency resolution. The toolkit
+  a gated JVM run may still emit resolution diagnostics. The toolkit
   does not prune unsupported targets or provide Native, Android, and JS
   execution adapters.
 - Plain JVM/JUnit 4 test classes use `@RunWith(MutFlowRunner::class)` from

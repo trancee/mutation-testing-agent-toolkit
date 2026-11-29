@@ -5,13 +5,14 @@ set -euo pipefail
 # Installs shared toolkit assets and the native OMP and Copilot adapters.
 #
 # Invoke through the root command:
-#   ./bootstrap.sh install <project-root> [--kmp] [--junit4] [--module :path]
+#   ./bootstrap.sh install <project-root> [--kmp] [--gated] [--junit4] [--module :path]
 #
 # Shared payload lives under .mutation-testing/; client files stay native.
 # The safe manager preflights managed paths before Gradle configuration changes.
 
 PROJECT_PATH="."
 IS_KMP=0
+GATED=0
 JUNIT4_MODE=0
 MODULE_PATH=":"
 KOTLIN_VERSION_OVERRIDE=""
@@ -25,6 +26,9 @@ while [[ $# -gt 0 ]]; do
         --kmp)
             IS_KMP=1
             ;;
+        --gated)
+            GATED=1
+            ;;
         --jvm)
             IS_KMP=0
             ;;
@@ -33,7 +37,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         --module)
             if [[ $# -lt 2 ]]; then
-                echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--junit4] [--module :path] [--kotlin-version X] [--print-snippet]" >&2
+                echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--gated] [--junit4] [--module :path] [--kotlin-version X] [--print-snippet]" >&2
                 exit 1
             fi
             MODULE_PATH="$2"
@@ -51,7 +55,7 @@ while [[ $# -gt 0 ]]; do
             PRINT_SNIPPET=1
             ;;
         *)
-            echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--junit4] [--module :path]"
+            echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--gated] [--junit4] [--module :path]"
             exit 1
             ;;
     esac
@@ -95,6 +99,10 @@ else
 fi
 if [[ "$IS_KMP" == "1" && "$JUNIT4_MODE" == "1" ]]; then
     echo "Error: --junit4 supports plain Kotlin/JVM projects; KMP JVM uses MutFlow's generated JUnit 6 adapter." >&2
+    exit 1
+fi
+if [[ "$GATED" == "1" && "$IS_KMP" != "1" ]]; then
+    echo "Error: --gated requires --kmp." >&2
     exit 1
 fi
 
@@ -406,9 +414,79 @@ if [[ "$KOTLIN_PLUGIN_VERSION" != "$REQUIRED_KOTLIN_VERSION" ]]; then
     exit 1
 fi
 if grep -q 'io.github.anschnapp.mutflow' "$build_file" &&
+    ! grep -q 'mutation-testing: gated-kmp' "$build_file" &&
     ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.7\.1"' "$build_file"; then
     echo "Error: existing mutflow plugin is not pinned to the supported version 1.7.1." >&2
     exit 1
+fi
+
+if [[ "$IS_KMP" == "1" ]]; then
+    if grep -q 'mutation-testing: gated-kmp' "$build_file"; then
+        GATED=1
+    elif [[ "$GATED" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
+        if [[ "$CONVENTION_PLUGIN_KOTLIN" == "1" ]] ||
+            { [[ "$KOTLIN_PLUGIN_SOURCE" == "--kotlin-version" ]] && ! grep -q 'kotlin("multiplatform")' "$build_file"; } ||
+            [[ "$(python3 "$SCRIPT_DIR/classify-kmp-targets.py" "$build_file")" != "direct" ]]; then
+            GATED=1
+        fi
+    fi
+fi
+
+root_build="$PROJECT_PATH/build.gradle.kts"
+root_catalog_kotlin=""
+if [[ "$GATED" == "1" ]]; then
+    if grep -q 'id("io.github.anschnapp.mutflow")' "$build_file" &&
+        ! grep -q 'mutation-testing: gated-kmp' "$build_file"; then
+        echo "Error: migrate the existing directly applied mutflow plugin manually before enabling gated mode." >&2
+        exit 1
+    fi
+    if [[ -L "$root_build" ]]; then
+        echo "Error: refusing to modify a symlinked root build file '$root_build'." >&2
+        exit 1
+    fi
+    if [[ -e "$root_build" && ! -f "$root_build" ]]; then
+        echo "Error: root build path '$root_build' is not a regular file." >&2
+        exit 1
+    fi
+    if [[ ! -f "$root_build" && -e "$PROJECT_PATH/build.gradle" ]]; then
+        echo "Error: gated mode does not modify a Groovy root build; use manual setup." >&2
+        exit 1
+    fi
+    if [[ -f "$root_build" ]] && ! grep -q '^plugins {$' "$root_build"; then
+        echo "Error: gated mode requires a conventional multiline root plugins block; use manual setup." >&2
+        exit 1
+    fi
+    if [[ -f "$root_build" ]] && grep -q 'io.github.anschnapp.mutflow' "$root_build" &&
+        ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.7\.1" apply false' "$root_build"; then
+        echo "Error: root mutflow plugin must be pinned to 1.7.1 with apply false." >&2
+        exit 1
+    fi
+    if [[ -f "$root_build" ]]; then
+        original_build_file="$build_file"
+        build_file="$root_build"
+        root_catalog_kotlin="$(resolve_catalog_plugin_version "org.jetbrains.kotlin.multiplatform" || true)"
+        root_catalog_mutflow="$(resolve_catalog_plugin_version "io.github.anschnapp.mutflow" || true)"
+        build_file="$original_build_file"
+        if [[ -n "$root_catalog_mutflow" ]]; then
+            echo "Error: gated mode requires manual setup for a catalog-declared root mutflow plugin." >&2
+            exit 1
+        fi
+        if [[ -n "$root_catalog_kotlin" && "$root_catalog_kotlin" != "$REQUIRED_KOTLIN_VERSION" ]]; then
+            echo "Error: root Kotlin catalog pin '$root_catalog_kotlin' conflicts with $REQUIRED_KOTLIN_VERSION." >&2
+            exit 1
+        fi
+        root_direct_kotlin="$(sed -nE 's/.*(kotlin\("multiplatform"\)|id\("org\.jetbrains\.kotlin\.multiplatform"\))[[:space:]]+version[[:space:]]+"([^"]+)".*/\2/p' "$root_build" | head -n 1)"
+        if [[ -n "$root_direct_kotlin" && "$root_direct_kotlin" != "$REQUIRED_KOTLIN_VERSION" ]]; then
+            echo "Error: root Kotlin pin '$root_direct_kotlin' conflicts with $REQUIRED_KOTLIN_VERSION." >&2
+            exit 1
+        fi
+        if [[ -z "$root_direct_kotlin" && -z "$root_catalog_kotlin" ]] &&
+            grep -Eq 'kotlin\("multiplatform"\)|id\("org\.jetbrains\.kotlin\.multiplatform"\)' "$root_build"; then
+            echo "Error: gated mode cannot verify the root Kotlin plugin pin; use manual setup." >&2
+            exit 1
+        fi
+    fi
+    echo "KMP mode: gated (mixed or unknown target set)."
 fi
 if [[ -d "$PROJECT_PATH/buildSrc/src/main/kotlin/io/omp/mutation" ||
       -d "$PROJECT_PATH/buildSrc/src/test/kotlin/io/omp/mutation" ]]; then
@@ -433,21 +511,27 @@ if [[ "$PRINT_SNIPPET" == "1" ]]; then
     echo ""
     echo "--- $MODULE_PATH/build.gradle.kts"
     echo "+++ $MODULE_PATH/build.gradle.kts"
-    if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
-        echo "+    id(\"io.github.anschnapp.mutflow\") version \"1.7.1\""
-    fi
-    echo "+apply(from = rootProject.file(\".mutation-testing/mutation-results.gradle.kts\"))"
-    if [[ "$IS_KMP" == "1" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
-        echo "+mutflow { enabled = true }"
-    elif [[ "$JUNIT4_MODE" == "1" ]]; then
-        echo '+testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")'
-        echo "+extra[\"mutationTest.junitFramework\"] = \"junit4\""
+    if [[ "$GATED" == "1" ]]; then
+        echo '+root plugins: kotlin("multiplatform") version "2.4.21" apply false; id("io.github.anschnapp.mutflow") version "1.7.1" apply false'
+        echo '+if (mutation gate enabled) { pluginManager.apply("io.github.anschnapp.mutflow"); apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts")) }'
+        echo '+JVM-only wrappers: src/mutflowTest/kotlin'
     else
-        echo '+testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")'
-        echo '+testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")'
-        echo "+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach { useJUnitPlatform() }"
-        if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
+        if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
+            echo "+    id(\"io.github.anschnapp.mutflow\") version \"1.7.1\""
+        fi
+        echo "+apply(from = rootProject.file(\".mutation-testing/mutation-results.gradle.kts\"))"
+        if [[ "$IS_KMP" == "1" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
             echo "+mutflow { enabled = true }"
+        elif [[ "$JUNIT4_MODE" == "1" ]]; then
+            echo '+testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")'
+            echo "+extra[\"mutationTest.junitFramework\"] = \"junit4\""
+        else
+            echo '+testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")'
+            echo '+testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")'
+            echo "+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach { useJUnitPlatform() }"
+            if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
+                echo "+mutflow { enabled = true }"
+            fi
         fi
     fi
     echo ""
@@ -533,7 +617,7 @@ if [[ ! -f "$build_file" ]]; then
 fi
 
 # --- Add mutflow plugin ---
-if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
+if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
     if grep -q '^plugins {' "$build_file"; then
         perl -0pi -e 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1"\n/m' "$build_file"
         echo "  Added mutflow plugin"
@@ -551,7 +635,7 @@ if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q 'io.github.anschnapp.mu
 fi
 
 # --- Apply mutation-results script ---
-if ! grep -q 'mutation-results.gradle.kts' "$build_file"; then
+if [[ "$GATED" == "0" ]] && ! grep -q 'mutation-results.gradle.kts' "$build_file"; then
     if grep -q '^}$' "$build_file"; then
         first_close=$(grep -n '^}$' "$build_file" | head -1 | cut -d: -f1)
         tmp=$(mktemp)
@@ -570,7 +654,45 @@ if ! grep -q 'mutation-results.gradle.kts' "$build_file"; then
 fi
 
 # --- Add dependencies + mutflow config ---
-if [[ "$IS_KMP" == "1" ]]; then
+if [[ "$GATED" == "1" ]]; then
+    if [[ ! -f "$root_build" ]]; then
+        printf 'plugins {\n}\n' > "$root_build"
+    fi
+    if ! grep -q 'io.github.anschnapp.mutflow' "$root_build"; then
+        perl -0pi -e 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1" apply false\n/m' "$root_build"
+    fi
+    if [[ -z "$root_catalog_kotlin" ]] &&
+        ! grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' "$root_build"; then
+        perl -0pi -e 's/^plugins \{\n/$&    kotlin("multiplatform") version "2.4.21" apply false\n/m' "$root_build"
+    fi
+    if ! grep -q 'mutation-testing: gated-kmp' "$build_file"; then
+        cat >> "$build_file" << 'EOF'
+
+// mutation-testing: gated-kmp
+val mutationTestingEnabled =
+    providers.gradleProperty("mutflow").isPresent ||
+        providers.gradleProperty("mutationTest.enabled").map(String::toBooleanStrict).getOrElse(false)
+if (mutationTestingEnabled) {
+    pluginManager.apply("io.github.anschnapp.mutflow")
+    apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))
+    extensions.configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {
+        // Add fully qualified production targets here.
+    }
+    extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {
+        if (targets.withType<org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget>().isEmpty()) {
+            jvm()
+        }
+        targets.withType<org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget>().configureEach {
+            compilations.named("test") {
+                defaultSourceSet.kotlin.srcDir("src/mutflowTest/kotlin")
+            }
+        }
+    }
+}
+EOF
+        echo "  Added gated KMP mutation configuration"
+    fi
+elif [[ "$IS_KMP" == "1" ]]; then
     if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! grep -q '^mutflow {' "$build_file"; then
         cat >> "$build_file" << 'EOF'
 
@@ -661,7 +783,12 @@ if [[ "$MODULE_PATH" != ":" ]]; then
 else
     echo "  1. Run: /mutation-testing $PROJECT_PATH"
 fi
-echo "     The saboteur agent will annotate @MutationTarget and configure the selected test integration"
+if [[ "$GATED" == "1" ]]; then
+    echo "     The saboteur agent will configure FQN targets and JVM-only wrapper tests"
+    echo "     Enable mutation testing with -Pmutflow"
+else
+    echo "     The saboteur agent will annotate @MutationTarget and configure the selected test integration"
+fi
 if [[ "$JUNIT4_MODE" == "1" ]]; then
     echo "     For JUnit 4, test classes use @RunWith(MutFlowRunner::class)"
 fi

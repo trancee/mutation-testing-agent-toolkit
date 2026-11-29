@@ -192,7 +192,7 @@ fi
 grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog)' \
     "$tmp_root/convention-snippet.log"
 grep -Fq 'module plugins block will be preserved' "$tmp_root/convention-snippet.log"
-grep -Fq '+apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))' \
+grep -Fq 'mutation gate enabled' \
     "$tmp_root/convention-snippet.log"
 cmp "$tmp_root/convention-build-before" "$convention_project/core/build.gradle.kts"
 if ! "$bootstrap_command" install "$convention_project" --kmp --module :core \
@@ -210,5 +210,84 @@ if grep -Fq 'id("io.github.anschnapp.mutflow")' "$convention_project/core/build.
     echo "Convention module plugins block was edited." >&2
     exit 1
 fi
+grep -Fq 'mutation-testing: gated-kmp' "$convention_project/core/build.gradle.kts"
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.7.1" apply false' \
+    "$convention_project/build.gradle.kts"
+cp "$convention_project/core/build.gradle.kts" "$tmp_root/convention-installed-core"
+cp "$convention_project/build.gradle.kts" "$tmp_root/convention-installed-root"
+"$bootstrap_command" install "$convention_project" --kmp --module :core \
+    >"$tmp_root/convention-reinstall.log" 2>&1
+cmp "$tmp_root/convention-installed-core" "$convention_project/core/build.gradle.kts"
+cmp "$tmp_root/convention-installed-root" "$convention_project/build.gradle.kts"
+
+if "$bootstrap_command" install "$tmp_root/project" --gated >"$tmp_root/invalid-gated.log" 2>&1; then
+    echo "Expected --gated without --kmp to fail." >&2
+    exit 1
+fi
+grep -Fq -- '--gated requires --kmp' "$tmp_root/invalid-gated.log"
+
+gated_root="$tmp_root/gated-root"
+mkdir -p "$gated_root"
+cat > "$gated_root/build.gradle.kts" <<'EOF'
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+}
+kotlin { jvm() }
+EOF
+"$bootstrap_command" install "$gated_root" --kmp --print-snippet >"$tmp_root/direct-preview.log" 2>&1
+if grep -Fq 'KMP mode: gated' "$tmp_root/direct-preview.log"; then
+    echo "Expected a recognized JVM-only project to use direct mode." >&2
+    exit 1
+fi
+"$bootstrap_command" install "$gated_root" --kmp --gated --print-snippet >"$tmp_root/gated-preview.log" 2>&1
+grep -Fq 'mutation gate enabled' "$tmp_root/gated-preview.log"
+"$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-root.log" 2>&1
+grep -Fq 'mutation-testing: gated-kmp' "$gated_root/build.gradle.kts"
+cp "$gated_root/build.gradle.kts" "$tmp_root/gated-root-installed"
+"$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-root-reinstall.log" 2>&1
+cmp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
+
+unknown_targets="$tmp_root/unknown-targets"
+mkdir -p "$unknown_targets"
+cat > "$unknown_targets/build.gradle.kts" <<'EOF'
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+}
+kotlin { jvm(); addTargetsFromConvention() }
+EOF
+"$bootstrap_command" install "$unknown_targets" --kmp --print-snippet >"$tmp_root/unknown-preview.log" 2>&1
+grep -Fq 'KMP mode: gated' "$tmp_root/unknown-preview.log"
+
+cat > "$unknown_targets/build.gradle.kts" <<'EOF'
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+}
+kotlin { jvm(); println("${addTargetsFromConvention()}") }
+EOF
+"$bootstrap_command" install "$unknown_targets" --kmp --print-snippet >"$tmp_root/interpolation-preview.log" 2>&1
+grep -Fq 'KMP mode: gated' "$tmp_root/interpolation-preview.log"
+
+root_conflict="$tmp_root/root-conflict"
+mkdir -p "$root_conflict/core"
+printf '%s\n' 'include(":core")' > "$root_conflict/settings.gradle.kts"
+cat > "$root_conflict/build.gradle.kts" <<'EOF'
+plugins {
+    id("org.jetbrains.kotlin.multiplatform") version "2.3.0" apply false
+}
+EOF
+cat > "$root_conflict/core/build.gradle.kts" <<'EOF'
+plugins {
+    kotlin("multiplatform") version "2.4.21"
+}
+kotlin { jvm(); iosArm64() }
+EOF
+cp "$root_conflict/build.gradle.kts" "$tmp_root/root-conflict-before"
+if "$bootstrap_command" install "$root_conflict" --kmp --module :core >"$tmp_root/root-conflict.log" 2>&1; then
+    echo "Expected a conflicting root Kotlin plugin pin to be rejected." >&2
+    exit 1
+fi
+grep -Fq "root Kotlin pin '2.3.0' conflicts" "$tmp_root/root-conflict.log"
+cmp "$tmp_root/root-conflict-before" "$root_conflict/build.gradle.kts"
+[[ ! -e "$root_conflict/.mutation-testing" ]]
 
 echo "OMP and Copilot adapter bootstrap checks passed."
