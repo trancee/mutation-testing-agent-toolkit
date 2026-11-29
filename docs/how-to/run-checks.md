@@ -118,6 +118,12 @@ python3 scripts/check-upstream.py
 `upstream-sync.yml` runs that check daily and on manual dispatch. It compares
 stable Maven versions, the release's compiler pin, and upstream `master`.
 Drift or network failure fails visibly and opens or updates a review issue.
+When newer stable MutFlow versions exist, the check reads their sections from
+the latest released tag's `CHANGELOG.md` and adds watched keyword and issue
+mentions to the review issue. The matches are review signals, not proof of
+support. Missing release sections or an unavailable changelog fail visibly.
+The [capability matrix](../reference/capabilities.md) records current support
+and proposal labels; update it when upstream behavior is verified.
 Unreleased changes are review signals, not automatically pinned snapshots.
 Dependabot proposes weekly Gradle and GitHub Actions updates. CI groups
 compiler-coupled updates and checks copied sources and version pins. Update
