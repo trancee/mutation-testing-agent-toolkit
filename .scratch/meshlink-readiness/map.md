@@ -87,7 +87,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 12 | MeshLink acceptance run | research | ready-for-human |
 | 13 | Installer correctness follow-ups (audit of 02) | task | resolved |
 | 14 | Gate hardening (audit of 03) | task | resolved |
-| 15 | Equivalent-mutant scoping (audit of 06) | task | ready-for-agent |
+| 15 | Equivalent-mutant scoping (audit of 06) | task | resolved |
 | 16 | Coroutine guidance mechanism (audit of 08) | docs | ready-for-agent |
 | 17 | Upstream monitor keywords (audit of 10) | task | ready-for-agent |
 | 18 | Stronger adapter parity check (audit of 11) | task | ready-for-agent |
