@@ -45,11 +45,28 @@ TESTED_MUTFLOW_KOTLIN_PAIRS = {
 DOCUMENTATION_SUFFIXES = {".adoc", ".asciidoc", ".markdown", ".md", ".rst"}
 # Compare responses cap file details at 300; don't classify potentially truncated lists.
 MAX_COMPARE_FILES = 300
+# Keys are reported labels; each pattern is matched case-insensitively per changelog line.
+# Prefix patterns cover Kotlin target and source-set identifiers such as androidUnitTest or tvosArm64.
 WATCHED_CAPABILITIES = {
-    "suspend": r"\bsuspend\b",
-    "android": r"\bandroid(?:\b|(?=kmp|main|host|junit|library|test))",
+    "suspend": r"\bsuspend(?:s|ed|ing)?\b",
+    "android": r"\bandroid",
     "macos": r"\bmacos(?:\b|(?=arm64\b|x64\b))",
     "ios": r"\bios(?:\b|(?=arm64\b|x64\b|simulator))",
+    "tvos": r"\btvos",
+    "watchos": r"\bwatchos",
+    "apple": r"\bapple",
+    "kmp": r"\b(?:kmp|multiplatform|common(?:main|test))\b",
+    "resume": r"\bresum(?:e[ds]?|ing|ption|able)\b",
+    "abort": r"\babort\w*",
+    "hang": r"\b(?:hang|hangs|hanging|hung)\b",
+    "timeout": r"\b(?:time[- ]?outs?|timed[- ]out)\b",
+    "runTest": r"\brunTest\b",
+    "coroutine": r"\bcoroutines?\b",
+    "configuration cache": r"\bconfiguration[-_ ]?cache\b",
+    "cucumber": r"\bcucumber",
+    "generated": r"\bgenerat(?:ed|ion)\b",
+    "ksp": r"\bksp\d*\b",
+    "robolectric": r"\brobolectric",
     "exclude": r"\b(?:exclud\w*|exclusion\w*)\b",
     "wrapTestMethods": r"\bwrapTestMethods\b",
 }
@@ -192,13 +209,18 @@ def main() -> None:
         if new_mutflow_versions:
             latest_mutflow = max(new_mutflow_versions, key=version_key)
             changelog_url = f"https://raw.githubusercontent.com/anschnapp/mutflow/v{latest_mutflow}/CHANGELOG.md"
-            changes = capability_changes(fetch(changelog_url), new_mutflow_versions)
-            print(f"Capability changes to review (released changelog: {changelog_url}):")
-            if changes:
-                for release, matches, excerpt in changes:
-                    print(f"- v{release} [{', '.join(matches)}]: {excerpt}")
+            try:
+                changes = capability_changes(fetch(changelog_url), new_mutflow_versions)
+            except ValueError as error:
+                # Keep checking so the review issue lists every drift, not only the changelog gap.
+                errors.append(f"{error} ({changelog_url}); capability changes were not reviewed")
             else:
-                print("- No watched keywords or issue references in newer release sections.")
+                print(f"Capability changes to review (released changelog: {changelog_url}):")
+                if changes:
+                    for release, matches, excerpt in changes:
+                        print(f"- v{release} [{', '.join(matches)}]: {excerpt}")
+                else:
+                    print("- No watched keywords or issue references in newer release sections.")
         version = pins["mutflow"]
         runner_source = fetch(
             f"https://raw.githubusercontent.com/anschnapp/mutflow/v{version}/"

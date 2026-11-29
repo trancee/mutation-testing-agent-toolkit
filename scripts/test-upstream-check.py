@@ -185,11 +185,45 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         self.assertNotIn("Old Android change", text)
         self.assertIn("/v1.9.0/CHANGELOG.md", text)
 
-    def test_missing_new_release_section_fails_visibly(self):
+    def test_missing_release_section_and_other_drift_are_reported_together(self):
         self.latest_mutflow = "1.8.0"
         self.changelog = "## [1.7.1]\n- Old suspend change.\n"
-        with self.assertRaisesRegex(ValueError, "lacks release sections for: 1.8.0"):
-            self.check()
+        self.compiler = "2.4.22"
+        errors = io.StringIO()
+        with patch.object(CHECKER, "ROOT", self.root), patch.object(CHECKER, "fetch", self.fetch), \
+                patch("sys.argv", ["check-upstream.py"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            with self.assertRaises(SystemExit) as failure:
+                CHECKER.main()
+        self.assertEqual(1, failure.exception.code)
+        self.assertIn("lacks release sections for: 1.8.0", errors.getvalue())
+        self.assertIn("built against Kotlin 2.4.22", errors.getvalue())
+
+    def test_every_tracked_capability_is_watched(self):
+        # One line per readiness proposal (U1-U7) plus the probe lines a reviewer found missed.
+        expected = {
+            "- Opt out of commonMain dependency wiring for unsupported KMP targets.": ["kmp"],
+            "- Add underTest support for coroutine tests via runTest.": ["runTest", "coroutine"],
+            "- Resume remaining mutants after a hung test aborts.": ["resume", "abort", "hang"],
+            "- Configure per-mutation exclusions in the Gradle DSL.": ["exclude"],
+            "- Instrument androidTarget() and androidUnitTest compilations.": ["android"],
+            "- Include Cucumber and KSP generated tests via wrapTestMethods.":
+                ["cucumber", "generated", "ksp", "wrapTestMethods"],
+            "- Publish Apple tvosArm64 and watchosArm64 artifacts.": ["tvos", "watchos", "apple"],
+            "- Report a per-test timeout instead of terminating the worker.": ["timeout"],
+            "- Support the Gradle configuration cache.": ["configuration cache"],
+            "- Verify Robolectric sandbox runners.": ["robolectric"],
+            "- Mutate suspending functions.": ["suspend"],
+        }
+        changes = CHECKER.capability_changes("## [1.8.0]\n" + "\n".join(expected) + "\n", ["1.8.0"])
+        self.assertEqual(expected, {excerpt: matches for _, matches, excerpt in changes})
+
+    def test_watched_keywords_ignore_embedded_words(self):
+        changes = CHECKER.capability_changes(
+            "## [1.8.0]\n- Update changelog for the change in kspanel, overhang and biosphere.\n",
+            ["1.8.0"],
+        )
+        self.assertEqual([], changes)
 
     def test_capability_matching_uses_words_and_accepts_issue_urls(self):
         changes = CHECKER.capability_changes(
