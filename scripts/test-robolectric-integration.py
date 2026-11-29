@@ -26,6 +26,18 @@ def run(command: list[str], *, success: bool = True) -> subprocess.CompletedProc
     return result
 
 
+def tests_per_mutation_run(log: Path) -> dict[str, list[str]]:
+    runs: dict[str, list[str]] = {}
+    current = None
+    for line in log.read_text().splitlines():
+        if "[mutflow] Starting mutation run: " in line:
+            current = line.split("[mutflow] Starting mutation run: ", 1)[1].strip()
+            runs[current] = []
+        elif "[fixture] ran MutationDecisionTest::" in line and current is not None:
+            runs[current].append(line.rsplit("::", 1)[1].strip())
+    return runs
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="mutflow-robolectric-") as temporary:
         project = Path(temporary) / "fixture"
@@ -51,11 +63,17 @@ def main() -> None:
         report = json.loads((project / "build/reports/mutation-results.json").read_text())
         assert report["schemaVersion"] == 3 and report["equivalentCount"] == 0, report
         assert report["killed"] > 0 and report["survived"] > 0 and report["gaps"] == 0, report
-        assert any(
-            mutation["result"] == "Killed" and
-            mutation["killedByTest"] == "fixture.MutationDecisionTest::allowedPort"
-            for mutation in report["mutations"]
-        ), report
+        killers = {
+            mutation["variantOperator"]: mutation["killedByTests"]
+            for mutation in report["mutations"] if mutation["originalOperator"] == ">"
+        }
+        # setupObservations would also fail under `<`; only the first failure is recorded when the run stops.
+        assert killers.get("<") == ["fixture.MutationDecisionTest::allowedPort"], report
+        # setupObservations asserts only @Before observations, so this kill proves setup ran under the mutation.
+        assert killers.get(">=") == ["fixture.MutationDecisionTest::setupObservations"], report
+        runs = tests_per_mutation_run(project / "build/test-results/mutation-output/test.log")
+        assert runs.get("(Decision.kt:7) > → <") == ["allowedPort"], runs
+        assert runs.get("(Decision.kt:7) > → >=") == ["allowedPort", "setupObservations"], runs
         assert "Mutation run failed or was incomplete" in result.stdout, result.stdout
 
         run(gradle + ["test", "--tests", "fixture.MissingSettingsTest"], success=False)
@@ -72,7 +90,24 @@ def main() -> None:
         )
         budget = json.loads((project / "build/reports/mutation-results.json").read_text())
         assert budget["timedOut"] > 0 and budget["gaps"] == 0, budget
-        print("Robolectric JVM companion: regular test, mutation outcomes, runner guard, and budget passed.")
+
+        result = run(
+            gradle + ["-PmutationTest.includes=fixture.AbortDecisionTest", "mutationResults"],
+            success=False,
+        )
+        assert "[mutflow] ABORT: test 'fixture.AbortDecisionTest::busySpinIgnoresInterrupt'" in result.stdout, \
+            result.stdout
+        aborted = json.loads((project / "build/reports/mutation-results.json").read_text())
+        gaps = [gap for gap in aborted["executionGaps"] if gap["type"] == "ABORTED"]
+        assert aborted["mutationScore"] is None and len(gaps) == 1, aborted
+        assert gaps[0]["test"] == "fixture.AbortDecisionTest::busySpinIgnoresInterrupt", aborted
+        assert any(
+            mutation["abortedRun"] and mutation["result"] == "TimedOut" for mutation in aborted["mutations"]
+        ), aborted
+        print(
+            "Robolectric JVM companion: regular test, setup under mutation, stop at first kill, "
+            "runner guard, budget, and abort passed."
+        )
 
 
 if __name__ == "__main__":

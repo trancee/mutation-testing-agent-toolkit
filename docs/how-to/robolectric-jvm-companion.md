@@ -74,6 +74,7 @@ and [classloader configuration builder](https://github.com/robolectric/robolectr
 ./gradlew :mutation:mutationResults '-PmutationTest.includes=example.DecisionMutationTest' --console=plain
 ```
 
-Use the module's actual task path and test class. Strict survivors and timed-out
-mutations fail the Gradle task after writing the current JSON and Markdown
-reports. A successful Robolectric run simulates a host JVM, not device behavior.
+Use the module's actual task path and test class. A mutation run stops at its
+first failing test, so `killedByTests` names only that test. Strict survivors
+and timed-out mutations fail the Gradle task after writing the current JSON and
+Markdown reports. A successful Robolectric run simulates a host JVM, not device behavior.

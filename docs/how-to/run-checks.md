@@ -107,7 +107,9 @@ production artifacts, setup conflicts, cached-test report regeneration, named
 KMP JVM targets, and report freshness. CI runs the same test. Parser-only tests
 do not cover these behaviors.
 The Robolectric integration uses a plain JVM companion and checks the ordinary
-runner, mutation outcomes, runner guards, and a per-test timeout budget.
+runner, mutation outcomes, `@Before` setup inside the mutation scope, a
+mutation run stopping at its first failing test, runner guards, a per-test
+timeout budget, and an `ABORTED` gap for a test that ignores interruption.
 
 The documentation-example test extracts runnable Kotlin snippets and the CI
 score check from Markdown. It runs JVM survivor-and-fix, KMP budget-and-full,
