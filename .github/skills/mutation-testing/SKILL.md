@@ -47,8 +47,9 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   does not prune unsupported targets or provide Native, Android, and JS
   execution adapters.
 - Plain JVM/JUnit 4 test classes use `@RunWith(MutFlowRunner::class)` from
-  `io.github.anschnapp.mutflow.junit4`; do not add the JUnit 6 `@MutFlowTest`
-  annotation to those classes. KMP common tests remain plain `kotlin.test`.
+  `io.github.anschnapp.mutflow.junit4`; its `@MutFlowTest` supports budgets and
+  compatible whole-method wrapping without nested `underTest`. Do not add the
+  JUnit 6 annotation to those classes. KMP common tests remain plain `kotlin.test`.
 - KMP common tests use plain `kotlin.test`; configure DSL `maxMutationRuns`
   as 10/30/`Int.MAX_VALUE` for quick/standard/deep, without counting baseline.
 - Require schema 3 JSON with class-qualified identities, discovered/evaluated/

@@ -112,10 +112,42 @@ def test_kmp(project):
     print("KMP tutorial: budgeted/full counts and identities passed.")
 
 
+def test_coroutines(project):
+    tutorial = blocks("docs/tutorials/first-mutation-test.md", "kotlin")
+    snippets = blocks("docs/how-to/coroutine-tests.md", "kotlin")
+    assert len(snippets) == 3, "Update the coroutine guide harness for the new snippet layout"
+    write(project, "settings.gradle.kts", tutorial[0])
+    write(project, "build.gradle.kts", tutorial[1].replace(
+        "dependencies {", "dependencies {\n    " + snippets[0]
+    ))
+    write(project, "src/main/kotlin/CoroutineDecision.kt", snippets[1])
+    write(project, "src/test/kotlin/CoroutineDecisionTest.kt", snippets[2])
+    run(project, [str(ROOT / "bootstrap.sh"), "install", str(project)])
+    environment = dict(ENVIRONMENT, MUTFLOW_VERIFICATION_MODE="LENIENT")
+    run(project, ["gradle", "mutationResults", "--rerun-tasks", "--console=plain"],
+        environment=environment)
+    results = json.loads((project / "build/reports/mutation-results.json").read_text())
+    assert results["gaps"] == 0 and results["mutationsEvaluated"] > 0, results
+    assert any(
+        mutation["originalOperator"] == ">" and mutation["variantOperator"] == ">="
+        and mutation["result"] == "Killed"
+        for mutation in results["mutations"]
+    ), results
+
+    source = project / "src/main/kotlin/CoroutineDecision.kt"
+    assert "delay(1)" in snippets[1]
+    source.write_text(snippets[1].replace("delay(1)", "delay(101)") + "\n")
+    timed_out = run(project, ["gradle", "test", "--rerun-tasks", "--console=plain"],
+                    success=False, environment=environment)
+    assert "TimeoutCancellationException" in timed_out, timed_out
+    print("Coroutine guide: boundary mutation killed and cooperative timeout observed.")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="toolkit-doc-examples-") as temporary:
         test_jvm_and_ci(Path(temporary) / "jvm")
         test_kmp(Path(temporary) / "kmp")
+        test_coroutines(Path(temporary) / "coroutines")
 
 
 if __name__ == "__main__":

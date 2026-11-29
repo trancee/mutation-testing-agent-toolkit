@@ -140,6 +140,12 @@ per-class Gradle processes sharing build/report paths. Plain JVM selects `test`
 with its configured JUnit 4 or 6 engine; KMP selects dedicated
 `mutflow<Target>Test` JVM tasks, not ordinary `jvmTest`.
 
+For coroutine tests, a compatible JVM wrapper can put the whole `runTest`
+inside `MutFlow.underTest`; setup failures can count as kills and dispatcher
+hops can lose the thread-keyed session. `withTimeout` bounds cooperative work
+only, not blocking calls or non-suspending spins. Whole-method JUnit 4 wrappers
+must not contain nested `underTest` calls.
+
 Check effective `MUTFLOW_*` overrides and configured mutation budgets.
 Environment changes require `--rerun-tasks` to avoid reusing XML from another
 verification/budget setting. A JSON timestamp is not a test-execution timestamp.
@@ -203,6 +209,7 @@ python3 scripts/test-documentation-examples.py
 python3 scripts/test-upstream-check.py
 python3 scripts/check-copilot-agent-profiles.py
 python3 scripts/check-mutation-agent-contracts.py
+python3 scripts/test-agent-guidance-contracts.py
 python3 scripts/check-upstream.py --offline
 ./scripts/check-markdown.sh --offline
 ```

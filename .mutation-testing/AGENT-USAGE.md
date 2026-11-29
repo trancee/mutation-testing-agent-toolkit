@@ -71,6 +71,12 @@ KMP uses dedicated `mutflow<Target>Test` JVM tasks, generated JUnit 6
 integration, and plain `kotlin.test` common tests.
 Keep Gradle invocations sharing build/report paths sequential.
 
+For coroutine tests, a compatible JVM wrapper can put the whole `runTest`
+inside `MutFlow.underTest`; setup failures can count as kills and dispatcher
+hops can lose the thread-keyed session. `withTimeout` bounds cooperative work
+only, not blocking calls or non-suspending spins. Whole-method JUnit 4 wrappers
+must not contain nested `underTest` calls.
+
 Record configured budgets and effective `MUTFLOW_*` overrides. Changing
 environment-based settings requires `--rerun-tasks` to avoid reused XML.
 Capture command, exit status, current JUnit XML, JSON, and the readable

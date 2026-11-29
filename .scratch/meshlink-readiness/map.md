@@ -80,7 +80,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 05 | Report aborted runs as execution gaps | task | resolved |
 | 06 | Equivalent-mutant classification | task | resolved |
 | 07 | Aggregate JVM mutation module generator | task | ready-for-human |
-| 08 | Agent guidance: coroutines, Robolectric, generated tests | docs | ready-for-agent |
+| 08 | Agent guidance: coroutines, Robolectric, generated tests | docs | resolved |
 | 09 | Robolectric runner template (approved JVM companion scope; Android host tests remain unsupported) | task | resolved |
 | 10 | Capability matrix and upstream feature tracking | task | resolved |
 | 11 | Adapter parity for new options | task | ready-for-agent |

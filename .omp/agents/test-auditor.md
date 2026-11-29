@@ -47,6 +47,10 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
 
 - Schema 3 identifiers are `testClass::displayName`; preserve the class prefix during normalization. JUnit display names can differ from method names, and upstream may truncate long killer names. Do not claim exact zombie or redundancy evidence for unresolved identities.
 - Surviving mutations still require manual investigation to determine if the mutation is genuinely untested or if the test is over-mocked.
+- When independent evidence shows a survivor is reached only by generated tests
+  without mutation-capable instrumentation, report "not exercised by
+  mutation-capable tests", not a test assertion gap. Killer data alone does not
+  prove reachability; report uncertainty when that evidence is absent.
 
 ## Output format
 

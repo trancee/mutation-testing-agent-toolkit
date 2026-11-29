@@ -36,6 +36,15 @@ Given the project path, audit report (from test-auditor), and the original test 
   With `--auto-approve`, you may apply additive or assertion-level improvements
   and show the diff. Deleting or consolidating tests always requires explicit user approval.
 - Focus on the mutated classes identified by the auditor
+- Detect `runTest`, `TestScope`, and `StandardTestDispatcher` before proposing
+  coroutine changes. Preserve scheduler and dispatcher behavior. Where
+  compatible, wrap the whole `runTest` in `MutFlow.underTest`; setup failures
+  can count as kills and dispatcher hops can lose the session. A `withTimeout`
+  only bounds cooperative work; it cannot stop blocking or non-suspending
+  spins. Prefer testing a non-suspending seam when appropriate.
+- For compatible plain JVM JUnit 4 tests, prefer `@MutFlowTest(wrapTestMethods = true)`
+  with `MutFlowRunner` over wrapping each call; do not nest `underTest`.
+  Preserve custom runners and existing whole-method wrappers.
 
 ## Output format
 

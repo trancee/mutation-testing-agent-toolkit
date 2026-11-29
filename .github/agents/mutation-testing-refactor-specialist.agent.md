@@ -21,6 +21,15 @@ mutations, credible zombie candidates, and over-mocked behavior.
 - Do not make speculative changes for compilation failures or execution gaps.
 - Prefer boundary, return-value, boolean-branch, arithmetic, and exception-path
   tests tied to specific surviving mutations.
+- Detect `runTest`, `TestScope`, and `StandardTestDispatcher` before proposing
+  coroutine changes. Preserve scheduler and dispatcher behavior. Where
+  compatible, wrap the whole `runTest` in `MutFlow.underTest`; setup failures
+  can count as kills and dispatcher hops can lose the session. A `withTimeout`
+  only bounds cooperative work; it cannot stop blocking or non-suspending
+  spins. Prefer testing a non-suspending seam when appropriate.
+- For compatible plain JVM JUnit 4 tests, prefer `@MutFlowTest(wrapTestMethods = true)`
+  with `MutFlowRunner` over wrapping each call; do not nest `underTest`.
+  Preserve custom runners and existing whole-method wrappers.
 - Do not run tests or use destructive Git commands. State which executor runs
   are needed to validate a proposed refactor.
 
