@@ -36,6 +36,52 @@ TESTED_MUTFLOW_KOTLIN_PAIRS = {
 DOCUMENTATION_SUFFIXES = {".adoc", ".asciidoc", ".markdown", ".md", ".rst"}
 # Compare responses cap file details at 300; don't classify potentially truncated lists.
 MAX_COMPARE_FILES = 300
+WATCHED_CAPABILITIES = {
+    "suspend": r"\bsuspend\b",
+    "android": r"\bandroid(?:\b|(?=kmp|main|host|junit|library|test))",
+    "macos": r"\bmacos(?:\b|(?=arm64\b|x64\b))",
+    "ios": r"\bios(?:\b|(?=arm64\b|x64\b|simulator))",
+    "exclude": r"\b(?:exclud\w*|exclusion\w*)\b",
+    "wrapTestMethods": r"\bwrapTestMethods\b",
+}
+# Historical discussions relevant to the toolkit; future proposal issues can
+# be added here after they are actually filed upstream.
+WATCHED_ISSUES = {22: "JUnit 4 and Robolectric", 23: "hung-test budget"}
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    parts = tuple(map(int, version.split(".")))
+    while len(parts) > 1 and parts[-1] == 0:
+        parts = parts[:-1]
+    return parts
+
+
+def capability_changes(changelog: str, new_versions: list[str]) -> list[tuple[str, list[str], str]]:
+    headers = list(re.finditer(r"^##\s+\[v?(\d+(?:\.\d+)+)\][^\n]*$", changelog, re.MULTILINE))
+    sections = {
+        version_key(header.group(1)): changelog[header.end():headers[index + 1].start() if index + 1 < len(headers) else len(changelog)]
+        for index, header in enumerate(headers)
+    }
+    missing = [version for version in new_versions if version_key(version) not in sections]
+    if missing:
+        raise ValueError(f"Upstream changelog lacks release sections for: {', '.join(missing)}")
+    changes = []
+    for version in sorted(new_versions, key=version_key, reverse=True):
+        for line in sections[version_key(version)].splitlines():
+            matches = [
+                name for name, pattern in WATCHED_CAPABILITIES.items()
+                if re.search(pattern, line, re.IGNORECASE)
+            ]
+            matches.extend(
+                f"#{number}" for number in WATCHED_ISSUES
+                if re.search(rf"(?<!\w)#{number}(?!\d)|/issues/{number}(?!\d)", line)
+            )
+            if matches:
+                excerpt = line.strip()
+                if len(excerpt) > 500:
+                    excerpt = excerpt[:497] + "..."
+                changes.append((version, matches, excerpt))
+    return changes
 
 
 def fetch(url: str) -> str:
@@ -118,15 +164,30 @@ def main() -> None:
         errors.append("Sample buildSrc build differs from its bootstrap template")
 
     if not args.offline:
+        new_mutflow_versions = []
         for name, artifact in ARTIFACTS.items():
             metadata = ET.fromstring(fetch(f"https://repo.maven.apache.org/maven2/{artifact}/maven-metadata.xml"))
             stable = [
                 node.text for node in metadata.findall("./versioning/versions/version")
                 if re.fullmatch(r"\d+(?:\.\d+)+", node.text or "")
             ]
-            latest = max(stable, key=lambda version: tuple(map(int, version.split("."))))
+            latest = max(stable, key=version_key)
+            if name == "mutflow":
+                new_mutflow_versions = [
+                    value for value in stable if version_key(value) > version_key(pins[name])
+                ]
             if latest != pins.get(name):
                 errors.append(f"Upstream {name} stable is {latest}; toolkit pins {pins.get(name)}. Review compatibility before updating.")
+        if new_mutflow_versions:
+            latest_mutflow = max(new_mutflow_versions, key=version_key)
+            changelog_url = f"https://raw.githubusercontent.com/anschnapp/mutflow/v{latest_mutflow}/CHANGELOG.md"
+            changes = capability_changes(fetch(changelog_url), new_mutflow_versions)
+            print(f"Capability changes to review (released changelog: {changelog_url}):")
+            if changes:
+                for release, matches, excerpt in changes:
+                    print(f"- v{release} [{', '.join(matches)}]: {excerpt}")
+            else:
+                print("- No watched keywords or issue references in newer release sections.")
         version = pins["mutflow"]
         upstream = fetch(f"https://raw.githubusercontent.com/anschnapp/mutflow/v{version}/gradle.properties")
         compiler = re.search(r"^kotlinVersion=(.+)$", upstream, re.MULTILINE)

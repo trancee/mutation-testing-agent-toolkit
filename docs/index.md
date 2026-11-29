@@ -18,6 +18,7 @@
 | Topic | Document |
 |-------|----------|
 | `mutation-testing` arguments, options, and modes | [Reference: mutation-testing command](reference/mutation-testing-command.md) |
+| Platform and test-style support, limitations, and tracking | [Reference: capabilities](reference/capabilities.md) |
 
 ## Working with results
 

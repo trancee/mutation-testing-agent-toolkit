@@ -75,14 +75,14 @@ U1–U7 upstream discussion drafts                       independent; owner open
 |---|---|---|---|
 | 01 | Convention-plugin KMP fixture | task | resolved |
 | 02 | Installer works with build-logic convention plugins | task | resolved |
-| 03 | Gated KMP install mode | task | ready-for-agent |
-| 04 | Configuration-cache compatible `mutationResults` | task | ready-for-agent |
-| 05 | Report aborted runs as execution gaps | task | ready-for-agent |
+| 03 | Gated KMP install mode | task | resolved |
+| 04 | Configuration-cache compatible `mutationResults` | task | resolved |
+| 05 | Report aborted runs as execution gaps | task | resolved |
 | 06 | Equivalent-mutant classification | task | ready-for-human |
 | 07 | Aggregate JVM mutation module generator | task | ready-for-human |
 | 08 | Agent guidance: coroutines, Robolectric, generated tests | docs | ready-for-agent |
 | 09 | Robolectric runner template | task | ready-for-agent |
-| 10 | Capability matrix and upstream feature tracking | task | ready-for-agent |
+| 10 | Capability matrix and upstream feature tracking | task | resolved |
 | 11 | Adapter parity for new options | task | ready-for-agent |
 | 12 | MeshLink acceptance run | research | ready-for-human |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |

@@ -1,0 +1,46 @@
+# Mutation-testing capabilities
+
+This matrix describes the validated MutFlow `1.7.1` baseline and the current
+toolkit checkout, not a promise of support for other versions. The toolkit has
+no tagged stable release. "Upstream only" does not mean the toolkit provides
+an installer, executor, or results adapter for that path.
+
+## Platforms
+
+| Platform | Toolkit support | Validated baseline | Workaround or limitation | Tracking |
+|----------|-----------------|--------------------|--------------------------|----------|
+| Plain Kotlin/JVM | Yes; JUnit 4 or 6 | MutFlow `1.7.1`; current checkout | Select `--junit4` for JUnit 4; JUnit 6 is the default | — |
+| KMP `jvm()` | Yes; dedicated JVM mutation task | MutFlow `1.7.1`; current checkout | Mixed-target and unknown projects default to [gated mode](../how-to/manual-setup.md#configure-gated-kmp-projects); gated runs can still encounter unsupported target dependencies | U1 |
+| Linux `linuxX64`, Windows `mingwX64` | Upstream only | MutFlow `1.7.1`; toolkit adapter not validated | Run through upstream's Native integration; toolkit reporting and agent execution do not support Native | — |
+| Apple simulator and macOS Native | No published MutFlow `1.7.1` variants | MutFlow `1.7.1`; current checkout | Gate plugin application for ordinary builds; gated mutation runs can still fail target dependency resolution | U1, U7 |
+| Android Native | No published MutFlow `1.7.1` variants | MutFlow `1.7.1`; current checkout | Gate plugin application for ordinary builds; gated mutation runs can still fail target dependency resolution | U1 |
+| Android host tests and Robolectric | No toolkit runner template or Android execution adapter | MutFlow `1.7.1`; current checkout | Upstream documents a custom JUnit 4 runner; manual integration is not validated by the toolkit | [anschnapp/mutflow#22](https://github.com/anschnapp/mutflow/issues/22), U5 |
+| Android KMP library target | No mutation task or toolkit adapter | MutFlow `1.7.1`; current checkout | The fixture compiled Android main with MutFlow, but did not validate host-test mutation execution; a separate JVM-only aggregate module requires manual work | U5 |
+| JavaScript and Wasm | No toolkit adapter | MutFlow `1.7.1`; current checkout | Use a supported JVM mutation target for JVM-compatible shared code | U1 |
+
+## Test styles and build behavior
+
+| Capability | Toolkit support | Validated baseline | Workaround or limitation | Tracking |
+|------------|-----------------|--------------------|--------------------------|----------|
+| Coroutine `runTest` | Partial | MutFlow `1.7.1`; current checkout | `underTest` is non-suspending and sessions are thread-keyed. Wrapping the whole `runTest` also mutates setup; a thread hop may lose the session | U2 |
+| Hanging mutant / worker abort | Partial recovery | MutFlow `1.7.1`; current checkout | When the abort diagnostic is captured, the toolkit preserves partial evidence and reports an `ABORTED` gap with no score; it does not resume remaining mutants | [anschnapp/mutflow#23](https://github.com/anschnapp/mutflow/issues/23), U3 |
+| Cucumber and generated tests | Not automatically discovered for mutation runs | MutFlow `1.7.1`; current checkout | Mutation-capable test classes need explicit `underTest` instrumentation; generated classes may require handwritten wrappers | U6 |
+| Per-mutation exclusions | Upstream source comments | MutFlow `1.7.1`; current checkout | `mutflow:ignore` and `mutflow:falsePositive` are source comments; reviewed configuration-file equivalents are not implemented | U4 |
+| Gradle configuration cache | Yes for toolkit JVM and KMP JVM reporting | MutFlow `1.7.1`; current checkout | Other plugins and target builds can impose separate limitations | — |
+| Published-artifact hygiene | Ordinary gated build validated | MutFlow `1.7.1`; current checkout | Plugin application adds common dependencies; only the ungated fixture's ordinary publication metadata was verified free of MutFlow | U1 |
+
+## Tracking labels
+
+U1–U7 are local readiness-plan proposal labels, **not filed upstream issues**.
+The linked upstream discussions above are closed historical context, not the
+unfiled proposals.
+
+| Label | Proposed upstream topic |
+|-------|-------------------------|
+| U1 | KMP common dependency wiring opt-out |
+| U2 | Coroutine-aware `underTest` |
+| U3 | Resume after a hung-test abort |
+| U4 | Configuration-based exclusions |
+| U5 | Android KMP host-test mutation target |
+| U6 | JUnit 6 method wrapping and generated test inclusion |
+| U7 | Apple simulator and macOS artifacts |

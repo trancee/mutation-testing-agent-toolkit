@@ -49,9 +49,11 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         self.status = "identical"
         self.changed_files = []
         self.latest_mutflow = "1.7.1"
+        self.other_mutflow_versions = []
         self.latest_mutflow_junit4 = "1.7.1"
         self.latest_junit4 = "4.13.2"
         self.latest_serialization = "1.13.0"
+        self.changelog = "## [1.8.0]\n### Added\n- An unrelated improvement.\n"
 
     def write(self, path, text):
         destination = self.root / path
@@ -61,7 +63,7 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
     def fetch(self, url):
         if url.endswith("maven-metadata.xml"):
             versions = {
-                "mutflow-gradle-plugin": [self.latest_mutflow, "1.7.1-RC1"],
+                "mutflow-gradle-plugin": [self.latest_mutflow, *self.other_mutflow_versions, "1.7.1-RC1"],
                 "mutflow-junit4": [self.latest_mutflow_junit4, "1.7.1-RC1"],
                 "kotlin-gradle-plugin": ["2.4.21", "2.5.0-Beta1"],
                 "junit-jupiter-api": ["6.1.3", "6.2.0-M1"],
@@ -74,6 +76,8 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
             ) + "</versions></versioning></metadata>"
         if url.endswith("gradle.properties"):
             return f"kotlinVersion={self.compiler}\n"
+        if url.endswith("/CHANGELOG.md"):
+            return self.changelog
         return json.dumps({
             "status": self.status,
             "html_url": "https://example.test/compare",
@@ -125,6 +129,82 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         with self.assertRaises(SystemExit) as failure:
             self.check()
         self.assertEqual(1, failure.exception.code)
+
+    def test_new_release_surfaces_capability_changes_in_monitor_output(self):
+        self.latest_mutflow = "1.9.0"
+        self.other_mutflow_versions = ["1.8.0"]
+        self.changelog = """# Changelog
+## [1.9.0]
+### Added
+- Support suspend functions. (#22)
+## [1.8.0]
+- Improve iOS variants and wrapTestMethods. (#23)
+## [1.7.1]
+- Old Android change.
+"""
+        output = io.StringIO()
+        with patch.object(CHECKER, "ROOT", self.root), patch.object(CHECKER, "fetch", self.fetch), \
+                patch("sys.argv", ["check-upstream.py"]), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                CHECKER.main()
+        text = output.getvalue()
+        self.assertIn("Capability changes to review", text)
+        self.assertIn("v1.9.0 [suspend, #22]", text)
+        self.assertIn("v1.8.0 [ios, wrapTestMethods, #23]", text)
+        self.assertNotIn("Old Android change", text)
+        self.assertIn("/v1.9.0/CHANGELOG.md", text)
+
+    def test_missing_new_release_section_fails_visibly(self):
+        self.latest_mutflow = "1.8.0"
+        self.changelog = "## [1.7.1]\n- Old suspend change.\n"
+        with self.assertRaisesRegex(ValueError, "lacks release sections for: 1.8.0"):
+            self.check()
+
+    def test_capability_matching_uses_words_and_accepts_issue_urls(self):
+        changes = CHECKER.capability_changes(
+            "## [1.8.0]\n- Serious documentation only.\n"
+            "- See https://github.com/anschnapp/mutflow/issues/23 and exclusions.\n",
+            ["1.8.0"],
+        )
+        self.assertEqual(1, len(changes))
+        self.assertEqual(["exclude", "#23"], changes[0][1])
+
+    def test_platform_names_in_kotlin_target_identifiers_are_watched(self):
+        changes = CHECKER.capability_changes(
+            "## [1.8.0]\n- Support iosSimulatorArm64, macosArm64 and androidHostTest.\n",
+            ["1.8.0"],
+        )
+        self.assertEqual(["android", "macos", "ios"], changes[0][1])
+
+    def test_new_release_without_watched_changes_says_so(self):
+        self.latest_mutflow = "1.8.0"
+        output = io.StringIO()
+        with patch.object(CHECKER, "ROOT", self.root), patch.object(CHECKER, "fetch", self.fetch), \
+                patch("sys.argv", ["check-upstream.py"]), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                CHECKER.main()
+        self.assertIn("No watched keywords or issue references", output.getvalue())
+
+    def test_unavailable_new_release_changelog_fails(self):
+        self.latest_mutflow = "1.8.0"
+
+        def fetch(url):
+            if url.endswith("/CHANGELOG.md"):
+                raise ConnectionError("changelog unavailable")
+            return self.fetch(url)
+
+        with patch.object(CHECKER, "ROOT", self.root), patch.object(CHECKER, "fetch", side_effect=fetch), \
+                patch("sys.argv", ["check-upstream.py"]), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ConnectionError, "changelog unavailable"):
+                CHECKER.main()
+
+    def test_unchanged_release_does_not_fetch_changelog(self):
+        with patch.object(CHECKER, "ROOT", self.root), patch.object(CHECKER, "fetch", wraps=self.fetch) as fetch, \
+                patch("sys.argv", ["check-upstream.py"]), contextlib.redirect_stdout(io.StringIO()):
+            CHECKER.main()
+        self.assertFalse(any(call.args[0].endswith("/CHANGELOG.md") for call in fetch.call_args_list))
 
     def test_compiler_mismatch_requires_review(self):
         self.compiler = "2.4.22"
@@ -247,6 +327,8 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         check_step = workflow.split("      - name: Publish upstream status", maxsplit=1)[0]
         self.assertIn("      - name: Verify latest stable versions and upstream API drift", check_step)
         self.assertIn("          GH_TOKEN: ${{ github.token }}", check_step)
+        self.assertIn("python3 scripts/check-upstream.py > upstream-status.txt 2>&1", check_step)
+        self.assertIn("--body-file upstream-status.txt", workflow)
 
 
 if __name__ == "__main__":

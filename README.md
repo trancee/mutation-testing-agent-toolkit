@@ -130,19 +130,14 @@ testing workflow. Use
 ## Maintenance
 
 The daily upstream monitor reports stable-release, compiler-compatibility, and
-source drift. Dependabot proposes dependency updates. Neither tool accepts an
-incompatible update automatically.
+source drift, and flags watched capability mentions in newer MutFlow release
+changelog sections. Dependabot proposes dependency updates. Neither tool
+accepts an incompatible update automatically.
 
 ## Known limitations
 
-- **Kotlin Multiplatform:** `--kmp` configures mutation tests for a selected
-  module's JVM target. When gated mode is enabled, MutFlow's
-  common-source-set dependencies may not resolve for every target. MutFlow `1.7.1` publishes JVM, `linuxX64`,
-  and `mingwX64` variants, but not iOS or Android Native variants. A project
-  with those targets can fail dependency resolution before the JVM mutation
-  task runs or produce diagnostics. The toolkit does not provide Native, Android, or JS adapters.
-- **JUnit:** plain JVM supports JUnit 4 (`--junit4`) and JUnit 6 (default).
-  KMP JVM uses MutFlow's generated JUnit 6 integration.
+- **Platforms and test styles:** see the [capability matrix](docs/reference/capabilities.md)
+  for supported paths, limitations, workarounds, and upstream tracking.
 - **Setup scope:** custom version catalogs, nonstandard plugin-block layouts,
   and `projectDir` mappings require manual setup.
 - **Results migration**: existing `io.omp.mutation` installations and schema 1
