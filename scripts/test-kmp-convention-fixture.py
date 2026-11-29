@@ -211,7 +211,8 @@ class MutationWrapper {
         assert "mutationResults" in enabled_tasks, enabled_tasks
 
         report_file = installed_fixture / "core/build/reports/mutation-results.json"
-        mutation_command = gradle + ["-Pmutflow", ":core:mutationResults"]
+        # --rerun forces the mutation tests so the repeated run re-executes them from the configuration cache.
+        mutation_command = gradle + ["-Pmutflow", ":core:mutflowJvmTest", "--rerun", ":core:mutationResults"]
         first_run, first_report = mutation_run(mutation_command, report_file)
         assert first_report["schemaVersion"] == 3 and first_report["equivalentCount"] == 0
         assert first_report["killed"] > 0 and first_report["survived"] > 0 and first_report["gaps"] == 0
@@ -222,6 +223,7 @@ class MutationWrapper {
         )
         repeated, second_report = mutation_run(mutation_command, report_file)
         assert "Reusing configuration cache." in repeated.stdout, repeated.stdout
+        assert ":core:mutflowJvmTest UP-TO-DATE" not in repeated.stdout, repeated.stdout
         first_report.pop("generatedAt")
         second_report.pop("generatedAt")
         assert first_report == second_report
