@@ -16,6 +16,8 @@ import tempfile
 
 FORMAT_VERSION = 1
 MANIFEST_PATH = ".mutation-testing/manifest.json"
+ROBOLECTRIC_TEMPLATE = ".mutation-testing/templates/MutFlowRobolectricTestRunner.kt"
+ROBOLECTRIC_RUNNER = "src/test/kotlin/ch/trancee/mutation/robolectric/MutFlowRobolectricTestRunner.kt"
 NEW_POINTER = "For mutation-testing setup, execution, audits, or troubleshooting, read [.mutation-testing/AGENT-USAGE.md](.mutation-testing/AGENT-USAGE.md) first."
 IGNORED_SOURCE_DIRS = {".gradle", "build", "__pycache__"}
 SKIPPED_TARGET_DIRS = {".git", ".gradle", ".kotlin", "build", "buildSrc", ".mutation-testing", ".omp"}
@@ -35,18 +37,22 @@ class FilePlan:
     reason: str = ""
 
 class InstallManager:
-    def __init__(self, target_path, repo_root=None, dry_run=False, force_paths=None, bootstrap=False):
+    def __init__(self, target_path, repo_root=None, dry_run=False, force_paths=None, bootstrap=False,
+                 robolectric_module=None):
         self.repo_root = Path(repo_root or Path(__file__).resolve().parents[1]).resolve(strict=True)
         self.target_root = self.resolve_target(target_path)
         self.dry_run = dry_run
         self.bootstrap = bootstrap
+        self.robolectric_module = robolectric_module
         self.force_paths = set(force_paths or [])
+        for relative in self.force_paths:
+            self.validate_relative(relative)
         self.previous_hashes = {}
         self.manifest_current = None
-        self.asset_sources = self.collect_asset_sources()
-        self.validate_force_paths()
         self.source_revision, self.source_dirty = self.read_source_revision()
         self.load_manifest()
+        self.asset_sources = self.collect_asset_sources()
+        self.validate_force_paths()
         self.plans = {}
         self.conflicts = []
         self.conflict_diffs = []
@@ -114,6 +120,7 @@ class InstallManager:
         fixed_files = [
             ".mutation-testing/AGENT-USAGE.md",
             ".mutation-testing/mutation-results.gradle.kts",
+            ROBOLECTRIC_TEMPLATE,
         ]
         for relative in fixed_files:
             assets[relative] = self.source_file(relative)
@@ -143,6 +150,18 @@ class InstallManager:
             elif suffix.startswith("main/") or suffix.startswith("test/"):
                 generated[PurePosixPath("buildSrc/src", suffix).as_posix()] = data
         assets.update(generated)
+        runner_paths = {
+            relative for relative in self.previous_hashes
+            if relative == ROBOLECTRIC_RUNNER or relative.endswith("/" + ROBOLECTRIC_RUNNER)
+        }
+        if self.robolectric_module is not None:
+            if self.robolectric_module == ".":
+                runner_paths.add(ROBOLECTRIC_RUNNER)
+            else:
+                module = self.validate_relative(self.robolectric_module)
+                runner_paths.add((module / ROBOLECTRIC_RUNNER).as_posix())
+        for relative in runner_paths:
+            assets[relative] = assets[ROBOLECTRIC_TEMPLATE]
         return dict(sorted(assets.items()))
 
     def validate_force_paths(self):
@@ -288,7 +307,12 @@ class InstallManager:
         for relative in self.asset_sources:
             if relative.startswith("buildSrc/"):
                 continue
-            plan = self.plan_asset(relative, self.asset_sources[relative])
+            blocked = None
+            if (relative == ROBOLECTRIC_RUNNER or relative.endswith("/" + ROBOLECTRIC_RUNNER)) \
+                    and self.plans.get(ROBOLECTRIC_TEMPLATE, None) is not None \
+                    and self.plans[ROBOLECTRIC_TEMPLATE].status in {"conflict", "blocked"}:
+                blocked = "canonical source {} has a local conflict".format(ROBOLECTRIC_TEMPLATE)
+            plan = self.plan_asset(relative, self.asset_sources[relative], blocked)
             if relative.startswith(canonical_prefix):
                 canonical_status[relative] = plan.status
         for relative in self.asset_sources:
@@ -529,6 +553,7 @@ def main(argv=None):
         description="Safely update a manifest-managed installation from this local toolkit checkout."
     )
     parser.add_argument("--bootstrap", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--robolectric-module", help=argparse.SUPPRESS)
     parser.add_argument("project_path", nargs="?", default=".", help="Target project root (default: current directory)")
     parser.add_argument("--dry-run", action="store_true", help="Preview writes, conflicts, and diffs without changing files")
     parser.add_argument(
@@ -536,12 +561,15 @@ def main(argv=None):
         help="Approve replacing one exact managed path; repeat for each file whose diff you reviewed",
     )
     arguments = parser.parse_args(argv)
+    if arguments.robolectric_module is not None and not arguments.bootstrap:
+        parser.error("--robolectric-module requires --bootstrap")
     try:
         manager = InstallManager(
             arguments.project_path,
             dry_run=arguments.dry_run,
             force_paths=arguments.force,
             bootstrap=arguments.bootstrap,
+            robolectric_module=arguments.robolectric_module,
         )
         return manager.run()
     except (ManagerError, UnsafePath, OSError) as error:

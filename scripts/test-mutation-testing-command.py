@@ -97,5 +97,46 @@ class BootstrapCommandTest(unittest.TestCase):
         self.assertEqual("", result.stdout)
 
 
+class RobolectricBootstrapTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix="robolectric-bootstrap-")
+        self.addCleanup(self.temporary.cleanup)
+        self.target = Path(self.temporary.name)
+        (self.target / "settings.gradle.kts").write_text('rootProject.name = "fixture"\n')
+        service = self.target / "service"
+        service.mkdir()
+        shutil.copy(ROOT / "fixtures/robolectric-jvm/build.gradle.kts", service / "build.gradle.kts")
+
+    def run_install(self, *args):
+        return subprocess.run(
+            [str(COMMAND), "install", str(self.target), *args],
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30,
+        )
+
+    def test_invalid_combinations_leave_target_unchanged(self):
+        before = {p.relative_to(self.target): p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
+        for options, message in [
+            (("--robolectric",), "--robolectric requires --junit4"),
+            (("--kmp", "--junit4", "--robolectric"), "--junit4 supports plain Kotlin/JVM"),
+        ]:
+            result = self.run_install(*options)
+            self.assertNotEqual(0, result.returncode, result.stdout)
+            self.assertIn(message, result.stdout)
+            self.assertEqual(before, {p.relative_to(self.target): p.read_bytes() for p in self.target.rglob("*") if p.is_file()})
+
+    def test_preview_and_selected_module_install(self):
+        options = ("--junit4", "--robolectric", "--module", ":service")
+        before = {p.relative_to(self.target): p.read_bytes() for p in self.target.rglob("*") if p.is_file()}
+        preview = self.run_install(*options, "--print-snippet")
+        self.assertEqual(0, preview.returncode, preview.stdout)
+        self.assertIn("MutFlowRobolectricTestRunner.kt", preview.stdout)
+        self.assertEqual(before, {p.relative_to(self.target): p.read_bytes() for p in self.target.rglob("*") if p.is_file()})
+        result = self.run_install(*options)
+        self.assertEqual(0, result.returncode, result.stdout)
+        relative = "src/test/kotlin/ch/trancee/mutation/robolectric/MutFlowRobolectricTestRunner.kt"
+        self.assertTrue((self.target / "service" / relative).is_file())
+        self.assertFalse((self.target / relative).exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

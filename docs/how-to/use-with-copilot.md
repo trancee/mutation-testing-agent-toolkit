@@ -91,7 +91,7 @@ the DSL mutation budget. Plain JVM/JUnit 4 tests use
 To configure a new target project, explicitly request:
 
 ```text
-/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--module :path]
+/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 ```
 
 Setup changes Gradle files, `.mutation-testing/`, generated `buildSrc/`, and

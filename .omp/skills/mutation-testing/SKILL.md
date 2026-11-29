@@ -15,6 +15,7 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 - `--kmp`: (setup only) Configure the toolkit's KMP JVM integration.
 - `--gated`: (setup only, requires `--kmp`) Defer MutFlow application until `-Pmutflow`. Mixed or unknown KMP targets default to gated mode; use FQN targets and JVM-only wrappers.
 - `--junit4`: (setup only) Select the plain JVM JUnit 4 runner instead of the default JUnit 6 integration. KMP JVM uses its generated JUnit 6 integration.
+- `--robolectric`: (setup only, requires `--junit4`) Install the runner in a preconfigured Kotlin/JVM companion. Use the JUnit 4 `@MutFlowTest(wrapTestMethods = true)` without nested `underTest` calls and select one SDK variant per test method; Android host-test mutation execution remains unsupported.
 - `--auto-approve`: Permits additive or assertion-level test changes to be applied. Deleting or consolidating tests always requires explicit approval.
 - `--mode quick`: At most 10 mutation runs per selected test class (`maxRuns=11`, including the baseline for plain JVM; KMP excludes baseline). Skip refactoring — only audit and report.
 - `--mode standard`: (default) At most 30 mutation runs per selected test class (`maxRuns=31`, including the baseline for plain JVM; KMP excludes baseline). Run the full pipeline and provide refactoring suggestions.
@@ -22,12 +23,12 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 
 ```
 /mutation-testing [project path] [--module :path] [--targets <patterns>] [--auto-approve] [--mode quick|standard|deep]
-/mutation-testing setup [project path] [--kmp] [--gated] [--junit4] [--module :path]
+/mutation-testing setup [project path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 ```
 
 ### Setup subcommand
 
-`/mutation-testing setup [project path] [--kmp] [--gated] [--junit4] [--module :path]`
+`/mutation-testing setup [project path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]`
 sets up the system in the selected project or Gradle module:
 
 1. **Shared toolkit payload**: guide, Gradle results script, canonical typed sources, and manifest installed under `project-path/.mutation-testing/`; OMP agents and skills remain under `.omp/`
@@ -99,5 +100,5 @@ Decisions and issues tracked in `.scratch/omp-mutation-testing/`. See `docs/agen
 
 This skill spawns subagents via the `task` tool:
 
-- **Setup**: `task with agent: "test-quality-reviewer", task: "Bootstrap mutation testing into [project path], module [Gradle path], KMP [true|false], gated [true|false], JUnit 4 [true|false]"` — the orchestrator runs the toolkit checkout root `bootstrap.sh install` command, then invokes test-saboteur to configure tests.
+- **Setup**: `task with agent: "test-quality-reviewer", task: "Bootstrap mutation testing into [project path], module [Gradle path], KMP [true|false], gated [true|false], JUnit 4 [true|false], Robolectric [true|false]"` — the orchestrator runs the toolkit checkout root `bootstrap.sh install` command, then invokes test-saboteur to configure tests.
 - **Mutation test**: `task with agent: "test-quality-reviewer", task: "Run mutation testing on [project path], module [Gradle path], targets [targets], mode [quick|standard|deep], autoApprove [true|false]"` — the orchestrator dispatches the pipeline with the specified module, mode, selected tests, and approval gate.

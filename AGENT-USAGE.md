@@ -45,6 +45,8 @@ before executing it. Install and update require Python 3.10 or newer:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module
 # For a plain JVM project that uses JUnit 4:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --junit4
+# For a preconfigured Robolectric JVM companion:
+"/absolute/toolkit/bootstrap.sh" install "/absolute/target" --junit4 --robolectric --module :mutation
 # Preview build changes without writing:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module --print-snippet
 # Override Kotlin when a convention plugin does not expose a catalog pin:
@@ -58,6 +60,10 @@ conflicting user-owned `buildSrc`, legacy namespace, or managed OMP/Copilot file
 installer's actual checked pins; the canonical plugin pins live in
 [sample/build.gradle.kts](sample/build.gradle.kts). `--junit4` is for plain
 JVM only; KMP JVM uses the generated JUnit 6 integration.
+`--robolectric` requires `--junit4`, installs the managed runner in a
+preconfigured JVM companion, and does not instrument Android host tests. Use
+one SDK variant per test method and the JUnit 4
+`@MutFlowTest(wrapTestMethods = true)` without nested `underTest` calls.
 Inspect existing `pluginManagement` for Maven Central: bootstrap preserves an
 existing block without repairing its repositories.
 
@@ -188,6 +194,7 @@ bash scripts/test-bootstrap-copilot.sh
 python3 scripts/test-mutflow-integration.py
 python3 scripts/test-kmp-convention-fixture.py
 python3 scripts/test-aborted-run.py
+python3 scripts/test-robolectric-integration.py
 python3 scripts/test-documentation-examples.py
 python3 scripts/test-upstream-check.py
 python3 scripts/check-copilot-agent-profiles.py

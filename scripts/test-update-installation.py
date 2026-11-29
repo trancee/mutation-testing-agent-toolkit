@@ -37,6 +37,7 @@ class InstallManagerTest(unittest.TestCase):
     def write_source(self, version):
         self.write(self.source, ".mutation-testing/AGENT-USAGE.md", "guide-" + version + "\n")
         self.write(self.source, ".mutation-testing/mutation-results.gradle.kts", "// task-" + version + "\n")
+        self.write(self.source, MANAGER.ROBOLECTRIC_TEMPLATE, "// runner-" + version + "\n")
         self.write(self.source, ".mutation-testing/mutation-results-src/build.gradle.kts", "// build-" + version + "\n")
         self.write(self.source, ".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Results.kt", "// source-" + version + "\n")
         self.write(self.source, ".mutation-testing/mutation-results-src/test/kotlin/ch/trancee/mutation/ResultsTest.kt", "// test-" + version + "\n")
@@ -53,13 +54,14 @@ class InstallManagerTest(unittest.TestCase):
                 "copilot-agent-" + name + "-" + version + "\n",
             )
 
-    def run_manager(self, dry_run=False, force_paths=None, target=None, bootstrap=False):
+    def run_manager(self, dry_run=False, force_paths=None, target=None, bootstrap=False, robolectric_module=None):
         manager = MANAGER.InstallManager(
             target or self.target,
             repo_root=self.source,
             dry_run=dry_run,
             force_paths=force_paths,
             bootstrap=bootstrap,
+            robolectric_module=robolectric_module,
         )
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
@@ -187,6 +189,68 @@ class InstallManagerTest(unittest.TestCase):
         self.assertIn("Update complete: 0 file(s) changed", output)
         self.assertEqual(original, manifest.read_bytes())
         self.assertEqual(timestamp, manifest.stat().st_mtime_ns)
+
+    def test_robolectric_runner_is_opt_in_and_updates_the_selected_module(self):
+        self.install_initial()
+        self.assertFalse((self.target / MANAGER.ROBOLECTRIC_RUNNER).exists())
+        status, output = self.run_manager(bootstrap=True, robolectric_module="service")
+        self.assertEqual(0, status, output)
+        runner = self.target / "service" / MANAGER.ROBOLECTRIC_RUNNER
+        self.assertEqual("// runner-1\n", runner.read_text())
+        manifest = json.loads((self.target / MANAGER.MANIFEST_PATH).read_text())
+        self.assertIn("service/" + MANAGER.ROBOLECTRIC_RUNNER, manifest["managedFiles"])
+        self.write_source("2")
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        self.assertEqual("// runner-2\n", runner.read_text())
+
+    def test_robolectric_runner_conflict_is_preserved(self):
+        runner = self.write(self.target, MANAGER.ROBOLECTRIC_RUNNER, "// user runner\n")
+        status, output = self.run_manager(dry_run=True, bootstrap=True, robolectric_module=".")
+        self.assertEqual(2, status, output)
+        self.assertIn("untracked file differs", output)
+        self.assertEqual("// user runner\n", runner.read_text())
+        self.assertFalse((self.target / MANAGER.MANIFEST_PATH).exists())
+
+    def test_robolectric_runner_symlink_is_preserved(self):
+        outside = self.write(self.root, "outside.kt", "// outside\n")
+        runner = self.target / MANAGER.ROBOLECTRIC_RUNNER
+        runner.parent.mkdir(parents=True)
+        runner.symlink_to(outside)
+        status, output = self.run_manager(dry_run=True, bootstrap=True, robolectric_module=".")
+        self.assertEqual(2, status, output)
+        self.assertIn("symlinked file", output)
+        self.assertEqual("// outside\n", outside.read_text())
+        self.assertFalse((self.target / MANAGER.MANIFEST_PATH).exists())
+
+    def test_multiple_robolectric_modules_remain_managed_on_update(self):
+        for module in ("service", "other"):
+            status, output = self.run_manager(bootstrap=True, robolectric_module=module)
+            self.assertEqual(0, status, output)
+        self.write_source("2")
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        for module in ("service", "other"):
+            self.assertEqual("// runner-2\n", (self.target / module / MANAGER.ROBOLECTRIC_RUNNER).read_text())
+        self.assertFalse((self.target / MANAGER.ROBOLECTRIC_RUNNER).exists())
+
+    def test_robolectric_canonical_conflict_blocks_generated_runner(self):
+        status, output = self.run_manager(bootstrap=True, robolectric_module=".")
+        self.assertEqual(0, status, output)
+        template = self.target / MANAGER.ROBOLECTRIC_TEMPLATE
+        runner = self.target / MANAGER.ROBOLECTRIC_RUNNER
+        template.write_text("// local template\n")
+        self.write_source("2")
+        status, output = self.run_manager()
+        self.assertEqual(2, status, output)
+        self.assertIn("canonical source " + MANAGER.ROBOLECTRIC_TEMPLATE, output)
+        self.assertEqual("// runner-1\n", runner.read_text())
+
+    def test_robolectric_module_path_traversal_is_rejected(self):
+        with self.assertRaises(MANAGER.UnsafePath):
+            MANAGER.InstallManager(
+                self.target, repo_root=self.source, bootstrap=True, robolectric_module="../outside",
+            )
 
     def test_manifest_records_exact_git_source_revision(self):
         subprocess.run(["git", "-C", str(self.source), "init"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

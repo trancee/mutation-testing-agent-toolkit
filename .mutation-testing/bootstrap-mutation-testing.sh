@@ -5,7 +5,7 @@ set -euo pipefail
 # Installs shared toolkit assets and the native OMP and Copilot adapters.
 #
 # Invoke through the root command:
-#   ./bootstrap.sh install <project-root> [--kmp] [--gated] [--junit4] [--module :path]
+#   ./bootstrap.sh install <project-root> [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 #
 # Shared payload lives under .mutation-testing/; client files stay native.
 # The safe manager preflights managed paths before Gradle configuration changes.
@@ -14,6 +14,7 @@ PROJECT_PATH="."
 IS_KMP=0
 GATED=0
 JUNIT4_MODE=0
+ROBOLECTRIC_MODE=0
 MODULE_PATH=":"
 KOTLIN_VERSION_OVERRIDE=""
 PRINT_SNIPPET=0
@@ -35,9 +36,12 @@ while [[ $# -gt 0 ]]; do
         --junit4)
             JUNIT4_MODE=1
             ;;
+        --robolectric)
+            ROBOLECTRIC_MODE=1
+            ;;
         --module)
             if [[ $# -lt 2 ]]; then
-                echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--gated] [--junit4] [--module :path] [--kotlin-version X] [--print-snippet]" >&2
+                echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path] [--kotlin-version X] [--print-snippet]" >&2
                 exit 1
             fi
             MODULE_PATH="$2"
@@ -55,7 +59,7 @@ while [[ $# -gt 0 ]]; do
             PRINT_SNIPPET=1
             ;;
         *)
-            echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--gated] [--junit4] [--module :path]"
+            echo "Usage: ./bootstrap.sh install [project-root] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]"
             exit 1
             ;;
     esac
@@ -99,6 +103,10 @@ else
 fi
 if [[ "$IS_KMP" == "1" && "$JUNIT4_MODE" == "1" ]]; then
     echo "Error: --junit4 supports plain Kotlin/JVM projects; KMP JVM uses MutFlow's generated JUnit 6 adapter." >&2
+    exit 1
+fi
+if [[ "$ROBOLECTRIC_MODE" == "1" && "$JUNIT4_MODE" != "1" ]]; then
+    echo "Error: --robolectric requires --junit4 for a plain Kotlin/JVM companion module." >&2
     exit 1
 fi
 if [[ "$GATED" == "1" && "$IS_KMP" != "1" ]]; then
@@ -540,6 +548,9 @@ if [[ "$PRINT_SNIPPET" == "1" ]]; then
     echo "  .omp/agents/ and .omp/skills/"
     echo "  .github/agents/ and .github/skills/"
     echo "  buildSrc/src/main/kotlin/ch/trancee/mutation/"
+    if [[ "$ROBOLECTRIC_MODE" == "1" ]]; then
+        echo "  $MODULE_PATH/src/test/kotlin/ch/trancee/mutation/robolectric/MutFlowRobolectricTestRunner.kt"
+    fi
     exit 0
 fi
 
@@ -559,8 +570,12 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 1
 fi
 echo "Checking and installing toolkit-managed files..."
-python3 "$SCRIPT_DIR/manage-installation.py" --bootstrap "$PROJECT_PATH" --dry-run
-python3 "$SCRIPT_DIR/manage-installation.py" --bootstrap "$PROJECT_PATH"
+manager_args=(--bootstrap "$PROJECT_PATH")
+if [[ "$ROBOLECTRIC_MODE" == "1" ]]; then
+    manager_args+=(--robolectric-module "${module_relative_path:-.}")
+fi
+python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}" --dry-run
+python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}"
 
 # --- Step 2: Configure settings.gradle.kts ---
 echo ""
@@ -790,7 +805,12 @@ else
     echo "     The saboteur agent will annotate @MutationTarget and configure the selected test integration"
 fi
 if [[ "$JUNIT4_MODE" == "1" ]]; then
-    echo "     For JUnit 4, test classes use @RunWith(MutFlowRunner::class)"
+    if [[ "$ROBOLECTRIC_MODE" == "1" ]]; then
+        echo "     Robolectric mutation tests use @RunWith(MutFlowRobolectricTestRunner::class)"
+        echo "     and @MutFlowTest(wrapTestMethods = true); configure Robolectric separately"
+    else
+        echo "     For JUnit 4, test classes use @RunWith(MutFlowRunner::class)"
+    fi
 fi
 if [[ "$MODULE_PATH" == ":" ]]; then
     gradle_task="mutationResults"

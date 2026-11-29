@@ -8,7 +8,7 @@ dispatch protocols, but expose the same command name in their respective clients
 
 ```text
 /mutation-testing [project-path] [--module :path] [--targets <patterns>] [--auto-approve] [--mode quick|standard|deep]
-/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--module :path]
+/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 ```
 
 The shell form prefixes the skill name with `omp`:
@@ -21,7 +21,7 @@ The toolkit checkout also provides a root command for installing or updating
 target files. It is separate from the client skill invocation:
 
 ```bash
-./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--module :path]
+./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 ./bootstrap.sh update [project-path] [--dry-run] [--force RELATIVE_PATH]...
 ```
 
@@ -29,7 +29,7 @@ target files. It is separate from the client skill invocation:
 
 ```text
 /mutation-testing [project-path] [--module :path] [--targets <patterns>] [--auto-approve] [--mode quick|standard|deep]
-/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--module :path]
+/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 ```
 
 The Copilot skill delegates to the `mutation-testing-*` custom agents in
@@ -61,7 +61,7 @@ The Copilot skill delegates to the `mutation-testing-*` custom agents in
 ## Setup command
 
 ```text
-/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--module :path]
+/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 ```
 
 The `setup` subcommand installs and configures the mutation-testing system.
@@ -79,6 +79,7 @@ The `setup` subcommand installs and configures the mutation-testing system.
 | `--kmp` | None | Disabled | Configures the selected KMP module. KMP JVM uses MutFlow's generated JUnit 6 integration. |
 | `--gated` | None | Automatic for mixed or unknown KMP targets | Requires `--kmp`; applies MutFlow only for opted-in mutation runs. |
 | `--junit4` | None | JUnit 6 | Selects the MutFlow JUnit 4 runner for plain JVM. It does not apply to KMP. |
+| `--robolectric` | None | Disabled | Requires `--junit4`; installs a managed runner in a preconfigured JVM companion. It does not enable Android host-test mutation execution. |
 | `--module` | Gradle project path such as `:module` | Root project | Configures the selected module and applies the matching qualified Gradle task. |
 
 ### Effects
@@ -93,7 +94,7 @@ The `setup` subcommand installs and configures the mutation-testing system.
 | Selected module build | Configures MutFlow and the results script. Gated KMP applies both only when opted in. JUnit 6 is the default; `--junit4` selects `mutflow-junit4` for plain JVM. |
 | `buildSrc/` | Installs generated copies of the typed mutation-results module and tracks their hashes for safe synchronization. |
 | Production sources | In direct mode the setup agent adds `@MutationTarget` and applicable suppressions. In gated KMP mode it configures FQN targets without editing common sources. The shell installer does not annotate source. |
-| Test sources | The agent wraps calls in `MutFlow.underTest`. Gated KMP uses wrappers in `src/mutflowTest/kotlin`; direct KMP common tests retain `kotlin.test`. |
+| Test sources | The agent wraps calls in `MutFlow.underTest`. Gated KMP uses wrappers in `src/mutflowTest/kotlin`; direct KMP common tests retain `kotlin.test`. With `--robolectric`, the managed runner wraps whole tests, without nested `underTest`. |
 
 For an executable setup walkthrough, see [Tutorial: Bootstrap mutation testing into an existing Kotlin project](../tutorials/bootstrap-existing-project.md).
 
@@ -153,6 +154,7 @@ Gradle report.
 | Gradle | `9.8.0` (repository test baseline). Kotlin `2.4.21` lists `9.7.0` as the latest fully supported version. See the [compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html#check-for-compatibility). |
 | Kotlin | 2.4.21 (validated baseline with MutFlow 1.7.1). |
 | Kotlin Multiplatform | Uses dedicated `mutflow<Target>Test` JVM tasks. Gated runs use `-Pmutflow`, FQN targets, and JVM-only wrappers; unsupported target dependencies can still produce diagnostics. |
+| Robolectric | A preconfigured JVM companion with JUnit 4, one SDK variant per test method and the installed runner. See [the companion guide](../how-to/robolectric-jvm-companion.md). |
 | Unsupported toolkit adapters | Native, Android, and JS. Upstream support does not imply a toolkit adapter. |
 | Bootstrap module support | Supports standard `gradle/libs.versions.toml` Kotlin plugin aliases and default module directories. Custom catalogs or `projectDir` mappings require manual setup. |
 | Mutation execution | A per-JVM overlap guard rejects overlapping sessions. It does not queue them or coordinate separate Gradle processes. |

@@ -93,6 +93,7 @@ python3 scripts/test-upstream-check.py
 python3 scripts/check-copilot-agent-profiles.py
 python3 scripts/check-mutation-agent-contracts.py
 python3 scripts/test-mutflow-integration.py
+python3 scripts/test-robolectric-integration.py
 python3 scripts/test-documentation-examples.py
 python3 scripts/check-upstream.py --offline
 ```
@@ -103,6 +104,8 @@ failures, timeouts, changed filters, class identities, budget counters, clean
 production artifacts, setup conflicts, cached-test report regeneration, named
 KMP JVM targets, and report freshness. CI runs the same test. Parser-only tests
 do not cover these behaviors.
+The Robolectric integration uses a plain JVM companion and checks the ordinary
+runner, mutation outcomes, runner guards, and a per-test timeout budget.
 
 The documentation-example test extracts runnable Kotlin snippets and the CI
 score check from Markdown. It runs JVM survivor-and-fix and KMP budget-and-full

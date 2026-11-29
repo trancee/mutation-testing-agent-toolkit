@@ -153,6 +153,9 @@ mutation-tested class uses `@RunWith(MutFlowRunner::class)` from
 that package's `@MutFlowTest(maxRuns = ...)`. Do not combine JUnit 4 and
 JUnit 6 integrations in one test source set. Existing custom JUnit 4 runners
 need a manual MutFlow adapter.
+For a preconfigured Kotlin/JVM Robolectric companion, see
+[the Robolectric guide](robolectric-jvm-companion.md); Android host-test
+compilations are not instrumented.
 
 ## Configure mutflow
 

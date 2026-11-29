@@ -72,6 +72,11 @@ ROLES = {
                 r"wrap each call in `MutFlow\.underTest",
                 r"Wrap calls under test with `MutFlow\.underTest",
             ),
+            Contract(
+                "wraps Robolectric companion tests without nested sessions",
+                r"MutFlowRobolectricTestRunner.*wrapTestMethods = true.*Do not add `MutFlow\.underTest`",
+                r"MutFlowRobolectricTestRunner.*wrapTestMethods = true.*Do not add `MutFlow\.underTest`",
+            ),
         ),
     ),
     "executor": Role(
