@@ -44,6 +44,12 @@ An installed `--robolectric` runner supports a preconfigured plain JVM
 companion only. Use JUnit 4 `@MutFlowTest(wrapTestMethods = true)`, one SDK
 variant per test method, and no nested `MutFlow.underTest` calls. Android
 host-test mutation execution remains unsupported.
+For explicitly approved installation from the toolkit checkout, root
+`bootstrap.sh install` supports `--kmp`, `--gated`, `--junit4`, `--robolectric`,
+and `--module`; `--gated` requires `--kmp`, and `--robolectric` requires
+`--junit4`. The root installer also supports `--kotlin-version` and
+`--print-snippet`; these two are installer-only, not `/mutation-testing` setup
+arguments. Preview with the root command before an approved install.
 
 ## Execute
 
@@ -90,6 +96,8 @@ runs. Other target build plugins may have their own cache limitations.
 
 Report: `<module>/build/reports/mutation-results.json`. Require schema 3:
 
+- Report `executionGaps[].type` and optional `mutations[].classification`
+  without changing raw outcomes.
 - Evaluated outcomes are `killed + survived + timedOut`.
 - Discovered totals equal evaluated plus untested mutations; budget-limited
   scores cover only evaluated outcomes.

@@ -16,6 +16,9 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 - `--gated`: (setup only, requires `--kmp`) Defer MutFlow application until `-Pmutflow`. Mixed or unknown KMP targets default to gated mode; use FQN targets and JVM-only wrappers.
 - `--junit4`: (setup only) Select the plain JVM JUnit 4 runner instead of the default JUnit 6 integration. KMP JVM uses its generated JUnit 6 integration.
 - `--robolectric`: (setup only, requires `--junit4`) Install the runner in a preconfigured Kotlin/JVM companion. Use the JUnit 4 `@MutFlowTest(wrapTestMethods = true)` without nested `underTest` calls and select one SDK variant per test method; Android host-test mutation execution remains unsupported.
+- The root `bootstrap.sh install` also supports `--kotlin-version` and
+  `--print-snippet`; these are installer-only options, not `/mutation-testing`
+  setup arguments. Preview with the root command before an approved install.
 - `--auto-approve`: Permits additive or assertion-level test changes to be applied. Deleting or consolidating tests always requires explicit approval.
 - `--mode quick`: At most 10 mutation runs per selected test class (`maxRuns=11`, including the baseline for plain JVM; KMP excludes baseline). Skip refactoring — only audit and report.
 - `--mode standard`: (default) At most 30 mutation runs per selected test class (`maxRuns=31`, including the baseline for plain JVM; KMP excludes baseline). Run the full pipeline and provide refactoring suggestions.
@@ -86,6 +89,8 @@ Key mutflow constraints that affect orchestration:
 - Require schema 3 reports: `killed / (mutationsEvaluated - equivalentCount)`, null for gaps or a zero denominator; preserve discovered/untested totals and `testClass::displayName` identities. Only the user edits reviewed equivalents. Do not reuse old JSON after failed compilation.
 - A worker abort is an `ABORTED` gap; preserve partial output and report the
   `abortedRun` timeout before interpreting other findings.
+- Report `executionGaps[].type`, optional `mutations[].classification`, and
+  `equivalentCount`; classification does not change the survivor outcome.
 - Score bands and the mock-count review heuristic are toolkit policy, not Scott-CC thresholds.
 
 The toolkit repository documents architecture in `docs/explanation/mutflow-architecture.md`

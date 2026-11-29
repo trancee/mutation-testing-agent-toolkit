@@ -61,7 +61,8 @@ when execution gaps exist. Never trust old JSON after compilation failure.
    aggregate `mutationResults` task for the selected module and classes. Pass
    requested class patterns as `-PmutationTest.includes=<comma-separated-patterns>`.
    Use `:module:mutationResults` when a module was selected, otherwise
-   `mutationResults`.
+   `mutationResults`. Pass `-Pmutflow` to the executor when the selected module
+   is gated, including for any validation rerun.
    Never launch per-class Gradle processes in parallel: they share build and
    JUnit result paths, and mutflow's lock is JVM-local.
 3. After the aggregate executor completes, delegate its JSON and JUnit output to

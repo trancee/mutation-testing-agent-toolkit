@@ -39,6 +39,9 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   `@MutFlowTest(wrapTestMethods = true)` without nested `underTest` calls;
   select one SDK variant per test method.
   Android host-test mutation execution remains unsupported.
+- The root `bootstrap.sh install` also supports `--kotlin-version` and
+  `--print-snippet`; these are installer-only options, not `/mutation-testing`
+  setup arguments. Preview with the root command before an approved install.
 - Supported execution includes plain JVM/JUnit 4, plain JVM/JUnit 6, and KMP
   JVM. When MutFlow is applied, its common-source-set dependencies may not
   resolve for every target. In the validated MutFlow `1.7.1` baseline, artifacts publish
@@ -58,6 +61,8 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   earlier invocation after compilation or discovery failure.
 - A worker abort is an `ABORTED` gap; preserve partial output and report the
   `abortedRun` timeout before interpreting other findings.
+- Report `executionGaps[].type`, optional `mutations[].classification`, and
+  `equivalentCount`; classification does not change the survivor outcome.
 
 Setup and update require Python 3.10 or newer in the toolkit checkout. To
 update an existing installation, run `"/absolute/toolkit/bootstrap.sh"

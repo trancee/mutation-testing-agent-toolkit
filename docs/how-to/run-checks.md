@@ -93,6 +93,7 @@ python3 scripts/test-upstream-check.py
 python3 scripts/check-copilot-agent-profiles.py
 python3 scripts/check-mutation-agent-contracts.py
 python3 scripts/test-agent-guidance-contracts.py
+python3 scripts/test-adapter-parity.py
 python3 scripts/test-mutflow-integration.py
 python3 scripts/test-robolectric-integration.py
 python3 scripts/test-documentation-examples.py
@@ -113,7 +114,9 @@ score check from Markdown. It runs JVM survivor-and-fix, KMP budget-and-full,
 and coroutine boundary and cooperative-timeout scenarios. It rejects missing,
 legacy, gapped, empty, and budget-limited reports. The agent guidance contract
 test checks that removing rules from either adapter is detected. Neither check
-invokes a live AI client.
+invokes a live AI client. The adapter parity test also removes supported
+options and result fields from each skill and guide, and verifies the checker
+rejects the missing contract.
 
 To verify released versions and upstream source drift online:
 

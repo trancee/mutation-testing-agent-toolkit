@@ -64,6 +64,9 @@ JVM only; KMP JVM uses the generated JUnit 6 integration.
 preconfigured JVM companion, and does not instrument Android host tests. Use
 one SDK variant per test method and the JUnit 4
 `@MutFlowTest(wrapTestMethods = true)` without nested `underTest` calls.
+`--gated` requires `--kmp` and explicitly selects gated KMP setup. `--kotlin-version` and
+`--print-snippet` are root installer options, not `/mutation-testing` setup
+arguments; preview with the root command before an approved install.
 Inspect existing `pluginManagement` for Maven Central: bootstrap preserves an
 existing block without repairing its repositories.
 
@@ -178,6 +181,9 @@ and [the results task](.mutation-testing/mutation-results.gradle.kts).
 | Ordinary/baseline failure or inconsistent/missing summary | Gap; aggregate quality is not valid |
 | Configuration/compilation/discovery failure, missing current JSON | Report failure and unavailable evidence; retained old JSON is not a fallback |
 
+Report `executionGaps[].type`, optional `mutations[].classification`,
+`equivalentCount`, and any `abortedRun` timeout without changing raw outcomes.
+
 Confirm class-qualified identities, actual execution, and mutation scope before
 reporting zombie candidates. Killer data omits complete per-test outcome
 history; skipped tests and truncated names weaken conclusions. Redundant groups
@@ -210,6 +216,7 @@ python3 scripts/test-upstream-check.py
 python3 scripts/check-copilot-agent-profiles.py
 python3 scripts/check-mutation-agent-contracts.py
 python3 scripts/test-agent-guidance-contracts.py
+python3 scripts/test-adapter-parity.py
 python3 scripts/check-upstream.py --offline
 ./scripts/check-markdown.sh --offline
 ```

@@ -83,7 +83,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 08 | Agent guidance: coroutines, Robolectric, generated tests | docs | resolved |
 | 09 | Robolectric runner template (approved JVM companion scope; Android host tests remain unsupported) | task | resolved |
 | 10 | Capability matrix and upstream feature tracking | task | resolved |
-| 11 | Adapter parity for new options | task | ready-for-agent |
+| 11 | Adapter parity for new options | task | resolved |
 | 12 | MeshLink acceptance run | research | ready-for-human |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | ready-for-human |
