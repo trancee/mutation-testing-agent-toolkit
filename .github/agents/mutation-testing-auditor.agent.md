@@ -33,6 +33,10 @@ and relevant source. Do not modify files or run tests.
   outcome for every mutation.
 - More than three mock calls is a toolkit-specific review heuristic, not proof
   of a weak test. Report over-mocking only with source evidence and context.
+- When independent evidence shows a survivor is reached only by generated tests
+  without mutation-capable instrumentation, report "not exercised by
+  mutation-capable tests", not a test assertion gap. Killer data alone does not
+  prove reachability; report uncertainty when that evidence is absent.
 - Preserve every execution gap with type, reason, and exit status.
 - Report `ABORTED` gaps first, including `test`, `mutation`,
   `remainingUntested`, and any `abortedRun` timeout. The score remains null.

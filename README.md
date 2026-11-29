@@ -140,6 +140,15 @@ accepts an incompatible update automatically.
 
 ## Known limitations
 
+- **Coroutine tests:** `underTest` is non-suspending and sessions are thread-keyed;
+  [whole `runTest` wrappers](docs/how-to/coroutine-tests.md) include setup and
+  cooperative timeouts cannot stop every hang. Tracking: U2 in the
+  [capability matrix](docs/reference/capabilities.md#tracking-labels).
+- **Generated tests:** Cucumber/Gherkin and KSP-generated classes may lack
+  mutation-capable instrumentation; verify reachability separately. Tracking:
+  U6 in the [capability matrix](docs/reference/capabilities.md#tracking-labels).
+- **Android KMP host tests:** no mutation execution adapter; tracking: U5 in the
+  [capability matrix](docs/reference/capabilities.md#tracking-labels).
 - **Platforms and test styles:** see the [capability matrix](docs/reference/capabilities.md)
   for supported paths, limitations, workarounds, and upstream tracking.
 - **Setup scope:** custom version catalogs, nonstandard plugin-block layouts,

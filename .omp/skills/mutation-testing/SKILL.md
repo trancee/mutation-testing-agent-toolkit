@@ -81,7 +81,7 @@ Key mutflow constraints that affect orchestration:
 - Per-JVM overlap guard — avoid concurrent sessions; separate test JVMs are independent
 - Per-mutation killer evidence — mutflow records all tests that kill each mutation, supporting zombie-candidate analysis but not a complete test-outcome matrix
 - Plain JVM limits apply per test class; `maxRuns` includes the baseline run, so quick uses 11 and standard 31. Use the selected JUnit adapter's `@MutFlowTest` annotation when setting a per-class budget.
-- Plain JVM/JUnit 4 uses `MutFlowRunner` and the JUnit 4 `@MutFlowTest` annotation only when a per-class budget is needed; KMP JVM uses its generated JUnit 6 integration.
+- Plain JVM/JUnit 4 uses `MutFlowRunner` and its `@MutFlowTest` for budgets or compatible whole-method wrapping; KMP JVM uses its generated JUnit 6 integration.
 - KMP common tests stay plain `kotlin.test`; set DSL `maxMutationRuns` to 10/30/`Int.MAX_VALUE` for quick/standard/deep. `mutationResults` selects dedicated JVM mutation tasks.
 - Require schema 3 reports: `killed / (mutationsEvaluated - equivalentCount)`, null for gaps or a zero denominator; preserve discovered/untested totals and `testClass::displayName` identities. Only the user edits reviewed equivalents. Do not reuse old JSON after failed compilation.
 - A worker abort is an `ABORTED` gap; preserve partial output and report the

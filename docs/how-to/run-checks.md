@@ -92,6 +92,7 @@ bash scripts/test-bootstrap-copilot.sh
 python3 scripts/test-upstream-check.py
 python3 scripts/check-copilot-agent-profiles.py
 python3 scripts/check-mutation-agent-contracts.py
+python3 scripts/test-agent-guidance-contracts.py
 python3 scripts/test-mutflow-integration.py
 python3 scripts/test-robolectric-integration.py
 python3 scripts/test-documentation-examples.py
@@ -108,9 +109,11 @@ The Robolectric integration uses a plain JVM companion and checks the ordinary
 runner, mutation outcomes, runner guards, and a per-test timeout budget.
 
 The documentation-example test extracts runnable Kotlin snippets and the CI
-score check from Markdown. It runs JVM survivor-and-fix and KMP budget-and-full
-scenarios. It rejects missing, legacy, gapped, empty, and budget-limited
-reports. It does not invoke either live AI client.
+score check from Markdown. It runs JVM survivor-and-fix, KMP budget-and-full,
+and coroutine boundary and cooperative-timeout scenarios. It rejects missing,
+legacy, gapped, empty, and budget-limited reports. The agent guidance contract
+test checks that removing rules from either adapter is detected. Neither check
+invokes a live AI client.
 
 To verify released versions and upstream source drift online:
 

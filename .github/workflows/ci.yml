@@ -126,7 +126,9 @@ jobs:
       - name: Validate Copilot agent profiles
         run: python3 scripts/check-copilot-agent-profiles.py
       - name: Validate shared mutation-agent contracts
-        run: python3 scripts/check-mutation-agent-contracts.py
+        run: |
+          python3 scripts/check-mutation-agent-contracts.py
+          python3 scripts/test-agent-guidance-contracts.py
       - name: Markdown lint + link check
         run: ./scripts/check-markdown.sh --offline
       - name: YAML lint

@@ -382,6 +382,7 @@ class Decision {
 package fixture
 import io.github.anschnapp.mutflow.MutFlow
 import io.github.anschnapp.mutflow.junit4.MutFlowRunner
+import io.github.anschnapp.mutflow.junit4.MutFlowTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -394,6 +395,15 @@ class DecisionTest {
         assertFalse(MutFlow.underTest { Decision().positive(-1) })
     }
 }
+@RunWith(MutFlowRunner::class)
+@MutFlowTest(wrapTestMethods = true)
+class WholeMethodTest {
+    @Test fun boundary() {
+        assertTrue(Decision().positive(1))
+        assertFalse(Decision().positive(0))
+        assertFalse(Decision().positive(-1))
+    }
+}
 """)
         run([bootstrap_command, "install", str(junit4), "--junit4"])
         junit4_gradle = [args.gradle, "-p", str(junit4), "--console=plain"]
@@ -403,6 +413,12 @@ class DecisionTest {
         junit4_report = report(junit4)
         assert junit4_report["totalMutations"] == junit4_report["killed"] == 4, junit4_report
         assert junit4_report["gaps"] == 0, junit4_report
+        run(junit4_gradle + [
+            "-PmutationTest.includes=fixture.WholeMethodTest", "mutationResults",
+        ])
+        whole_method = report(junit4)
+        assert whole_method["totalMutations"] == whole_method["killed"] == 4, whole_method
+        assert whole_method["gaps"] == 0, whole_method
         junit4_cache_command = junit4_gradle + [
             "--configuration-cache",
             "--configuration-cache-problems=fail",

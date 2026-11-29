@@ -12,6 +12,7 @@
 | Safely update an existing toolkit installation | [How-to: Update an installation](how-to/update-installation.md) |
 | Use the native GitHub Copilot CLI adapter | [How-to: Use mutation testing with Copilot CLI](how-to/use-with-copilot.md) |
 | Mutation-test Robolectric tests in a JVM companion | [How-to: Robolectric JVM companion](how-to/robolectric-jvm-companion.md) |
+| Mutation-test coroutine code on the JVM | [How-to: Coroutine tests](how-to/coroutine-tests.md) |
 | Review and record equivalent survivors | [How-to: Review equivalent mutants](how-to/review-equivalent-mutants.md) |
 | Run mutation testing in GitHub Actions | [How-to: Run mutation testing in GitHub Actions](how-to/run-in-github-actions.md) |
 

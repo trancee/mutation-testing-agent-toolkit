@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Verify guidance checks reject missing rules in each native profile."""
+
+from pathlib import Path
+import re
+import runpy
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+ROLES = runpy.run_path(str(ROOT / "scripts/check-mutation-agent-contracts.py"))["ROLES"]
+
+
+class GuidanceContractTest(unittest.TestCase):
+    def test_removed_rule_is_detected_in_each_adapter(self):
+        cases = (
+            ("saboteur", "handles coroutine scheduling and cooperative cancellation", "StandardTestDispatcher"),
+            ("saboteur", "uses whole-method wrapping only for compatible JUnit 4 suites", "wrapTestMethods = true"),
+            ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "StandardTestDispatcher"),
+            ("refactor specialist", "avoids nested JUnit 4 whole-method wrappers", "wrapTestMethods = true"),
+            ("auditor", "distinguishes generated-test instrumentation from assertion gaps", "independent evidence"),
+        )
+        for role_name, contract_name, missing in cases:
+            role = ROLES[role_name]
+            contract = next(item for item in role.contracts if item.name == contract_name)
+            for path, pattern in (
+                (role.omp_file, contract.omp_pattern),
+                (role.copilot_file, contract.copilot_pattern),
+            ):
+                with self.subTest(role=role_name, contract=contract_name, path=path):
+                    content = (ROOT / path).read_text(encoding="utf-8")
+                    self.assertIsNotNone(re.search(pattern, content, re.IGNORECASE | re.DOTALL))
+                    self.assertIn(missing, content)
+                    modified = content.replace(missing, "", 1)
+                    self.assertIsNone(re.search(pattern, modified, re.IGNORECASE | re.DOTALL))
+
+
+if __name__ == "__main__":
+    unittest.main()

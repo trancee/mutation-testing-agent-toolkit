@@ -25,9 +25,10 @@ mode.
    - Plain JVM/JUnit 6: add `@MutFlowTest` from
      `io.github.anschnapp.mutflow.junit`.
    - Plain JVM/JUnit 4: add `@RunWith(MutFlowRunner::class)` from
-     `io.github.anschnapp.mutflow.junit4`. Use that package's optional
-     `@MutFlowTest` only when a per-class run budget is needed; never use the
-     JUnit 6 annotation on a JUnit 4 class.
+     `io.github.anschnapp.mutflow.junit4`. Prefer its
+     `@MutFlowTest(wrapTestMethods = true)` for compatible unwrapped suites;
+     whole-method wrapping includes setup and rules. Do not nest `underTest`.
+     Preserve existing custom runners; never use the JUnit 6 annotation here.
    - Robolectric in a configured plain JVM companion: use
      `@RunWith(MutFlowRobolectricTestRunner::class)` and the JUnit 4
      `@MutFlowTest(wrapTestMethods = true)`. Select one SDK variant per test
@@ -40,7 +41,14 @@ mode.
    targeted independently. Do not replace other custom JUnit 4 runners;
    report it for manual adaptation.
 3. Wrap calls under test with `MutFlow.underTest { }` while preserving existing
-   assertions, except Robolectric tests wrapped whole as above.
+   assertions, except JUnit 4 tests wrapped whole as above. Detect `runTest`,
+   `TestScope`, and `StandardTestDispatcher`: for a compatible JVM test, wrap
+   the whole `runTest` in `MutFlow.underTest`, not a suspend call. Setup inside
+   the wrapper may count as a kill. Keep scheduler work on the session thread;
+   dispatcher hops can lose it. A `withTimeout` inside the wrapper helps only
+   cooperative work and is not protection against blocking or non-suspending
+   spins. Prefer a non-suspending seam when appropriate; report unsupported
+   cases rather than changing behavior or claiming coverage.
 4. Add `// mutflow:ignore` or `@SuppressMutations` only for code that the
    project's conventions identify as noise.
 5. Configure the mutflow Gradle plugin and selected integration using the
@@ -57,6 +65,9 @@ mode.
    `maxMutationRuns = 10`, `30`, or `Int.MAX_VALUE`; it excludes baseline.
    Check and report `MUTFLOW_MAX_RUNS` overrides rather than silently ignoring
    them.
+
+Apply the coroutine rules in step 3 to gated JVM-only wrappers as well; do not
+change the preserved common tests or nest `underTest` sessions.
 
 mutflow's operators cover boundary conditions, return values, boolean logic,
 arithmetic, and exception types. Do not add custom mutation operators.

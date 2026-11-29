@@ -77,6 +77,20 @@ ROLES = {
                 r"MutFlowRobolectricTestRunner.*wrapTestMethods = true.*Do not add `MutFlow\.underTest`",
                 r"MutFlowRobolectricTestRunner.*wrapTestMethods = true.*Do not add `MutFlow\.underTest`",
             ),
+            Contract(
+                "handles coroutine scheduling and cooperative cancellation",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
+                r"setup.*kill.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
+                r"setup.*kill.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+            ),
+            Contract(
+                "uses whole-method wrapping only for compatible JUnit 4 suites",
+                r"Plain JVM/JUnit 4(?:(?!Robolectric).)*wrapTestMethods = true"
+                r"(?:(?!Robolectric).)*Do not nest `underTest`.*Preserve custom runners",
+                r"Plain JVM/JUnit 4(?:(?!Robolectric).)*wrapTestMethods = true"
+                r"(?:(?!Robolectric).)*Do not nest `underTest`.*Preserve existing custom runners",
+            ),
         ),
     ),
     "executor": Role(
@@ -139,6 +153,13 @@ ROLES = {
                 r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
                 r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
             ),
+            Contract(
+                "distinguishes generated-test instrumentation from assertion gaps",
+                r"independent evidence.*generated tests.*not exercised by\s+mutation-capable tests.*"
+                r"Killer data alone does not\s+prove reachability",
+                r"independent evidence.*generated tests.*not exercised by\s+mutation-capable tests.*"
+                r"Killer data alone does not\s+prove reachability",
+            ),
         ),
     ),
     "refactor specialist": Role(
@@ -159,6 +180,18 @@ ROLES = {
                 "requires explicit approval to delete or consolidate tests",
                 r"Deleting or consolidating tests always requires explicit user approval",
                 r"explicit user approval before deleting tests or consolidating\s+redundant groups",
+            ),
+            Contract(
+                "preserves coroutine scheduling and uses cooperative timeouts",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
+                r"setup failures.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*"
+                r"setup failures.*dispatcher hops.*withTimeout.*cooperative.*non-suspending",
+            ),
+            Contract(
+                "avoids nested JUnit 4 whole-method wrappers",
+                r"JUnit 4.*wrapTestMethods = true.*MutFlowRunner.*do not nest `underTest`.*Preserve custom runners",
+                r"JUnit 4.*wrapTestMethods = true.*MutFlowRunner.*do not nest `underTest`.*Preserve custom runners",
             ),
         ),
     ),
