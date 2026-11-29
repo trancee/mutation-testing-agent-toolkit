@@ -440,11 +440,11 @@ if [[ "$PRINT_SNIPPET" == "1" ]]; then
     if [[ "$IS_KMP" == "1" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
         echo "+mutflow { enabled = true }"
     elif [[ "$JUNIT4_MODE" == "1" ]]; then
-        echo "+testImplementation(\"io.github.anschnapp.mutflow:mutflow-junit4:1.7.1\")"
+        echo '+testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")'
         echo "+extra[\"mutationTest.junitFramework\"] = \"junit4\""
     else
-        echo "+testImplementation(\"org.junit.jupiter:junit-jupiter-api:6.1.3\")"
-        echo "+testImplementation(\"org.junit.platform:junit-platform-launcher:6.1.3\")"
+        echo '+testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")'
+        echo '+testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")'
         echo "+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach { useJUnitPlatform() }"
         if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]]; then
             echo "+mutflow { enabled = true }"
