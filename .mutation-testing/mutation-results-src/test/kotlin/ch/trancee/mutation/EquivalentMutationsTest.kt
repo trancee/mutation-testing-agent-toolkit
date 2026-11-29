@@ -70,15 +70,49 @@ class EquivalentMutationsTest {
     }
 
     @Test
-    fun `entry absent from an observed source file is stale because its line may have moved`() {
+    fun `entry absent from an exhaustively evaluated source file is stale because its line may have moved`() {
         val result = MutationResultsParser.assembleResults(
-            listOf(survivor.copy(sourceLocation = "Decision.kt:12")), emptyList(), equivalents = listOf(entry),
+            listOf(survivor.copy(sourceLocation = "Decision.kt:12", testClass = "a.FullTest")), emptyList(),
+            discoveredMutations = 1, equivalents = listOf(entry),
         )
 
         assertEquals("STALE_EQUIVALENT", result.executionGaps.single().type)
         assertTrue(result.executionGaps.single().reason!!.contains("may have moved"))
         assertNull(result.mutationScore)
         assertTrue(result.unmatchedEquivalents.isEmpty())
+    }
+
+    @Test
+    fun `budget-limited run that left the entry untested lists it as unmatched`() {
+        val result = MutationResultsParser.assembleResults(
+            listOf(killed.copy(testClass = "a.BudgetTest")), emptyList(),
+            discoveredMutations = 4, equivalents = listOf(entry),
+        )
+
+        assertEquals(0, result.gaps)
+        assertEquals(1.0, result.mutationScore)
+        assertEquals(listOf(entry.mutation), result.unmatchedEquivalents)
+    }
+
+    @Test
+    fun `entry absence is a gap only when every class observing its file ran exhaustively`() {
+        val full = killed.copy(testClass = "a.FullTest")
+        val budgeted = killed.copy(sourceLocation = "Decision.kt:3", testClass = "a.BudgetTest")
+        val elsewhere = budgeted.copy(sourceLocation = "Other.kt:3")
+
+        val shared = MutationResultsParser.assembleResults(
+            listOf(full, budgeted), emptyList(), discoveredMutations = 5,
+            equivalents = listOf(entry), incompleteTestClasses = setOf("a.BudgetTest"),
+        )
+        val separate = MutationResultsParser.assembleResults(
+            listOf(full, elsewhere), emptyList(), discoveredMutations = 5,
+            equivalents = listOf(entry), incompleteTestClasses = setOf("a.BudgetTest"),
+        )
+
+        assertEquals(0, shared.gaps)
+        assertEquals(listOf(entry.mutation), shared.unmatchedEquivalents)
+        assertEquals("STALE_EQUIVALENT", separate.executionGaps.single().type)
+        assertTrue(separate.unmatchedEquivalents.isEmpty())
     }
 
     @Test

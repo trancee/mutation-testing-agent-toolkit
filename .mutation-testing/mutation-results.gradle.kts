@@ -158,6 +158,7 @@ open class RecoverAbortedMutationResults : DefaultTask() {
         }
         val mutations = mutableListOf<ch.trancee.mutation.MutationResult>()
         val gaps = mutableListOf<ExecutionGap>()
+        val incomplete = mutableSetOf<String?>()
         var discovered = 0
         sessions.forEach { (identity, captured) ->
             val output = captured.toString()
@@ -174,7 +175,9 @@ open class RecoverAbortedMutationResults : DefaultTask() {
             }
             mutations += parsed
             abort?.let { gaps += it.gap }
-            discovered += maxOf(abort?.discovered ?: MutationResultsParser.discoveredCount(output) ?: parsed.size, parsed.size)
+            val sessionDiscovered = maxOf(abort?.discovered ?: MutationResultsParser.discoveredCount(output) ?: parsed.size, parsed.size)
+            if (sessionDiscovered > parsed.size) incomplete += testClass
+            discovered += sessionDiscovered
         }
         if (gaps.isEmpty()) return
         val result = MutationResultsParser.assembleResults(
@@ -184,6 +187,7 @@ open class RecoverAbortedMutationResults : DefaultTask() {
             discoveredMutations = discovered,
             equivalents = EquivalentFileReader.read(equivalentsFile.singleFile),
             module = projectPath.get(),
+            incompleteTestClasses = incomplete,
         )
         val summary = MutationResultsSummary.render(result, true)
         resultsFile.get().asFile.apply {
@@ -238,6 +242,7 @@ open class MutationResultsTask : DefaultTask() {
             discoveredMutations = reports.sumOf { it.discoveredMutations },
             equivalents = EquivalentFileReader.read(equivalentsFile.singleFile),
             module = projectPath.get(),
+            incompleteTestClasses = reports.flatMap { it.incompleteTestClasses }.toSet(),
         )
         val runFailed = reports.any { it.hasTestFailures } || results.gaps > 0
         val summary = MutationResultsSummary.render(results, runFailed)

@@ -55,3 +55,14 @@ strict passing run. The filtered StrongTest run that kills an entry is still a g
 - `python3 scripts/check-mutation-agent-contracts.py`, `python3 scripts/test-agent-guidance-contracts.py`,
   `python3 scripts/test-adapter-parity.py`
 - `python3 scripts/check-upstream.py --offline`, `./scripts/check-markdown.sh --offline`
+
+2026-11-29 (review follow-up): an absent entry in an observed file is now stale only when every
+test class that observed that file ran exhaustively (`Remaining untested: 0`). Budget-limited or
+partially aborted classes leave it in `unmatchedEquivalents`. JUnit reports expose the incomplete
+classes; the recovery path derives them per session. Files are still compared by bare name (MutFlow
+display names carry no package), and a class filter that excludes the only class reaching an entry
+while other exhaustive classes observe the file still reports a gap. Proof:
+
+- `gradle -p sample/buildSrc test` (EquivalentMutationsTest: 12 tests, all suites green)
+- `python3 scripts/test-mutflow-integration.py` (adds a BudgetTest run with an unmatched Decision.kt entry)
+- `python3 scripts/test-aborted-run.py`, `python3 scripts/check-upstream.py --offline`

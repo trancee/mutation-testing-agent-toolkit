@@ -20,9 +20,10 @@ Gradle path scopes an entry to one project; other projects ignore it. An entry
 classifies every result with its display name (one per observing test class)
 when all of them survived. A killed or timed-out match produces a
 `STALE_EQUIVALENT` execution gap. An entry with no match is stale only when the
-run observed another mutation in the entry's source file, which is how a line
-shift appears; otherwise its display name is listed in the optional
-`unmatchedEquivalents` array, which is not a gap.
+run observed another mutation in the entry's source file (compared by bare file
+name) and every test class that observed that file evaluated all of its
+discovered mutations, which is how a line shift appears; otherwise its display
+name is listed in the optional `unmatchedEquivalents` array, which is not a gap.
 
 Schema 3 keeps each raw outcome and counts reviewed equivalent survivors
 separately. The score and Wilson interval use `mutationsEvaluated -
@@ -35,7 +36,9 @@ gates when migrating.
 
 An entry can become unobservable when a selected run is filtered, budgeted, or
 aborted, or when it belongs to another module. Such runs list it as unmatched
-rather than failing, so they do not verify it. A stale gap prevents a false
+rather than failing, so they do not verify it. A class filter that excludes the
+only class reaching the entry, while other exhaustive classes observe the same
+file, still reports it as stale; so can a same-named file in another package. A stale gap prevents a false
 score but does not prove that the underlying entry is obsolete. The narrowed
 stale rule and the `module` and `unmatchedEquivalents` fields are additive
 schema 3 changes (ticket 15). MutFlow's strict survivor failures remain unchanged.

@@ -359,6 +359,8 @@ object MutationResultsParser {
      *
      * If [redundantGroups] is null, redundant groups are computed from the mutations.
      * [module] is the Gradle project path that selects module-scoped [equivalents].
+     * [incompleteTestClasses] are classes that left discovered mutations untested; when null, every
+     * class is treated as incomplete if [discoveredMutations] exceeds the evaluated count.
      */
     fun assembleResults(
         mutations: List<MutationResult>,
@@ -369,9 +371,12 @@ object MutationResultsParser {
         discoveredMutations: Int = mutations.size,
         equivalents: List<EquivalentMutation> = emptyList(),
         module: String? = null,
+        incompleteTestClasses: Set<String?>? = null,
     ): MutationResults {
         require(discoveredMutations >= mutations.size) { "Discovered count is smaller than evaluated count" }
-        val review = EquivalentMutations.classify(mutations, equivalents, module)
+        val incomplete = incompleteTestClasses
+            ?: if (discoveredMutations > mutations.size) mutations.map { it.testClass }.toSet() else emptySet()
+        val review = EquivalentMutations.classify(mutations, equivalents, module, incomplete)
         val classified = review.mutations
         val allGaps = gaps + review.gaps
         val stats = calculateMetrics(classified, allGaps.size)

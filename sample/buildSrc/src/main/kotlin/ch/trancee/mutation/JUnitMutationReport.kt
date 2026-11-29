@@ -11,7 +11,11 @@ data class JUnitMutationReport(
     val gaps: List<ExecutionGap>,
     val discoveredMutations: Int,
     val hasTestFailures: Boolean,
-)
+) {
+    /** The suite's class when MutFlow left some of its discovered mutations untested (budget or abort). */
+    val incompleteTestClasses: Set<String?>
+        get() = if (discoveredMutations > mutations.size) mutations.map { it.testClass }.toSet() else emptySet()
+}
 
 object JUnitMutationReportReader {
     fun read(file: File): JUnitMutationReport {

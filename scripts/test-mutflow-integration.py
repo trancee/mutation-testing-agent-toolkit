@@ -303,6 +303,14 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
         assert stale_strong["killed"] == 4 and stale_strong["gaps"] == 1, stale_strong
         assert stale_strong["executionGaps"][0]["mutation"] == killed_display, stale_strong
         assert stale_strong["unmatchedEquivalents"] == [shifted], stale_strong
+        # BudgetTest evaluates one Decision.kt mutation and leaves three untested, so a missing
+        # Decision.kt entry is unverified rather than stale.
+        budget_shifted = f"({killed['sourceLocation'].split(':')[0]}:999) > → >="
+        equivalents.write_text(json.dumps([{"mutation": budget_shifted, **review}]), encoding="utf-8")
+        run(gradle + ["-PmutationTest.includes=fixture.BudgetTest", "mutationResults"])
+        budget_review = report(jvm)
+        assert budget_review["gaps"] == 0 and budget_review["untestedMutations"] == 3, budget_review
+        assert budget_review["unmatchedEquivalents"] == [budget_shifted], budget_review
         equivalents.write_text("not JSON", encoding="utf-8")
         malformed = run(gradle + ["-PmutationTest.includes=fixture.StrongTest", "mutationResults"], success=False)
         assert "Invalid equivalents file" in malformed.stdout, malformed.stdout

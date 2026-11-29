@@ -33,28 +33,35 @@ object EquivalentMutations {
 
     /**
      * Applies the entries scoped to [module] (unscoped entries always apply). An entry classifies
-     * every matching result when all of them survived. A killed or timed-out match, or an absent
-     * match in an observed source file (for example after a line shift), is a `STALE_EQUIVALENT` gap.
+     * every matching result when all of them survived. A killed or timed-out match is a
+     * `STALE_EQUIVALENT` gap. An entry with no match is a gap (for example after a line shift) only
+     * when its source file was observed and no class that observed the file is in
+     * [incompleteTestClasses], i.e. each of them evaluated all of its discovered mutations.
+     * Otherwise the run could not have evaluated the entry and it is listed as unmatched.
      */
     fun classify(
         mutations: List<MutationResult>,
         entries: List<EquivalentMutation>,
         module: String? = null,
+        incompleteTestClasses: Set<String?> = emptySet(),
     ): EquivalentClassification {
         validate(entries)
         val classified = mutations.toMutableList()
         val gaps = mutableListOf<ExecutionGap>()
         val unmatched = mutableListOf<String>()
-        val observedFiles = mutations.map { sourceFile(it.sourceLocation) }.toSet()
+        val classesByFile = mutations.groupBy({ sourceFile(it.sourceLocation) }, { it.testClass })
         entries.filter { it.module == null || it.module == module }.forEach { entry ->
             val matches = mutations.indices.filter { displayName(mutations[it]) == entry.mutation }
             val entryFile = sourceFile(displayNamePattern.matchEntire(entry.mutation)!!.groupValues[1])
+            val observers = classesByFile[entryFile].orEmpty()
             val detail = when {
-                matches.isEmpty() && entryFile !in observedFiles -> {
+                matches.isEmpty() && (observers.isEmpty() || observers.any { it in incompleteTestClasses }) -> {
                     unmatched += entry.mutation
                     null
                 }
-                matches.isEmpty() -> "was not observed although $entryFile was; the reviewed line may have moved"
+                matches.isEmpty() ->
+                    "was not observed although every class that evaluated $entryFile ran exhaustively; " +
+                        "the reviewed line may have moved"
                 matches.any { mutations[it].result != MutationResultType.Survived } ->
                     "is not a surviving mutation in every matching result"
                 else -> {

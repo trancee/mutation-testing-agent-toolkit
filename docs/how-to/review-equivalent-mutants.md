@@ -36,9 +36,15 @@ Strict MutFlow verification can still fail the task for that survivor.
 An entry classifies every result with its display name only when all of them
 survived. A killed or timed-out match produces a `STALE_EQUIVALENT` gap and no
 score. If nothing matches but the run observed another mutation in the same
-source file, the line has probably moved and the entry is also stale. If the run
-did not observe the file at all, for example because it was filtered,
-budget-limited, or aborted, the entry is listed in `unmatchedEquivalents`
-without a gap; it was not verified by that run. Review
+source file and every test class that observed that file ran exhaustively
+(`Remaining untested: 0`), the line has probably moved and the entry is also
+stale. Otherwise, for example when the file was not observed or an observing
+class was budget-limited or aborted before evaluating all of its
+mutations, the entry is listed in
+`unmatchedEquivalents` without a gap; it was not verified by that run.
+Source files are compared by bare file name, because MutFlow display names
+carry no package. A filter that excludes the only class reaching the entry
+while other exhaustive classes observe the same file still reports it as
+stale; widen the filter or rerun the affected module unfiltered. Review
 identities after code moves and remove or update entries only after checking
 the evidence again. Malformed files fail the task rather than being ignored.

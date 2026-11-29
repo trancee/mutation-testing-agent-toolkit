@@ -52,7 +52,7 @@ file as evidence.
 | `mutationsEvaluated` | number | Recorded outcomes: `killed + survived + timedOut` |
 | `equivalentCount` | number | Reviewed equivalent survivors among evaluated outcomes; they remain included in `survived` |
 | `untestedMutations` | number | `totalMutations - mutationsEvaluated`; budget limits are not execution gaps |
-| `unmatchedEquivalents` | array[string] | Optional; absent when empty. Display names of reviewed entries for this module whose source file the run did not observe. Not a gap. |
+| `unmatchedEquivalents` | array[string] | Optional; absent when empty. Display names of reviewed entries for this module that matched nothing and were not provably stale: the run did not observe their source file, or a test class observing it left discovered mutations untested. Not a gap. |
 | `confidenceIntervalLow` | number/null | Wilson score 95% CI lower bound (z=1.96). `null` when mutationScore is null. |
 | `confidenceIntervalHigh` | number/null | Wilson score 95% CI upper bound (z=1.96). `null` when mutationScore is null. |
 | `testMethods` | array[string] | `testClass::displayName` identities from XML, excluding synthetic `executionError`; may include skipped tests |
@@ -143,11 +143,12 @@ scores and Wilson intervals.
 
 `STALE_EQUIVALENT` means a reviewed entry that applies to this module matched
 a killed or timed-out result, or matched nothing although the run observed a
-mutation in the entry's source file (for example after a line shift). An entry
-matching several surviving results, one per test class, classifies all of them.
-An entry whose source file was not observed is listed in
-`unmatchedEquivalents` instead of being a gap, so filtered or budgeted runs and
-other modules do not fail on it. See
+mutation in the entry's source file and every test class that observed that
+file ran exhaustively (for example after a line shift). Source files are
+compared by bare file name. An entry matching several surviving results, one
+per test class, classifies all of them. Any other unmatched entry, such as one
+whose file was not observed or was observed by a budget-limited or aborted
+class, is listed in `unmatchedEquivalents` instead of being a gap. See
 [reviewed equivalents](../how-to/review-equivalent-mutants.md).
 
 `ABORTED` means the worker JVM exited after a test failed to stop on
