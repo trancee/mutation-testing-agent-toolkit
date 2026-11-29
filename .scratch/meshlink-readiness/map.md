@@ -89,10 +89,10 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 14 | Gate hardening (audit of 03) | task | resolved |
 | 15 | Equivalent-mutant scoping (audit of 06) | task | resolved |
 | 16 | Coroutine guidance mechanism (audit of 08) | docs | resolved |
-| 17 | Upstream monitor keywords (audit of 10) | task | ready-for-agent |
+| 17 | Upstream monitor keywords (audit of 10) | task | resolved |
 | 18 | Stronger adapter parity check (audit of 11) | task | resolved |
 | 19 | Aborted-run recovery refactor (audit of 05) | task | resolved |
-| 20 | Robolectric fixture coverage (audit of 09) | task | ready-for-agent |
+| 20 | Robolectric fixture coverage (audit of 09) | task | resolved |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | ready-for-human |
 | U3 | Upstream: resume after a hang abort | upstream-proposal | ready-for-human |
