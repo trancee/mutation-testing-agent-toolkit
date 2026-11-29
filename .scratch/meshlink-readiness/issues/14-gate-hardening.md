@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03
 ---
 
@@ -28,8 +28,16 @@ The 2026-11-29 audit of ticket 03 found:
 
 ## Acceptance
 
-- [ ] With `-Pmutflow=false`, `projects` and the publication contain no mutflow references. A test asserts this.
-- [ ] The publication diff against the pre-install output is empty.
-- [ ] The contract checker fails when either saboteur loses the gated exception.
+- [x] With `-Pmutflow=false`, `projects` and the publication contain no mutflow references. A test asserts this.
+- [x] The publication diff against the pre-install output is empty.
+- [x] The contract checker fails when either saboteur loses the gated exception.
 
 ## Comments
+
+Proof 2026-11-29:
+
+- Gate: the installer and the aggregate settings block enable MutFlow only when `mutflow` is empty or `true`, or `mutationTest.enabled` is `true`, ignoring case. The predicate uses providers, and the fixture reuses the configuration cache.
+- Migration: `bootstrap.sh update` does not edit build files. Rerunning `install` replaces an unedited legacy `isPresent` predicate in place and stops before writing if the predicate was edited. Rerunning `aggregate` rewrites the managed settings block. `scripts/test-bootstrap-copilot.sh` and `scripts/test-aggregate-module.py` cover this, and `docs/how-to/manual-setup.md` documents it.
+- `scripts/test-kmp-convention-fixture.py` compares normalized POM and `.module` files with the pre-install publication for both the ungated build and `-Pmutflow=false`, using the same `fixture.android` value. It asserts no `mutflow` in `projects` or `:core:tasks --all` with `-Pmutflow=false`. It deletes the report before every mutation run and requires a survivor-only failure.
+- Probes: with Android SDK available, gated `:core:compileAndroidMain` succeeds. On Darwin, gated `:core:compileKotlinIosSimulatorArm64` fails with `No matching variant of io.github.anschnapp.mutflow:mutflow-…:1.7.1` for `ios_simulator_arm64`; the test asserts this outcome.
+- Saboteurs: both profiles say "In gated mode, do not add or apply the plugin; edit only the gated `MutflowExtension`". `scripts/check-mutation-agent-contracts.py` enforces it, and `scripts/test-agent-guidance-contracts.py` checks that removing it fails in each adapter.

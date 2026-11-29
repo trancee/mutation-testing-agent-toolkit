@@ -328,6 +328,41 @@ grep -Fq 'mutation-testing: gated-kmp' "$gated_root/build.gradle.kts"
 cp "$gated_root/build.gradle.kts" "$tmp_root/gated-root-installed"
 "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-root-reinstall.log" 2>&1
 cmp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
+python3 - "$gated_root/build.gradle.kts" "$repo_root/docs/how-to/manual-setup.md" <<'PY'
+import sys
+from pathlib import Path
+
+build = Path(sys.argv[1]).read_text()
+start = build.index("val mutationTestingEnabled =")
+predicate = build[start:build.index("if (mutationTestingEnabled)", start)]
+assert "isPresent" not in predicate and 'ignoreCase = true' in predicate, predicate
+assert predicate in Path(sys.argv[2]).read_text(), "manual-setup.md predicate differs from the installer"
+legacy = (
+    "val mutationTestingEnabled =\n"
+    '    providers.gradleProperty("mutflow").isPresent ||\n'
+    '        providers.gradleProperty("mutationTest.enabled").map(String::toBooleanStrict).getOrElse(false)\n'
+)
+Path(sys.argv[1]).write_text(build.replace(predicate, legacy))
+PY
+cp "$gated_root/build.gradle.kts" "$tmp_root/gated-legacy-before"
+"$bootstrap_command" install "$gated_root" --kmp --gated --print-snippet >"$tmp_root/gated-legacy-preview.log" 2>&1
+grep -Fxq -- '-    providers.gradleProperty("mutflow").isPresent ||' "$tmp_root/gated-legacy-preview.log"
+grep -Fxq -- '+    providers.gradleProperty("mutflow").map { it.isEmpty() || it.equals("true", ignoreCase = true) }' \
+    "$tmp_root/gated-legacy-preview.log"
+cmp "$tmp_root/gated-legacy-before" "$gated_root/build.gradle.kts"
+"$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-legacy.log" 2>&1
+grep -Fq 'Updated the gated KMP predicate' "$tmp_root/gated-legacy.log"
+cmp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
+perl -0pi -e 's/providers\.gradleProperty\("mutflow"\)\.map \{[^\n]*\n\s*\.getOrElse\(false\)/providers.gradleProperty("mutflow").isPresent/' \
+    "$gated_root/build.gradle.kts"
+cp "$gated_root/build.gradle.kts" "$tmp_root/gated-edited-legacy"
+if "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-edited-legacy.log" 2>&1; then
+    echo "Expected an edited legacy gate predicate to stop the installer." >&2
+    exit 1
+fi
+grep -Fq 'gated-kmp predicate' "$tmp_root/gated-edited-legacy.log"
+cmp "$tmp_root/gated-edited-legacy" "$gated_root/build.gradle.kts"
+cp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
 
 unknown_targets="$tmp_root/unknown-targets"
 mkdir -p "$unknown_targets"

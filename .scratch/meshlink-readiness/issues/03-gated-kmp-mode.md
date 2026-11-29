@@ -33,7 +33,7 @@ other than `jvm`, `linuxX64` or `mingwX64`) produces:
 
 ## Acceptance
 
-- [ ] Fixture: `./gradlew build publishToMavenLocal` without `-Pmutflow` matches pre-install output.
+- [x] Fixture: `./gradlew build publishToMavenLocal` without `-Pmutflow` matches pre-install output.
       The generated POM and `.module` files contain no `mutflow` string (script asserts with grep).
 - [x] Fixture: `./gradlew -Pmutflow :core:mutationResults` runs and writes `mutation-results.json`
       with at least one killed mutation and the boundary survivor.
@@ -45,3 +45,5 @@ other than `jvm`, `linuxX64` or `mingwX64`) produces:
 ## Comments
 
 Audit 2026-11-29: the publication item is not met. Output is grepped for `mutflow`, but it is never compared with the pre-install publication and the Android variant is skipped. The iOS/Android probes record evidence (see U1, U5) but assert nothing. Follow-up: ticket 14.
+
+Resolved by ticket 14 (2026-11-29): `scripts/test-kmp-convention-fixture.py` publishes before install and after the gated install with the same `fixture.android` value, normalizes POM and `.module` files, and asserts that they are equal and free of `mutflow`.

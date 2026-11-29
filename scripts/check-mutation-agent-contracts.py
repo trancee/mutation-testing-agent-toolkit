@@ -112,6 +112,11 @@ ROLES = {
                 r"Plain JVM/JUnit 4(?:(?!Robolectric).)*wrapTestMethods = true"
                 r"(?:(?!Robolectric).)*Do not nest `underTest`.*Preserve existing custom runners",
             ),
+            Contract(
+                "keeps the plugin gated and edits only the gated extension",
+                r"In gated mode, do not add or apply the plugin; edit only the gated\s+`MutflowExtension`",
+                r"In gated mode, do not add or apply the plugin; edit only the gated\s+`MutflowExtension`",
+            ),
         ),
     ),
     "executor": Role(
