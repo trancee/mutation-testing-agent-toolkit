@@ -136,6 +136,19 @@ class AdapterParityTest(unittest.TestCase):
                     distant += "\n\nUnrelated paragraph: " + old + ".\n"
                     self.assertIsNone(re.search(pattern, distant, re.IGNORECASE | re.DOTALL))
 
+    def test_ambiguous_stale_equivalent_wording_is_rejected_in_both_skills(self):
+        surfaces = CHECKER["PARITY_SURFACES"]
+        contents = {path: (ROOT / path).read_text(encoding="utf-8") for path in surfaces}
+        for path in CHECKER["ANDROID_SCOPE_SURFACES"]:
+            with self.subTest(path=path):
+                changed = dict(contents, **{path: re.sub(
+                    r"matched a killed\s+or", "is ambiguous, matched a killed or", contents[path], count=1
+                )})
+                self.assertNotEqual(changed[path], contents[path])
+                self.assertIn(f"{path}: describes STALE_EQUIVALENT as ambiguous", CHECKER["validate_parity"](changed))
+                separate = dict(contents, **{path: contents[path] + "\nDisplay names can be ambiguous.\n"})
+                self.assertEqual(CHECKER["validate_parity"](separate), [])
+
     def test_checker_exits_nonzero_for_removed_copilot_flag_and_recovers(self):
         with tempfile.TemporaryDirectory(prefix="adapter-parity-") as directory:
             root = Path(directory)

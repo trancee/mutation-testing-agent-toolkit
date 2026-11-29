@@ -47,6 +47,10 @@ ANDROID_SCOPE_SURFACES = (
     ".omp/skills/mutation-testing/SKILL.md",
     ".github/skills/mutation-testing/SKILL.md",
 )
+SENTENCE_TEXT = r"(?:[^.]|\.(?!\s))*?"
+STALE_EQUIVALENT_AMBIGUITY = (
+    rf"STALE_EQUIVALENT{SENTENCE_TEXT}\bambiguous\b|\bambiguous\b{SENTENCE_TEXT}STALE_EQUIVALENT"
+)
 COROUTINE_SESSION_RULE = (
     r"`MutFlow\.underTest`\s+on\s+the\s+test\s+thread.*"
     r"switch\s+dispatchers\s+inside\s+the\s+block.*"
@@ -294,6 +298,8 @@ def validate_parity(contents: dict[str, str]) -> list[str]:
             errors.append(f"{path}: missing installer-only option scope")
         if path in ANDROID_SCOPE_SURFACES and not re.search(ANDROID_SCOPE, contents[path], re.IGNORECASE):
             errors.append(f"{path}: missing Android host-test scope")
+        if path in ANDROID_SCOPE_SURFACES and re.search(STALE_EQUIVALENT_AMBIGUITY, contents[path], re.IGNORECASE):
+            errors.append(f"{path}: describes STALE_EQUIVALENT as ambiguous")
     return errors
 
 
