@@ -22,11 +22,13 @@ Users find out what mutflow can't do (iOS, Android KMP target, suspend, hang iso
 
 ## Acceptance
 
-- [ ] `scripts/test-upstream-check.py` has a fixture CHANGELOG that mentions `suspend`; the check reports it.
-- [ ] `README.md` "Known limitations" links to the capability matrix instead of repeating it.
+- [x] `scripts/test-upstream-check.py` has a fixture CHANGELOG that mentions `suspend`; the check reports it.
+- [x] `README.md` "Known limitations" links to the capability matrix instead of repeating it.
 
 ## Comments
 
 - Implemented in `docs/reference/capabilities.md` and `scripts/check-upstream.py`.
   The monitor reads newer Maven-published releases from the latest tagged
   changelog because upstream does not publish GitHub Releases.
+
+Audit 2026-11-29: acceptance verified. The watched keyword list misses most matrix capabilities. Follow-up: ticket 17.

@@ -43,3 +43,5 @@ Proof: `python3 scripts/test-robolectric-integration.py` exercises SDK 33,
 the session guard, multi-SDK rejection, and timeout budget, and runs in CI.
 See `docs/how-to/robolectric-jvm-companion.md` for setup, sandbox threading,
 the single-variant restriction, and tested version limitations.
+
+Audit 2026-11-29: runner verified against Robolectric 4.18.1. The fixture lacks multi-test, `@Before` and non-interruptible abort coverage. Follow-up: ticket 20.

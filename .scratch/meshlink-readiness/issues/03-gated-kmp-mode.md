@@ -35,11 +35,13 @@ other than `jvm`, `linuxX64` or `mingwX64`) produces:
 
 - [ ] Fixture: `./gradlew build publishToMavenLocal` without `-Pmutflow` matches pre-install output.
       The generated POM and `.module` files contain no `mutflow` string (script asserts with grep).
-- [ ] Fixture: `./gradlew -Pmutflow :core:mutationResults` runs and writes `mutation-results.json`
+- [x] Fixture: `./gradlew -Pmutflow :core:mutationResults` runs and writes `mutation-results.json`
       with at least one killed mutation and the boundary survivor.
-- [ ] iOS and Android tasks in the fixture still resolve with `-Pmutflow`. If that fails, record the
+- [x] iOS and Android tasks in the fixture still resolve with `-Pmutflow`. If that fails, record the
       error as evidence for U1/U5 and keep the gate JVM-only.
-- [ ] `docs/tutorials/kmp-jvm-mutation-test.md` and `docs/how-to/manual-setup.md` describe gated mode
+- [x] `docs/tutorials/kmp-jvm-mutation-test.md` and `docs/how-to/manual-setup.md` describe gated mode
       as the default for mixed-target libraries. A new ADR in `docs/adr/` explains why gated beats direct apply.
 
 ## Comments
+
+Audit 2026-11-29: the publication item is not met. Output is grepped for `mutflow`, but it is never compared with the pre-install publication and the Android variant is skipped. The iOS/Android probes record evidence (see U1, U5) but assert nothing. Follow-up: ticket 14.

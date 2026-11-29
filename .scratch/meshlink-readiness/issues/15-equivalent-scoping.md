@@ -1,0 +1,41 @@
+---
+Type: task
+Status: ready-for-agent
+Blocked by: 06
+---
+
+## Problem
+
+The 2026-11-29 audit of ticket 06 found the following:
+
+- **Every module reads the one root equivalents file (high).** Every module that applies the results script reads `.mutation-testing/equivalents.json`. An entry that module `:b` never observes becomes a `STALE_EQUIVALENT` gap in `:b`, which nulls its score and fails the task.
+- **Mutations seen by several test classes cannot be classified (high).** Results are per test class, so a mutation observed by two classes matches twice. The match is reported as ambiguous, so it can never be classified unless the run is filtered to one class.
+- **Filtered runs fail.** Runs filtered by test class, target or budget report every unobserved entry as a gap.
+- **The refactor agents ignore the classification.** Neither refactor specialist skips survivors classified as equivalent.
+- **The recovery path is untested.** No test exercises equivalents on the aborted-run recovery path.
+
+## Behaviour
+
+- **Matching:**
+  - An entry classifies every result whose display name matches, provided all of them survived.
+  - If any match was killed, the entry is a `STALE_EQUIVALENT` gap.
+- **Optional `module` field (additive):**
+  - An entry may carry an optional Gradle path in a new `module` field.
+  - The results task ignores entries whose module is a different project.
+- **Entries with no observed match** become a `STALE_EQUIVALENT` gap only if the run observed any mutation in the entry's source file, because that is how a line shift shows up. Otherwise the entry is listed in a new optional `unmatchedEquivalents` array of display names. That array is not a gap.
+- **Contract:** schema 3 is unchanged apart from the additive optional fields. ADR 0006 records the narrowed stale rule.
+- **Agents:** both refactor specialists skip survivors classified as equivalent. The contract checker enforces this.
+
+## Acceptance
+
+- [ ] Unit tests cover:
+  - two classes observing one survivor;
+  - one class killing an entry's mutation, which must be a gap;
+  - an entry whose file was not observed, which is unmatched and not a gap;
+  - an observed file without the mutation, which must be a gap;
+  - module scoping;
+  - the recovery path.
+- [ ] The integration fixture classifies a mutation that both classes observe in an unfiltered run.
+- [ ] Docs, both auditors, both refactor specialists, and the schema reference describe the new fields.
+
+## Comments

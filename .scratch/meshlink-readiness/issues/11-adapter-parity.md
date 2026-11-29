@@ -29,3 +29,5 @@ before (see `.scratch/documentation-audit-findings.md`).
 ## Comments
 
 The checker verifies static contracts and installed-file consistency, not live client delegation.
+
+Audit 2026-11-29: the check matches tokens anywhere in a file and does not compare the two adapters with each other. Ticket 07 has since added `bootstrap.sh aggregate`. Follow-up: ticket 18.

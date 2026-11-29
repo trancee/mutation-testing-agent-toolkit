@@ -44,3 +44,5 @@ The agent profiles assume plain blocking JUnit tests. MeshLink showed three case
 The original proposed timeout guarantee was narrowed: virtual time cannot
 advance while a non-suspending mutant blocks the scheduler. Preserve abort
 evidence rather than claiming `withTimeout` stops such a mutant.
+
+Audit 2026-11-29: the guidance misstates the session mechanism. Only `MutFlow.underTest` entry is thread-keyed; mutation activation is process-wide. Follow-up: ticket 16.

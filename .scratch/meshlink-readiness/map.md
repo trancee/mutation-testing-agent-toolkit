@@ -85,6 +85,14 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 10 | Capability matrix and upstream feature tracking | task | resolved |
 | 11 | Adapter parity for new options | task | resolved |
 | 12 | MeshLink acceptance run | research | ready-for-human |
+| 13 | Installer correctness follow-ups (audit of 02) | task | ready-for-agent |
+| 14 | Gate hardening (audit of 03) | task | ready-for-agent |
+| 15 | Equivalent-mutant scoping (audit of 06) | task | ready-for-agent |
+| 16 | Coroutine guidance mechanism (audit of 08) | docs | ready-for-agent |
+| 17 | Upstream monitor keywords (audit of 10) | task | ready-for-agent |
+| 18 | Stronger adapter parity check (audit of 11) | task | ready-for-agent |
+| 19 | Aborted-run recovery refactor (audit of 05) | task | ready-for-agent |
+| 20 | Robolectric fixture coverage (audit of 09) | task | ready-for-agent |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | ready-for-human |
 | U3 | Upstream: resume after a hang abort | upstream-proposal | ready-for-human |

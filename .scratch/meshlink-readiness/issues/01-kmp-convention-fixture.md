@@ -24,15 +24,15 @@ tickets 02–07 have a red/green loop without needing MeshLink checked out.
 
 ## Acceptance
 
-- [ ] `scripts/test-kmp-convention-fixture.py` runs `./gradlew -p fixtures/kmp-convention build`
+- [x] `scripts/test-kmp-convention-fixture.py` runs `./gradlew -p fixtures/kmp-convention build`
       and exits 0 on the untouched fixture.
-- [ ] The same script records today's failures as named expected results (each ticket switches its own to "must pass"):
+- [x] The same script records today's failures as named expected results (each ticket switches its own to "must pass"):
   - the installer error in `bootstrap-mutation-testing.sh:231` (ticket 02);
   - the configuration-cache problem from `mutationResults` (ticket 04).
-- [ ] Find out whether the Android KMP library target resolves `mutflow-annotations` `jvm` variant
+- [x] Find out whether the Android KMP library target resolves `mutflow-annotations` `jvm` variant
       when the plugin is applied. Record the exact Gradle output in the ticket Comments; it decides
       the U5 question in `map.md`.
-- [ ] CI job added; Android SDK requirement documented (or the Android target is behind a property if CI lacks the SDK).
+- [x] CI job added; Android SDK requirement documented (or the Android target is behind a property if CI lacks the SDK).
 
 ## Comments
 
@@ -43,3 +43,5 @@ tickets 02–07 have a red/green loop without needing MeshLink checked out.
 - Applying MutFlow 1.7.1 in a temporary copy of the fixture resolved this Android host-test runtime:
   `mutflow-runtime -> mutflow-runtime-jvm -> mutflow-core-jvm -> mutflow-annotations-jvm`.
   This answers U5 negatively: the Android KMP library host-test target does resolve MutFlow 1.7.1's JVM variants.
+
+Audit 2026-11-29: acceptance verified against main. The U5 evidence is a summary, not raw Gradle output. Ticket 13 makes `build-logic` read its own catalog so the installer test pins the version that actually controls the build.
