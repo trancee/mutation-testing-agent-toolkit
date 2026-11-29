@@ -18,6 +18,20 @@ ROBOLECTRIC_MODE=0
 MODULE_PATH=":"
 KOTLIN_VERSION_OVERRIDE=""
 PRINT_SNIPPET=0
+MIGRATE_LEGACY_GATE=0
+# The gate is on only for an empty or case-insensitive "true" mutflow property,
+# or a case-insensitive "true" mutationTest.enabled property.
+GATE_PREDICATE='val mutationTestingEnabled =
+    providers.gradleProperty("mutflow").map { it.isEmpty() || it.equals("true", ignoreCase = true) }
+        .getOrElse(false) ||
+        providers.gradleProperty("mutationTest.enabled").map { it.equals("true", ignoreCase = true) }
+            .getOrElse(false)
+'
+# Earlier installs enabled the gate for any mutflow value, including "false".
+LEGACY_GATE_PREDICATE='val mutationTestingEnabled =
+    providers.gradleProperty("mutflow").isPresent ||
+        providers.gradleProperty("mutationTest.enabled").map(String::toBooleanStrict).getOrElse(false)
+'
 if [[ $# -gt 0 && "$1" != --* ]]; then
     PROJECT_PATH="$1"
     shift
@@ -427,6 +441,15 @@ fi
 if [[ "$IS_KMP" == "1" ]]; then
     if grep -q 'mutation-testing: gated-kmp' "$build_file"; then
         GATED=1
+        if grep -Fq 'providers.gradleProperty("mutflow").isPresent' "$build_file"; then
+            if ! LEGACY_GATE="$LEGACY_GATE_PREDICATE" \
+                perl -0ne 'BEGIN { $found = 0 } $found = 1 if index($_, $ENV{LEGACY_GATE}) >= 0; END { exit($found ? 0 : 1) }' \
+                "$build_file"; then
+                echo "Error: the gated-kmp predicate in '$build_file' was edited; replace it manually as described in docs/how-to/manual-setup.md." >&2
+                exit 1
+            fi
+            MIGRATE_LEGACY_GATE=1
+        fi
     elif [[ "$GATED" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
         if [[ "$CONVENTION_PLUGIN_KOTLIN" == "1" ]] ||
             { [[ "$KOTLIN_PLUGIN_SOURCE" == "--kotlin-version" ]] && ! grep -q 'kotlin("multiplatform")' "$build_file"; } ||
@@ -612,13 +635,13 @@ render_module_build() {
         EDIT_NOTES+=("Applied mutation-results.gradle.kts")
     fi
     if [[ "$GATED" == "1" ]]; then
-        if ! contains_line "$content" 'mutation-testing: gated-kmp'; then
-            content+='
-// mutation-testing: gated-kmp
-val mutationTestingEnabled =
-    providers.gradleProperty("mutflow").isPresent ||
-        providers.gradleProperty("mutationTest.enabled").map(String::toBooleanStrict).getOrElse(false)
-if (mutationTestingEnabled) {
+        if [[ "$MIGRATE_LEGACY_GATE" == "1" ]]; then
+            LEGACY_GATE="$LEGACY_GATE_PREDICATE" CURRENT_GATE="$GATE_PREDICATE" \
+                filter_into content "$content" perl -0pe 's/\Q$ENV{LEGACY_GATE}\E/$ENV{CURRENT_GATE}/'
+            EDIT_NOTES+=("Updated the gated KMP predicate to honour explicit false values")
+        elif ! contains_line "$content" 'mutation-testing: gated-kmp'; then
+            content+=$'\n// mutation-testing: gated-kmp\n'"$GATE_PREDICATE"
+            content+='if (mutationTestingEnabled) {
     pluginManager.apply("io.github.anschnapp.mutflow")
     apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))
     extensions.configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {

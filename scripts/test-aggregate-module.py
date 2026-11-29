@@ -20,6 +20,16 @@ BASE_ARGUMENTS = [
     "--main-dependency", COROUTINES.format("core"),
     "--test-dependency", COROUTINES.format("test"),
 ]
+LEGACY_GATE = """    providers.gradleProperty("mutflow").isPresent ||
+        providers.gradleProperty("mutationTest.enabled").map(String::toBooleanStrict).getOrElse(false)
+"""
+CURRENT_SETTINGS_GATE = """    providers.gradleProperty("mutflow").map { it.isEmpty() || it.equals("true", ignoreCase = true) }
+        .getOrElse(false) ||
+        providers.gradleProperty("mutationTest.enabled").map { it.equals("true", ignoreCase = true) }
+            .getOrElse(false)
+"""
+CURRENT_MODULE_GATE = "val mutationTestingEnabled =\n" + CURRENT_SETTINGS_GATE
+LEGACY_MODULE_GATE = "val mutationTestingEnabled =\n" + LEGACY_GATE
 
 
 def tutorial_wrapper() -> str:
@@ -150,6 +160,17 @@ class GeneratedSourceTest {
     assert module_build.read_text() == customized, "regeneration changed the managed or user-owned content"
     assert (project / "settings.gradle.kts").read_text().count("aggregate-include begin") == 1
 
+    settings = project / "settings.gradle.kts"
+    current_settings = settings.read_text()
+    legacy_settings = current_settings.replace(CURRENT_SETTINGS_GATE, LEGACY_GATE)
+    legacy_module = customized.replace(CURRENT_MODULE_GATE, LEGACY_MODULE_GATE)
+    assert legacy_settings != current_settings and legacy_module != customized
+    settings.write_text(legacy_settings)
+    module_build.write_text(legacy_module)
+    migrated = aggregate(project, *arguments)
+    assert "Updated the gated KMP predicate" in migrated.stdout, migrated.stdout
+    assert settings.read_text() == current_settings and module_build.read_text() == customized
+
     edited = customized.replace("    jvm()\n", "    jvm() // edited\n", 1)
     module_build.write_text(edited)
     result = aggregate(project, *arguments, expect_success=False)
@@ -162,6 +183,10 @@ class GeneratedSourceTest {
     ]
     ordinary = run(gradle + ["-q", "projects"])
     assert "':core'" in ordinary.stdout and ":mutation" not in ordinary.stdout, ordinary.stdout
+    disabled = run(gradle + ["-Pmutflow=false", "-PmutationTest.enabled=no", "-q", "projects"])
+    assert ":mutation" not in disabled.stdout, disabled.stdout
+    enabled = run(gradle + ["-PmutationTest.enabled=TRUE", "-q", "projects"])
+    assert ":mutation" in enabled.stdout, enabled.stdout
     repository = parent / "maven"
     run(gradle + [f"-Dmaven.repo.local={repository}", "build", "publishToMavenLocal"])
     published = sorted(path.relative_to(repository).as_posix() for path in repository.rglob("*.pom"))

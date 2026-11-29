@@ -104,7 +104,10 @@ preserved and reported as a conflict. After reviewing an individual diff, approv
 only that file with a repeated `--force <project-relative-path>` option. Updates
 require a valid `.mutation-testing/manifest.json`; if it is absent, the updater
 stops before writing. The updater does not migrate untracked installations or
-rewrite project Gradle build wiring. OMP-native discovery files remain under
+rewrite project Gradle build wiring. To replace an older `isPresent` gate in a
+`mutation-testing: gated-kmp` block, rerun the same `install` or `aggregate`
+command after its preview; an edited predicate stops the installer.
+OMP-native discovery files remain under
 `.omp/agents/` and `.omp/skills/`.
 During a detected schema migration, any preflight conflict blocks all writes;
 an unexpected write failure may still require manual reconciliation.

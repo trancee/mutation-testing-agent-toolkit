@@ -54,6 +54,8 @@ mode.
 5. Configure the mutflow Gradle plugin and selected integration using the
    project's existing version-management and source-set conventions. Plain
    JVM/JUnit 4 uses `mutflow-junit4`; plain JVM/JUnit 6 and KMP JVM use JUnit 6.
+   In gated mode, do not add or apply the plugin; edit only the gated
+   `MutflowExtension`.
 6. Respect the project path's existing changes. Do not run tests, create
    mutations, commit, or dispatch agents.
 7. For plain JVM/JUnit 6, set `@MutFlowTest(maxRuns = 11)` for quick mode and

@@ -18,6 +18,8 @@ class GuidanceContractTest(unittest.TestCase):
             ("saboteur", "uses whole-method wrapping only for compatible JUnit 4 suites", "wrapTestMethods = true"),
             ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "StandardTestDispatcher"),
             ("refactor specialist", "avoids nested JUnit 4 whole-method wrappers", "wrapTestMethods = true"),
+            ("saboteur", "keeps the plugin gated and edits only the gated extension", "do not add or apply"),
+            ("saboteur", "keeps the plugin gated and edits only the gated extension", "edit only the gated"),
             ("auditor", "distinguishes generated-test instrumentation from assertion gaps", "independent evidence"),
         )
         for role_name, contract_name, missing in cases:

@@ -28,7 +28,9 @@ This toolkit currently has no tagged stable release channel.
 Review conflicts and diffs. Managed-file edits are preserved; approve only a
 reviewed relative path with `--force <path>`. Updates require a valid
 `.mutation-testing/manifest.json`; if it is absent, the updater stops before
-writing. OMP-native agents and skills remain in `.omp/agents/` and `.omp/skills/`.
+writing. It does not edit Gradle build files; to replace an older `isPresent`
+gate in a `mutation-testing: gated-kmp` block, rerun the toolkit's `install` or
+`aggregate` command. OMP-native agents and skills remain in `.omp/agents/` and `.omp/skills/`.
 
 Use the current runtime's native delegation. Missing profiles/tools are a
 limitation to report, not a reason to substitute another client's dispatch.

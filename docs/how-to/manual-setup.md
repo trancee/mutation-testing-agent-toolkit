@@ -211,7 +211,27 @@ In the generated `mutation-testing: gated-kmp` block, add production class
 patterns to the `MutflowExtension`, for example `targets.add("example.Decision")`.
 Put wrapper tests in `src/mutflowTest/kotlin`; use `MutFlow.underTest` there,
 not in shared sources. Run `./gradlew -Pmutflow :module:mutationResults`.
-`-PmutationTest.enabled=true` also enables the gate.
+The gate is on only when `mutflow` is empty or `true`, or when
+`mutationTest.enabled` is `true`; both comparisons ignore case. Any other
+value, such as `-Pmutflow=false`, leaves MutFlow unapplied and does not fail
+configuration. The predicate uses Gradle providers, so it works with the
+configuration cache.
+
+Earlier installs enabled the gate whenever `mutflow` was set, even to `false`.
+`bootstrap.sh update` does not edit build files. To upgrade, rerun the same
+`bootstrap.sh install … --kmp --module :module` command, or rerun
+`bootstrap.sh aggregate` for an aggregate module. The installer replaces only
+the unedited generated predicate in the `mutation-testing: gated-kmp` block,
+and the aggregate generator rewrites its managed settings block. If you edited
+the predicate, the installer stops; replace it by hand with:
+
+```kotlin
+val mutationTestingEnabled =
+    providers.gradleProperty("mutflow").map { it.isEmpty() || it.equals("true", ignoreCase = true) }
+        .getOrElse(false) ||
+        providers.gradleProperty("mutationTest.enabled").map { it.equals("true", ignoreCase = true) }
+            .getOrElse(false)
+```
 
 The ordinary build does not apply MutFlow. During a gated run MutFlow `1.7.1`
 still adds common dependencies without iOS or Android Native variants. JVM
