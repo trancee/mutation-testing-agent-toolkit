@@ -21,13 +21,16 @@ Given a Kotlin project path, selected Gradle module, and optional test-class pat
 5. **Gap detection**: Before reporting results, check for execution gaps:
 
 - Gradle exit code ≠ 0 before test ran → compilation or IR transformation error
-- Missing JUnit XML files → build-level gap (record as `COMPILATION_FAILURE`)
+- Missing JUnit XML without abort evidence → report missing output; do not infer compilation failure
 - 15-minute backstop timeout → `BACKSTOP_TIMEOUT` gap (report partial output captured so far)
 - Empty stdout with no mutations found → `NO_OUTPUT` gap
 - Footer count mismatch (mutflow summary says 20 mutations but parser found 15) → `PARTIAL_RUN` gap
 - Report these as `executionGaps` in the structured report alongside the partial results.
 - Report execution gaps separately; never classify a gap as a surviving mutation.
-- Require schema 2 JSON generated from this invocation's XML. Compilation/discovery failures can prevent report generation: do not use an older JSON file. `mutationResults` writes JSON before restoring the nonzero status of test failures; strict survivors and timeouts can therefore have a current report despite nonzero exit.
+- For an `ABORTED` run, preserve partial console output, any JUnit XML, and
+  `build/test-results/mutation-output/` logs. Capture the nonzero exit and
+  current recovered JSON even if the worker JVM terminated.
+- Require schema 2 JSON generated from this invocation's XML or captured abort output. Compilation/discovery failures can prevent report generation: do not use an older JSON file. `mutationResults` writes JSON before restoring the nonzero status of test failures; strict survivors and timeouts can therefore have a current report despite nonzero exit.
 
 ## Constraints
 

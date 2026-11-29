@@ -208,4 +208,22 @@ class JUnitMutationReportTest {
 
         assertThrows(org.xml.sax.SAXParseException::class.java) { read(xml) }
     }
+
+    @Test
+    fun `abort in XML stderr produces an incomplete timed-out result`() {
+        val xml = """
+            <testsuite name="example.QueueTest"><system-err><![CDATA[
+            [mutflow] Discovered mutation point: (Queue.kt:8) isEmpty() with 2 variants
+            [mutflow] Activated mutation: (Queue.kt:8) isEmpty() → !isEmpty()
+            [mutflow] ABORT: test 'loop()' has not returned after interruption with mutation (Queue.kt:8) isEmpty() → !isEmpty() active.
+            ]]></system-err></testsuite>
+        """.trimIndent()
+
+        val report = read(xml)
+
+        assertEquals("ABORTED", report.gaps.single().type)
+        assertEquals(1, report.gaps.single().remainingUntested)
+        assertEquals("example.QueueTest", report.mutations.single().testClass)
+        assertEquals(true, report.mutations.single().abortedRun)
+    }
 }

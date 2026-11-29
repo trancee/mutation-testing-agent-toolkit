@@ -19,6 +19,7 @@ data class MutationResult(
     @SerialName("killedByTest") val killedByTest: String? = null,
     @SerialName("killedByTests") val killedByTests: List<String> = emptyList(),
     @SerialName("testClass") val testClass: String? = null,
+    @SerialName("abortedRun") val abortedRun: Boolean? = null,
 )
 
 /**

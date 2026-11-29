@@ -70,6 +70,8 @@ The task prints an aggregate summary and writes
 table in the workflow run's job summary. Strict survivors and timeouts return a
 failing exit status even when the reports are complete. See
 [How to interpret results](docs/how-to/interpret-results.md).
+An aborted test JVM also exits nonzero; when its diagnostic is captured, the
+toolkit writes a partial report with an `ABORTED` gap and no mutation score.
 
 Browse the [documentation index](docs/index.md) for tutorials, task guides,
 references, and explanations. Start with

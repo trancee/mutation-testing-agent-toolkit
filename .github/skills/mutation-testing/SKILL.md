@@ -49,6 +49,8 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
 - Require schema 2 JSON with class-qualified identities, discovered/evaluated/
   untested totals, and null scores for gaps. Never reuse a report left by an
   earlier invocation after compilation or discovery failure.
+- A worker abort is an `ABORTED` gap; preserve partial output and report the
+  `abortedRun` timeout before interpreting other findings.
 
 Setup and update require Python 3.10 or newer in the toolkit checkout. To
 update an existing installation, run `"/absolute/toolkit/bootstrap.sh"

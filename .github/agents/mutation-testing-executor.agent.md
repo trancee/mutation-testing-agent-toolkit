@@ -14,7 +14,8 @@ files.
    qualified `:module:mutationResults`. Quote the property argument as one
    shell argument; never build shell syntax from supplied patterns. The Gradle
    script applies the patterns to the configured `Test` tasks, and
-   `mutationResults` writes the aggregate JSON report from their JUnit XML.
+   `mutationResults` writes the aggregate JSON report from JUnit XML, or
+   captured test output if the worker aborts.
    This is an aggregate report task, not a per-class replacement.
    If the module build has `mutation-testing: gated-kmp`, include `-Pmutflow`
    in this same invocation.
@@ -32,12 +33,15 @@ files.
    `TEST_FAILURE` gaps.
 3. Report execution gaps separately:
    - nonzero build failure before tests ran: `COMPILATION_FAILURE`
-   - missing JUnit XML: `COMPILATION_FAILURE`
+   - missing JUnit XML without abort evidence: report missing output; do not infer compilation failure
    - timeout: `BACKSTOP_TIMEOUT`
    - empty output without a mutation summary: `NO_OUTPUT`
    - mismatch between reported and parsed mutation counts: `PARTIAL_RUN`
 4. Include partial output and the exact failure reason for any gap. Do not
    classify a gap as a surviving mutation.
+   For an `ABORTED` run, preserve partial console output, any JUnit XML, and
+   `build/test-results/mutation-output/` logs; capture the nonzero exit and
+   current recovered JSON even if the worker JVM terminated.
 
 Do not run one Gradle process per class or in parallel: Gradle build outputs and
 JUnit result directories are shared, while mutflow's synchronization lock is

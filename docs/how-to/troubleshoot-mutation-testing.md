@@ -39,6 +39,7 @@ invocation, even when they still exist after an early configuration failure.
 | KMP dependency resolution reports no matching variant for iOS or Android Native | MutFlow dependencies are attached to common source sets; the validated `1.7.1` artifacts do not publish those variants | Use gated mode for clean ordinary builds; if platform tasks fail during a gated run, use an explicitly scoped JVM-only model or compatible upstream artifacts |
 | Strict survivors fail Gradle but JSON has no gaps | `survived`, verification mode, current XML | Strengthen tests; for a deliberate threshold policy use the [CI guide](run-in-github-actions.md) |
 | Baseline/ordinary tests fail | `TEST_FAILURE` and XML failure/error entries | Fix the original failing test before interpreting mutation quality |
+| Test JVM aborts | `ABORTED`, partial console output, `build/test-results/mutation-output/`, and any XML | Inspect the aborted mutation first; keep the nonzero exit and do not compute a score |
 | `NO_OUTPUT` or `PARTIAL_RUN` | Missing summary, counters, or truncated output | Inspect XML and console; do not calculate a complete score |
 | Score is null | Zero evaluations or any gap | Resolve gaps and confirm mutation execution was not disabled |
 | High score but untested mutations remain | Annotation/DSL budget and `MUTFLOW_MAX_RUNS` | Run deep/full scope or explicitly report budget-limited evidence |
@@ -57,6 +58,9 @@ Do not automatically raise budgets, weaken assertions, or suppress business
 logic. If suppression is justified by accepted scope or an equivalent/noisy
 mutation, record the reason on the affected line and rerun. See
 [handling infinite loops](interpret-results.md#step-6-handle-infinite-loops).
+For an aborted coroutine test, a JVM-only wrapper may use `withTimeout` inside
+`MutFlow.underTest` only if the coroutine cooperates with cancellation. A
+class-level `excludeTargets` rerun is coarser than excluding one mutation.
 
 ## Investigate suspicious test-quality findings
 

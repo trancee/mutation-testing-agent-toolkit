@@ -83,6 +83,8 @@ Key mutflow constraints that affect orchestration:
 - Plain JVM/JUnit 4 uses `MutFlowRunner` and the JUnit 4 `@MutFlowTest` annotation only when a per-class budget is needed; KMP JVM uses its generated JUnit 6 integration.
 - KMP common tests stay plain `kotlin.test`; set DSL `maxMutationRuns` to 10/30/`Int.MAX_VALUE` for quick/standard/deep. `mutationResults` selects dedicated JVM mutation tasks.
 - Require schema 2 reports: `killed / mutationsEvaluated`, null for gaps or zero evaluations; preserve discovered/untested totals and `testClass::displayName` identities. Do not reuse old JSON after failed compilation.
+- A worker abort is an `ABORTED` gap; preserve partial output and report the
+  `abortedRun` timeout before interpreting other findings.
 - Score bands and the mock-count review heuristic are toolkit policy, not Scott-CC thresholds.
 
 The toolkit repository documents architecture in `docs/explanation/mutflow-architecture.md`

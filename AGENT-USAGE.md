@@ -158,6 +158,7 @@ and [the results task](.mutation-testing/mutation-results.gradle.kts).
 | Budget-limited run | `totalMutations = mutationsEvaluated + untestedMutations`; score covers evaluated outcomes only |
 | Any execution gap or zero evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes |
 | Nonzero exit, survivors/timeouts, current JSON without gaps | Recorded mutation outcomes; strict failures do not imply incomplete reporting |
+| Worker abort and current recovered JSON | `ABORTED` gap; retain partial output, XML and `build/test-results/mutation-output/` logs |
 | Ordinary/baseline failure or inconsistent/missing summary | Gap; aggregate quality is not valid |
 | Configuration/compilation/discovery failure, missing current JSON | Report failure and unavailable evidence; retained old JSON is not a fallback |
 
@@ -185,6 +186,8 @@ python3 scripts/test-mutation-testing-command.py
 python3 scripts/test-update-installation.py
 bash scripts/test-bootstrap-copilot.sh
 python3 scripts/test-mutflow-integration.py
+python3 scripts/test-kmp-convention-fixture.py
+python3 scripts/test-aborted-run.py
 python3 scripts/test-documentation-examples.py
 python3 scripts/test-upstream-check.py
 python3 scripts/check-copilot-agent-profiles.py

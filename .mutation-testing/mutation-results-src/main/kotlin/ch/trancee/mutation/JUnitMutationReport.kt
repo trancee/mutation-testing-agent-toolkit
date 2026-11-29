@@ -25,10 +25,14 @@ object JUnitMutationReportReader {
         val suite = factory.newDocumentBuilder().parse(file).documentElement
         val testClass = suite.getAttribute("name")
         require(testClass.isNotBlank()) { "Missing test suite name in $file" }
-        val stdout = suite.getElementsByTagName("system-out").let { nodes ->
-            (0 until nodes.length).joinToString("\n") { nodes.item(it).textContent }
-        }
-        val mutations = MutationResultsParser.parseMutflowSummary(stdout).map { mutation ->
+        val stdout = listOf("system-out", "system-err").flatMap { tag ->
+            val nodes = suite.getElementsByTagName(tag)
+            (0 until nodes.length).map { nodes.item(it).textContent }
+        }.joinToString("\n")
+        val abort = MutationResultsParser.parseAbort(stdout, testClass)
+        val mutations = MutationResultsParser.includeAbortedMutation(
+            MutationResultsParser.parseMutflowSummary(stdout), abort?.mutation,
+        ).map { mutation ->
             mutation.copy(
                 testClass = testClass,
                 killedByTest = mutation.killedByTest?.let { "$testClass::$it" },
@@ -61,7 +65,9 @@ object JUnitMutationReportReader {
         }.distinct().sorted()
         val isMutationSuite = stdout.contains("[mutflow]") || stdout.contains("MUTATION TESTING SUMMARY") ||
             failures.size != unexpectedFailures.size
-        if (isMutationSuite) {
+        if (abort != null) {
+            gaps += abort.gap
+        } else if (isMutationSuite) {
             gaps += MutationResultsParser.detectGaps(stdout, mutations)
                 .map { it.copy(testClass = testClass) }
             if (listOf("Total mutations discovered:", "Tested this run:", "Remaining untested:")
@@ -71,7 +77,8 @@ object JUnitMutationReportReader {
         }
         return JUnitMutationReport(
             mutations, testMethods, gaps,
-            (MutationResultsParser.discoveredCount(stdout) ?: mutations.size).coerceAtLeast(mutations.size),
+            (abort?.discovered ?: MutationResultsParser.discoveredCount(stdout) ?: mutations.size)
+                .coerceAtLeast(mutations.size),
             failures.isNotEmpty(),
         )
     }

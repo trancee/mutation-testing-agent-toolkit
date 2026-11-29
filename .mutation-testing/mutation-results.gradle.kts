@@ -9,11 +9,15 @@ import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestOutputEvent
+import org.gradle.api.tasks.testing.TestOutputListener
 
 val includesProperty = providers.gradleProperty("mutationTest.includes").orNull
 val mutationTestIncludes = includesProperty?.split(',')?.map(String::trim).orEmpty()
@@ -26,7 +30,11 @@ val mutationResults = tasks.register<MutationResultsTask>("mutationResults") {
     description = "Writes schema 2 mutation results and a readable summary from current JVM JUnit reports"
 }
 val prepareMutationResults = tasks.register<Delete>("prepareMutationResults") {
-    delete(mutationResults.get().resultsFile, mutationResults.get().summaryFile)
+    delete(
+        mutationResults.get().resultsFile,
+        mutationResults.get().summaryFile,
+        layout.buildDirectory.dir("test-results/mutation-output"),
+    )
 }
 mutationResults.configure { dependsOn(prepareMutationResults) }
 tasks.matching { it.name.startsWith("compile") }.configureEach {
@@ -38,12 +46,19 @@ fun configureMutationTests(isKmp: Boolean) {
     val selectedTests = tasks.withType<Test>().matching {
         if (isKmp) it.name.startsWith("mutflow") && it.name.endsWith("Test") else it.name == "test"
     }
+    val recovery = tasks.register<RecoverAbortedMutationResults>("recoverAbortedMutationResults") {
+        mustRunAfter(selectedTests)
+        resultsFile.set(layout.buildDirectory.file("reports/mutation-results.json"))
+        summaryFile.set(layout.buildDirectory.file("reports/mutation-results.md"))
+    }
     selectedTests.configureEach {
         dependsOn(prepareMutationResults)
         reports.junitXml.required.set(true)
         testLogging.showStandardStreams = true
         mutationTestIncludes.forEach { filter.includeTestsMatching(it) }
+        finalizedBy(recovery)
     }
+    mutationResults.configure { mustRunAfter(recovery) }
     gradle.taskGraph.whenReady {
         val extraProperties = project.extensions.extraProperties
         val mutationTestFramework = frameworkProperty.orNull
@@ -56,6 +71,12 @@ fun configureMutationTests(isKmp: Boolean) {
             "mutationTest.junitFramework must be 'junit4' or 'junit6'"
         }
         val collectingResults = hasTask(mutationResults.get())
+        recovery.configure {
+            enabled = collectingResults
+            capturedOutputs.from(selectedTests.map {
+                layout.buildDirectory.file("test-results/mutation-output/${it.name}.log")
+            })
+        }
         if (collectingResults) {
             mutationResults.get().junitReports.from(
                 selectedTests.map { test -> providers.provider { test.reports.junitXml.outputLocation.get() } },
@@ -64,9 +85,12 @@ fun configureMutationTests(isKmp: Boolean) {
         selectedTests.forEach {
             if (mutationTestFramework == "junit6") it.useJUnitPlatform() else it.useJUnit()
             it.inputs.property("mutationResults.collectingFailures", collectingResults)
+            val outputFile = layout.buildDirectory.file("test-results/mutation-output/${it.name}.log").get().asFile
             if (collectingResults) {
                 // Allow XML collection, then restore the failure exit status after writing JSON.
                 it.ignoreFailures = true
+                it.doFirst(ResetMutationOutput(outputFile))
+                it.addTestOutputListener(MutationOutputCapture(outputFile))
             }
         }
     }
@@ -77,6 +101,84 @@ fun configureMutationTests(isKmp: Boolean) {
 
 plugins.withId("org.jetbrains.kotlin.multiplatform") { configureMutationTests(true) }
 plugins.withId("org.jetbrains.kotlin.jvm") { configureMutationTests(false) }
+
+class ResetMutationOutput(private val file: java.io.File) : org.gradle.api.Action<org.gradle.api.Task>, java.io.Serializable {
+    override fun execute(task: org.gradle.api.Task) {
+        file.parentFile.mkdirs()
+        file.writeText("")
+    }
+}
+
+class MutationOutputCapture(private val file: java.io.File) : TestOutputListener, java.io.Serializable {
+    override fun onOutput(descriptor: TestDescriptor, event: TestOutputEvent) {
+        synchronized(this) {
+            val prefix = "[${descriptor.className.orEmpty()}] "
+            val lines = event.message.split('\n')
+            val completeLines = if (lines.last().isEmpty()) lines.dropLast(1) else lines
+            file.appendText(completeLines.joinToString("") { "$prefix$it\n" })
+        }
+    }
+}
+
+open class RecoverAbortedMutationResults : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    val capturedOutputs: ConfigurableFileCollection = project.objects.fileCollection()
+
+    @get:Internal
+    val resultsFile: RegularFileProperty = project.objects.fileProperty()
+
+    @get:Internal
+    val summaryFile: RegularFileProperty = project.objects.fileProperty()
+
+    @TaskAction
+    fun recover() {
+        val sessions = mutableMapOf<Pair<String, String>, StringBuilder>()
+        val linePattern = Regex("""^\[([^]]*)] (.*)$""")
+        capturedOutputs.files.filter { it.isFile }.forEach { file ->
+            file.forEachLine { line ->
+                val match = linePattern.matchEntire(line) ?: return@forEachLine
+                sessions.getOrPut(file.absolutePath to match.groupValues[1]) { StringBuilder() }
+                    .appendLine(match.groupValues[2])
+            }
+        }
+        val mutations = mutableListOf<ch.trancee.mutation.MutationResult>()
+        val gaps = mutableListOf<ExecutionGap>()
+        var discovered = 0
+        sessions.forEach { (identity, captured) ->
+            val output = captured.toString()
+            val testClass = identity.second.takeIf { it.isNotEmpty() }
+            val abort = MutationResultsParser.parseAbort(output, testClass)
+            val parsed = MutationResultsParser.includeAbortedMutation(
+                MutationResultsParser.parseMutflowSummary(output), abort?.mutation,
+            ).map { mutation ->
+                if (testClass == null) mutation else mutation.copy(
+                    testClass = testClass,
+                    killedByTest = mutation.killedByTest?.let { "$testClass::$it" },
+                    killedByTests = mutation.killedByTests.map { "$testClass::$it" },
+                )
+            }
+            mutations += parsed
+            abort?.let { gaps += it.gap }
+            discovered += maxOf(abort?.discovered ?: MutationResultsParser.discoveredCount(output) ?: parsed.size, parsed.size)
+        }
+        if (gaps.isEmpty()) return
+        val result = MutationResultsParser.assembleResults(
+            mutations = mutations,
+            testMethods = emptyList(),
+            gaps = gaps,
+            discoveredMutations = discovered,
+        )
+        val summary = MutationResultsSummary.render(result, true)
+        resultsFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(MutationResultsSerializer.toJson(result))
+        }
+        summaryFile.get().asFile.writeText("$summary\n")
+        logger.lifecycle(summary)
+        GithubMutationSummary.append(summary, summaryFile.get().asFile, logger)
+    }
+}
 
 open class MutationResultsTask : DefaultTask() {
     @get:InputFiles
@@ -125,7 +227,7 @@ open class MutationResultsTask : DefaultTask() {
         logger.lifecycle(summary)
         logger.lifecycle("Readable report written to: ${summaryFile.get().asFile}")
         logger.lifecycle("JSON report written to: ${resultsFile.get().asFile}")
-        appendGithubStepSummary(summary)
+        GithubMutationSummary.append(summary, summaryFile.get().asFile, logger)
         if (runFailed) {
             throw GradleException(
                 "Mutation run failed or was incomplete; inspect mutation-results.md, mutation-results.json, and JUnit XML",
@@ -133,14 +235,15 @@ open class MutationResultsTask : DefaultTask() {
         }
     }
 
-    private fun appendGithubStepSummary(summary: String) {
+}
+
+object GithubMutationSummary {
+    fun append(summary: String, summaryFile: java.io.File, logger: org.gradle.api.logging.Logger) {
         if (System.getenv("GITHUB_ACTIONS") != "true") return
 
         val summaryPath = System.getenv("GITHUB_STEP_SUMMARY")
         if (summaryPath.isNullOrBlank()) {
-            logger.warn(
-                "GITHUB_STEP_SUMMARY is unavailable; the readable mutation report is at ${summaryFile.get().asFile}",
-            )
+            logger.warn("GITHUB_STEP_SUMMARY is unavailable; the readable mutation report is at $summaryFile")
             return
         }
 
@@ -148,7 +251,7 @@ open class MutationResultsTask : DefaultTask() {
         if (!githubSummaryFile.isAbsolute || !githubSummaryFile.isFile) {
             logger.warn(
                 "GITHUB_STEP_SUMMARY must be an existing absolute file; " +
-                    "the readable mutation report is at ${summaryFile.get().asFile}",
+                    "the readable mutation report is at $summaryFile",
             )
             return
         }
@@ -160,7 +263,7 @@ open class MutationResultsTask : DefaultTask() {
         } catch (failure: java.io.IOException) {
             logger.warn(
                 "Could not update the GitHub Actions job summary; " +
-                    "the readable mutation report is at ${summaryFile.get().asFile}",
+                    "the readable mutation report is at $summaryFile",
                 failure,
             )
         }

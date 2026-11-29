@@ -35,6 +35,9 @@ data class ExecutionGap(
     @SerialName("testClass") val testClass: String? = null,
     @SerialName("affectedSourceLocation") val affectedSourceLocation: String? = null,
     @SerialName("gradleExitCode") val gradleExitCode: Int? = null,
+    @SerialName("test") val test: String? = null,
+    @SerialName("mutation") val mutation: String? = null,
+    @SerialName("remainingUntested") val remainingUntested: Int? = null,
 )
 
 /**
