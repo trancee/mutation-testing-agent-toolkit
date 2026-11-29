@@ -27,10 +27,12 @@ Either way the agent cannot tell "suite is strong" from "run was cut short".
 
 ## Acceptance
 
-- [ ] Fixture: add a gated-on-property test (`-Pfixture.hang=true`) whose mutant spins
+- [x] Fixture: add a gated-on-property test (`-Pfixture.hang=true`) whose mutant spins
       `while (queue.isEmpty()) yield()` under `runTest`. Running `mutationResults` writes JSON with one `aborted` gap
       and `mutationScore: null`, and exits with a documented non-zero code.
-- [ ] Parser unit tests in `.mutation-testing/mutation-results-src/test` cover: abort with summary, abort without summary.
-- [ ] `CONTEXT.md` defines "aborted run"; `scripts/check-mutation-agent-contracts.py` knows the new fields.
+- [x] Parser unit tests in `.mutation-testing/mutation-results-src/test` cover: abort with summary, abort without summary.
+- [x] `CONTEXT.md` defines "aborted run"; `scripts/check-mutation-agent-contracts.py` knows the new fields.
 
 ## Comments
+
+Audit 2026-11-29: acceptance verified, with two narrowings. The exit code is Gradle's generic failure, documented as "nonzero". The gap is `type: "ABORTED"`, not `kind: "aborted"`, which keeps schema 3 additive. Follow-up: ticket 19.

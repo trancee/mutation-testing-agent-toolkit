@@ -29,12 +29,14 @@ Blocked by: 01
 
 ## Acceptance
 
-- [ ] `./bootstrap.sh install fixtures/kmp-convention --kmp --module :core` succeeds (fixture from 01).
+- [x] `./bootstrap.sh install fixtures/kmp-convention --kmp --module :core` succeeds (fixture from 01).
 - [ ] `--print-snippet` leaves `git status` of the fixture clean and prints a non-empty diff.
-- [ ] Existing installs (`sample/`, `scripts/test-bootstrap-copilot.sh`, `scripts/test-update-installation.py`) stay green.
-- [ ] `README.md` install section, `docs/how-to/manual-setup.md` and `AGENT-USAGE.md` document the new flag and order.
+- [x] Existing installs (`sample/`, `scripts/test-bootstrap-copilot.sh`, `scripts/test-update-installation.py`) stay green.
+- [x] `README.md` install section, `docs/how-to/manual-setup.md` and `AGENT-USAGE.md` document the new flag and order.
 
 ## Comments
 
 - Implemented catalog and Gradle pin resolution, `--kotlin-version`, convention-plugin detection, and `--print-snippet`.
 - Verified the convention fixture in a temporary copy: install succeeds and preserves `:core/build.gradle.kts` plugin declarations.
+
+Audit 2026-11-29: the `--print-snippet` item is not met. The preview prints a summary, not the edits, and the test only compares the module build file. Follow-up: ticket 13, which also covers JVM convention-plugin installs that silently skip mutflow.

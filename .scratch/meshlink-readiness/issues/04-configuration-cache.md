@@ -27,11 +27,13 @@ or need `--no-configuration-cache`, which their owners refuse.
 
 ## Acceptance
 
-- [ ] Fixture with `--configuration-cache --configuration-cache-problems=fail`: run
+- [x] Fixture with `--configuration-cache --configuration-cache-problems=fail`: run
       `./gradlew -Pmutflow :core:mutationResults` twice. The second run prints
       `Reusing configuration cache.` and both runs write identical JSON (except `generatedAt`).
-- [ ] `sample/` and `.mutation-testing/mutation-results-src` unit tests stay green.
-- [ ] Remove the configuration-cache caveat from `README.md` "Known limitations" (if listed), or add
+- [x] `sample/` and `.mutation-testing/mutation-results-src` unit tests stay green.
+- [x] Remove the configuration-cache caveat from `README.md` "Known limitations" (if listed), or add
       "supported since <version>".
 
 ## Comments
+
+Audit 2026-11-29: acceptance verified against main (`scripts/test-kmp-convention-fixture.py`, `scripts/test-mutflow-integration.py`).

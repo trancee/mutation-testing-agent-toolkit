@@ -36,3 +36,5 @@ score semantics.
 - [x] Fixture: a boundary survivor marked equivalent raises the score and still lists the mutation.
 
 ## Comments
+
+Audit 2026-11-29: unit and integration acceptance are met. Entry scoping is broken for multi-module and multi-class runs, and the refactor agents ignore equivalent survivors. Follow-up: ticket 15.
