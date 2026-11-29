@@ -7,6 +7,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
@@ -24,53 +25,58 @@ val mutationResults = tasks.register<MutationResultsTask>("mutationResults") {
     group = "verification"
     description = "Writes schema 2 mutation results and a readable summary from current JVM JUnit reports"
 }
-val prepareMutationResults = tasks.register("prepareMutationResults") {
-    doLast {
-        delete(
-            mutationResults.get().resultsFile.get().asFile,
-            mutationResults.get().summaryFile.get().asFile,
-        )
-    }
+val prepareMutationResults = tasks.register<Delete>("prepareMutationResults") {
+    delete(mutationResults.get().resultsFile, mutationResults.get().summaryFile)
 }
+mutationResults.configure { dependsOn(prepareMutationResults) }
 tasks.matching { it.name.startsWith("compile") }.configureEach {
     mustRunAfter(prepareMutationResults)
 }
 
-// KMP creates its dedicated mutation tasks after evaluation.
-afterEvaluate {
-    val mutationTestFramework = findProperty("mutationTest.junitFramework")?.toString() ?: "junit6"
-    require(mutationTestFramework in setOf("junit4", "junit6")) {
-        "mutationTest.junitFramework must be 'junit4' or 'junit6'"
-    }
-    val isKmp = plugins.hasPlugin("org.jetbrains.kotlin.multiplatform")
+fun configureMutationTests(isKmp: Boolean) {
+    val frameworkProperty = providers.gradleProperty("mutationTest.junitFramework")
     val selectedTests = tasks.withType<Test>().matching {
         if (isKmp) it.name.startsWith("mutflow") && it.name.endsWith("Test") else it.name == "test"
     }
-    require(!selectedTests.isEmpty()) {
-        "No supported JVM mutation test task found; enable mutflow and configure a JVM target"
-    }
     selectedTests.configureEach {
         dependsOn(prepareMutationResults)
-        if (mutationTestFramework == "junit6") {
-            useJUnitPlatform()
-        } else {
-            useJUnit()
-        }
         reports.junitXml.required.set(true)
         testLogging.showStandardStreams = true
         mutationTestIncludes.forEach { filter.includeTestsMatching(it) }
     }
     gradle.taskGraph.whenReady {
-        if (hasTask(mutationResults.get())) {
-            // Allow XML collection, then restore the failure exit status after writing JSON.
-            selectedTests.forEach { it.ignoreFailures = true }
+        val extraProperties = project.extensions.extraProperties
+        val mutationTestFramework = frameworkProperty.orNull
+            ?: if (extraProperties.has("mutationTest.junitFramework")) {
+                extraProperties.get("mutationTest.junitFramework").toString()
+            } else {
+                "junit6"
+            }
+        require(mutationTestFramework in setOf("junit4", "junit6")) {
+            "mutationTest.junitFramework must be 'junit4' or 'junit6'"
+        }
+        val collectingResults = hasTask(mutationResults.get())
+        if (collectingResults) {
+            mutationResults.get().junitReports.from(
+                selectedTests.map { test -> providers.provider { test.reports.junitXml.outputLocation.get() } },
+            )
+        }
+        selectedTests.forEach {
+            if (mutationTestFramework == "junit6") it.useJUnitPlatform() else it.useJUnit()
+            it.inputs.property("mutationResults.collectingFailures", collectingResults)
+            if (collectingResults) {
+                // Allow XML collection, then restore the failure exit status after writing JSON.
+                it.ignoreFailures = true
+            }
         }
     }
     mutationResults.configure {
         dependsOn(selectedTests)
-        junitReports.from(selectedTests.map { it.reports.junitXml.outputLocation.get().asFile })
     }
 }
+
+plugins.withId("org.jetbrains.kotlin.multiplatform") { configureMutationTests(true) }
+plugins.withId("org.jetbrains.kotlin.jvm") { configureMutationTests(false) }
 
 open class MutationResultsTask : DefaultTask() {
     @get:InputFiles
@@ -87,6 +93,9 @@ open class MutationResultsTask : DefaultTask() {
 
     @TaskAction
     fun generateResults() {
+        if (junitReports.files.isEmpty()) {
+            throw GradleException("No supported JVM mutation test task found; enable mutflow and configure a JVM target")
+        }
         val xmlFiles = junitReports.files.flatMap { directory ->
             directory.walkTopDown().filter {
                 it.isFile && it.name.startsWith("TEST-") && it.extension == "xml"

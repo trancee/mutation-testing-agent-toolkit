@@ -40,6 +40,9 @@ update commands.
 For KMP JVM projects, append `--kmp` and select a subproject with
 `--module :module` when needed. For a plain JVM project already using JUnit 4,
 append `--junit4`. See [manual setup](docs/how-to/manual-setup.md).
+Mixed-target KMP projects and projects with unknown targets default to gated
+mode; use `--kmp --gated` to select it explicitly. Gated mutation runs use
+`-Pmutflow` and JVM-only wrappers, leaving ordinary builds free of MutFlow.
 If Kotlin is supplied by an included build convention plugin, use
 `--kotlin-version 2.4.21` or preview changes with `--print-snippet`.
 
@@ -131,19 +134,17 @@ incompatible update automatically.
 ## Known limitations
 
 - **Kotlin Multiplatform:** `--kmp` configures mutation tests for a selected
-  module's JVM target. Every declared target must resolve MutFlow's
-  common-source-set dependencies. MutFlow `1.7.1` publishes JVM, `linuxX64`,
+  module's JVM target. When gated mode is enabled, MutFlow's
+  common-source-set dependencies may not resolve for every target. MutFlow `1.7.1` publishes JVM, `linuxX64`,
   and `mingwX64` variants, but not iOS or Android Native variants. A project
   with those targets can fail dependency resolution before the JVM mutation
-  task runs. The toolkit does not provide Native, Android, or JS adapters.
+  task runs or produce diagnostics. The toolkit does not provide Native, Android, or JS adapters.
 - **JUnit:** plain JVM supports JUnit 4 (`--junit4`) and JUnit 6 (default).
   KMP JVM uses MutFlow's generated JUnit 6 integration.
 - **Setup scope:** custom version catalogs, nonstandard plugin-block layouts,
   and `projectDir` mappings require manual setup.
 - **Results migration**: existing `io.omp.mutation` installations and schema 1
   consumers need the [coordinated migration](docs/how-to/manual-setup.md#upgrade-an-existing-installation).
-- **Gradle configuration cache:** the current results adapter does not support
-  it. Use `--no-configuration-cache` when the target enables it globally.
 - **Test-quality findings**: killer data supports zombie/redundancy candidates,
   not proof that a test can safely be deleted.
 

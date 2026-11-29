@@ -60,11 +60,12 @@ Plain JVM uses `test` with JUnit 6 by default or the opt-in JUnit 4 runner.
 KMP JVM uses dedicated `mutflow<Target>Test` tasks with compiler-synthesized
 JUnit 6 integration on common tests. The JUnit 4 runner is a plain JVM adapter;
 Native, Android, and JS execution remain outside toolkit support. KMP
-dependencies are attached to common source sets, so every declared target
-must resolve a MutFlow variant. MutFlow's
+dependencies are attached to common source sets. MutFlow's
 [1.7.1 target support table](https://github.com/anschnapp/mutflow/blob/v1.7.1/DESIGN-MULTIPLATFORM.md#supported-targets)
 omits iOS and Android Native variants. Selecting only the JVM mutation task
-does not bypass resolution of those common dependencies.
+can still produce resolution diagnostics for those common dependencies.
+Gated mode prevents MutFlow from affecting ordinary builds; see
+[ADR 0005](../adr/0005-gated-kmp-mutation-testing.md).
 
 The schema 2 results task declares its XML inputs, so changed tests and filters
 invalidate cached JSON. A repeated invocation can reuse up-to-date test XML and

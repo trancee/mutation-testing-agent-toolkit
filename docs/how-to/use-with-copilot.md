@@ -43,8 +43,8 @@ Gradle path with `--module :module`. For a plain JVM module that already uses
 JUnit 4, append `--junit4`; KMP JVM uses MutFlow's generated JUnit 6
 integration. Setup does not annotate sources; the targeting agent prepares
 those on a subsequent mutation-test run.
-KMP JVM execution still requires compatible MutFlow variants for every
-declared target; see
+Mixed or unknown KMP target sets default to gated mode. Gated mutation runs can
+still report missing platform variants; see
 [troubleshooting](troubleshoot-mutation-testing.md#diagnose-by-symptom).
 
 For a manual installation, copy the complete
@@ -91,7 +91,7 @@ the DSL mutation budget. Plain JVM/JUnit 4 tests use
 To configure a new target project, explicitly request:
 
 ```text
-/mutation-testing setup [project-path] [--kmp] [--junit4] [--module :path]
+/mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--module :path]
 ```
 
 Setup changes Gradle files, `.mutation-testing/`, generated `buildSrc/`, and

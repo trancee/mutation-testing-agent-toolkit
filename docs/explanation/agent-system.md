@@ -9,7 +9,7 @@ Mutation testing combines two kinds of authority that should not sit in one agen
 The roles are:
 
 - The reviewer coordinates the run and combines the findings.
-- The saboteur identifies business logic and configures mutflow annotations.
+- The saboteur identifies business logic and configures mutation targets.
 - The executor runs the selected mutation test tasks and captures their results.
 - The auditor calculates metrics and identifies weak tests.
 - The refactor specialist proposes or applies test improvements within the approval rules.

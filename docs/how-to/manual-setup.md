@@ -176,6 +176,26 @@ of `@MutationTarget` and `MutFlow.underTest`. Put `@file:MutationTarget`
 before the package declaration for top-level functions. Target nested classes
 independently.
 
+## Configure gated KMP projects
+
+For mixed or unknown target sets, the installer defaults to gated mode. To
+request it explicitly, run:
+
+```bash
+"/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --gated --module :module
+```
+
+In the generated `mutation-testing: gated-kmp` block, add production class
+patterns to the `MutflowExtension`, for example `targets.add("example.Decision")`.
+Put wrapper tests in `src/mutflowTest/kotlin`; use `MutFlow.underTest` there,
+not in shared sources. Run `./gradlew -Pmutflow :module:mutationResults`.
+`-PmutationTest.enabled=true` also enables the gate.
+
+The ordinary build does not apply MutFlow. During a gated run MutFlow `1.7.1`
+still adds common dependencies without iOS or Android Native variants. JVM
+results can be produced while Kotlin reports resolution diagnostics; platform
+tasks may fail. Do not treat the JVM run as platform validation.
+
 ## Configure KMP JVM projects
 
 For KMP, replace the plain JVM plugin and test-dependency instructions above
@@ -220,18 +240,20 @@ MutFlow dependencies are added to common source sets, so all declared targets
 must resolve compatible variants. In the validated `1.7.1` baseline, MutFlow
 publishes JVM, `linuxX64`, and `mingwX64`, but not iOS or Android Native
 variants. Selecting only `mutflowJvmTest` does not avoid those dependencies.
-Use a separate JVM-only build model for unsupported target combinations.
+For mixed targets, use the gated procedure above instead of direct application.
 
 For a conventional multi-module project with a catalog alias and the default
 module directory mapping, install from the build root and select the module:
 
 ```bash
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module
-./gradlew :module:mutationResults
+./gradlew -Pmutflow :module:mutationResults
 ```
 
 The toolkit files and `buildSrc` are installed at the root. Only the selected
-module build file receives the mutflow and results wiring.
+module build file receives the gated mutflow and results wiring when the
+target set is mixed or unknown. For a recognized JVM-only module, omit
+`-Pmutflow` unless you requested `--gated`.
 
 ## Verify setup
 

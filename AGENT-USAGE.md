@@ -23,11 +23,12 @@ remains in `AGENTS.md`; domain terms remain in [CONTEXT.md](CONTEXT.md).
 Resolve the toolkit checkout and target module separately. Scope writes and
 commands to the approved target; inspect its instructions and existing changes.
 Supported execution: plain Kotlin JVM with JUnit 4 or JUnit 6, and KMP JVM
-mutation tasks through MutFlow's generated JUnit 6 integration. Every declared
-KMP target must also resolve MutFlow's common-source-set dependencies. In the
+mutation tasks through MutFlow's generated JUnit 6 integration. Mixed or
+unknown KMP targets default to gated mode: normal builds do not apply MutFlow,
+and mutation runs use `-Pmutflow`. In the
 validated MutFlow `1.7.1` baseline, the artifacts publish JVM, `linuxX64`, and
-`mingwX64`, but not iOS or Android Native variants; selecting only the JVM
-mutation task does not avoid that resolution. The toolkit does not prune
+`mingwX64`, but not iOS or Android Native variants; gated runs can still report
+resolution diagnostics. The toolkit does not prune
 unsupported targets or provide Native, Android, or JS execution adapters.
 
 **Ready:** request, client, target module, setup authority, and supported
@@ -119,6 +120,8 @@ Inspect the target build for the task/module and use its wrapper when present:
 
 ```bash
 ./gradlew :service:mutationResults '-PmutationTest.includes=example.OrderTest,example.PriceTest' --console=plain
+# For a gated KMP module:
+./gradlew -Pmutflow :service:mutationResults --console=plain
 ```
 
 For a standalone module use `mutationResults` without `:service:`. A
@@ -199,7 +202,6 @@ and [Dependabot](.github/dependabot.yml) for automation ownership.
 
 **Verified:** changed behavior and applicable CI gates pass, source copies are
 synchronized, limitations are disclosed, and external actions have explicit
-approval. The results adapter currently fails configuration-cache storage
-because `prepareMutationResults` captures script references; use
-`--no-configuration-cache` if enabled globally. Fresh live agent orchestration
-is not established by real Gradle integration tests.
+approval. The results adapter's configuration-cache reuse is tested for JVM
+and KMP JVM runs; other target build plugins may have their own limitations.
+Fresh live agent orchestration is not established by real Gradle integration tests.

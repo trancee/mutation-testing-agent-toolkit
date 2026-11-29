@@ -45,12 +45,11 @@ kotlin {
 
 We declare only a JVM target. This lesson does not validate Native, Android,
 JS, or arbitrary multi-target dependency compatibility.
-MutFlow adds dependencies to KMP common source sets. As of the validated
-MutFlow `1.7.1` baseline, a project that also declares iOS or Android Native
-targets can fail variant resolution even when only `mutflowJvmTest` is
-selected. The toolkit does not rewrite the project's target model; use a
-separate, explicitly scoped JVM-only build model or wait for compatible
-upstream variants.
+MutFlow adds dependencies to KMP common source sets. Mixed-target or unknown
+projects default to gated mode, which applies MutFlow only for an opted-in
+mutation run. This JVM-only lesson uses direct mode. For gated installation and
+its remaining platform-resolution limitations, see
+[manual setup](../how-to/manual-setup.md#configure-gated-kmp-projects).
 
 ## Step 2: Add common business logic and tests
 
