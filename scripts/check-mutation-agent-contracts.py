@@ -224,6 +224,11 @@ ROLES = {
                 r"JUnit 4.*wrapTestMethods = true.*MutFlowRunner.*do not nest `underTest`.*Preserve custom runners",
                 r"JUnit 4.*wrapTestMethods = true.*MutFlowRunner.*do not nest `underTest`.*Preserve custom runners",
             ),
+            Contract(
+                "skips reviewed equivalent survivors",
+                r"Skip survivors classified as `equivalent`",
+                r"Skip survivors classified as `equivalent`",
+            ),
         ),
     ),
 }

@@ -20,6 +20,7 @@ class GuidanceContractTest(unittest.TestCase):
             ("refactor specialist", "avoids nested JUnit 4 whole-method wrappers", "wrapTestMethods = true"),
             ("saboteur", "keeps the plugin gated and edits only the gated extension", "do not add or apply"),
             ("saboteur", "keeps the plugin gated and edits only the gated extension", "edit only the gated"),
+            ("refactor specialist", "skips reviewed equivalent survivors", "Skip survivors classified as `equivalent`"),
             ("auditor", "distinguishes generated-test instrumentation from assertion gaps", "independent evidence"),
         )
         for role_name, contract_name, missing in cases:

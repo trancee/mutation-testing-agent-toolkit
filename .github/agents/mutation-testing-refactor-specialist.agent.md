@@ -21,6 +21,8 @@ mutations, credible zombie candidates, and over-mocked behavior.
 - Do not make speculative changes for compilation failures or execution gaps.
 - Prefer boundary, return-value, boolean-branch, arithmetic, and exception-path
   tests tied to specific surviving mutations.
+- Skip survivors classified as `equivalent`; they are owner-reviewed and no
+  test can kill them. Do not propose tests or edit `.mutation-testing/equivalents.json` for them.
 - Detect `runTest`, `TestScope`, and `StandardTestDispatcher` before proposing
   coroutine changes. Preserve scheduler and dispatcher behavior. Where
   compatible, wrap the whole `runTest` in `MutFlow.underTest`; setup failures

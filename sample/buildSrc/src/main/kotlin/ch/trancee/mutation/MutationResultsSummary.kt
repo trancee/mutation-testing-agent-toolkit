@@ -16,6 +16,9 @@ object MutationResultsSummary {
         appendLine("| Mutations | ${results.totalMutations} discovered, ${results.mutationsEvaluated} evaluated, ${results.untestedMutations} untested |")
         appendLine("| Outcomes | ${results.killed} killed, ${results.survived} survived, ${results.timedOut} timed out |")
         appendLine("| Reviewed equivalents | ${results.equivalentCount} |")
+        if (results.unmatchedEquivalents.isNotEmpty()) {
+            appendLine("| Unobserved reviewed equivalents | ${results.unmatchedEquivalents.size} |")
+        }
         appendLine("| Execution gaps | ${results.gaps} |")
         appendLine("| Reported test methods | ${results.testMethods.size} |")
         appendLine()

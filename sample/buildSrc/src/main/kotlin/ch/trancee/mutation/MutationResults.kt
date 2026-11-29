@@ -1,5 +1,7 @@
 package ch.trancee.mutation
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -97,4 +99,7 @@ data class MutationResults(
     @SerialName("schemaVersion") val schemaVersion: Int = 3,
     @SerialName("untestedMutations") val untestedMutations: Int = 0,
     @SerialName("equivalentCount") val equivalentCount: Int = 0,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("unmatchedEquivalents") val unmatchedEquivalents: List<String> = emptyList(),
 )

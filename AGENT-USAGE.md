@@ -187,7 +187,8 @@ and [the results task](.mutation-testing/mutation-results.gradle.kts).
 | Budget-limited run | `totalMutations = mutationsEvaluated + untestedMutations`; score covers evaluated outcomes only |
 | Reviewed equivalent survivor | Remains visible; score is `killed / (mutationsEvaluated - equivalentCount)`; only the user edits the equivalents file |
 | Any execution gap or zero non-equivalent evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes |
-| `STALE_EQUIVALENT` | A reviewed identity is absent, ambiguous, or no longer a survivor in the selected results |
+| `STALE_EQUIVALENT` | A reviewed entry for this module matched a killed or timed-out result, or is absent although every class observing its source file ran exhaustively |
+| `unmatchedEquivalents` | Optional list of unmatched reviewed entries not provably stale (file unobserved or an observing class left mutations untested); unverified, not a gap |
 | Nonzero exit, survivors/timeouts, current JSON without gaps | Recorded mutation outcomes; strict failures do not imply incomplete reporting |
 | Worker abort and current recovered JSON | `ABORTED` gap; retain partial output, XML and `build/test-results/mutation-output/` logs |
 | Ordinary/baseline failure or inconsistent/missing summary | Gap; aggregate quality is not valid |

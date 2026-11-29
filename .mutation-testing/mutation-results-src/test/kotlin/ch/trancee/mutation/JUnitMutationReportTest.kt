@@ -37,6 +37,7 @@ class JUnitMutationReportTest {
         assertEquals(report.testMethods, report.mutations.single().killedByTests)
         assertEquals("&&", report.mutations.single().originalOperator)
         assertEquals(2, report.discoveredMutations)
+        assertEquals(setOf("example.CalcTest"), report.incompleteTestClasses)
         assertTrue(report.gaps.isEmpty())
     }
 
