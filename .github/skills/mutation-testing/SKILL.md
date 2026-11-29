@@ -42,6 +42,10 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
 - The root `bootstrap.sh install` also supports `--kotlin-version` and
   `--print-snippet`; these are installer-only options, not `/mutation-testing`
   setup arguments. Preview with the root command before an approved install.
+- For a KMP library without a JVM target, the toolkit root command
+  `bootstrap.sh aggregate <root> --modules :a,:b` generates a gated,
+  unpublished JVM-only `:mutation` module. It is not a setup argument; run it
+  only with explicit setup approval, then use `--module :mutation` and `-Pmutflow`.
 - Supported execution includes plain JVM/JUnit 4, plain JVM/JUnit 6, and KMP
   JVM. When MutFlow is applied, its common-source-set dependencies may not
   resolve for every target. In the validated MutFlow `1.7.1` baseline, artifacts publish

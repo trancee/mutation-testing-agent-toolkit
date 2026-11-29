@@ -49,6 +49,8 @@ before executing it. Install and update require Python 3.10 or newer:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --junit4 --robolectric --module :mutation
 # Preview build changes without writing:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module --print-snippet
+# Generate a gated JVM-only :mutation module for KMP modules without jvm():
+"/absolute/toolkit/bootstrap.sh" aggregate "/absolute/target" --modules :core --print-snippet
 # Override Kotlin when a convention plugin does not expose a catalog pin:
 "/absolute/toolkit/bootstrap.sh" install "/absolute/target" --kmp --module :module --kotlin-version 2.4.21
 ```
@@ -67,6 +69,11 @@ one SDK variant per test method and the JUnit 4
 `--gated` requires `--kmp` and explicitly selects gated KMP setup. `--kotlin-version` and
 `--print-snippet` are root installer options, not `/mutation-testing` setup
 arguments; preview with the root command before an approved install.
+For a KMP library without a JVM target, the toolkit root command
+`bootstrap.sh aggregate <root> --modules :a,:b` generates a gated, unpublished
+JVM-only `:mutation` module and installs it in gated mode; it is not a
+`/mutation-testing` setup argument. Then select `--module :mutation`. See
+[the aggregate reference](docs/reference/aggregate-module.md).
 Inspect existing `pluginManagement` for Maven Central: bootstrap preserves an
 existing block without repairing its repositories.
 
@@ -209,6 +216,7 @@ python3 scripts/test-update-installation.py
 bash scripts/test-bootstrap-copilot.sh
 python3 scripts/test-mutflow-integration.py
 python3 scripts/test-kmp-convention-fixture.py
+python3 scripts/test-aggregate-module.py
 python3 scripts/test-aborted-run.py
 python3 scripts/test-robolectric-integration.py
 python3 scripts/test-documentation-examples.py

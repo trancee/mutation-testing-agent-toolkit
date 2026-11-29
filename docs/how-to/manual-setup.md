@@ -199,6 +199,11 @@ still adds common dependencies without iOS or Android Native variants. JVM
 results can be produced while Kotlin reports resolution diagnostics; platform
 tasks may fail. Do not treat the JVM run as platform validation.
 
+When a module has no JVM target and adding `jvm()` would change its
+publications, generate a separate aggregate module instead:
+`bootstrap.sh aggregate "/absolute/target" --modules :module`. See
+[the aggregate module reference](../reference/aggregate-module.md).
+
 ## Configure KMP JVM projects
 
 For KMP, replace the plain JVM plugin and test-dependency instructions above

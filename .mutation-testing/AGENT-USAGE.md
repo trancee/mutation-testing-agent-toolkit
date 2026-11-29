@@ -50,6 +50,10 @@ and `--module`; `--gated` requires `--kmp`, and `--robolectric` requires
 `--junit4`. The root installer also supports `--kotlin-version` and
 `--print-snippet`; these two are installer-only, not `/mutation-testing` setup
 arguments. Preview with the root command before an approved install.
+For a KMP library without a JVM target, the toolkit's root
+`bootstrap.sh aggregate <root> --modules :a,:b` command generates a gated,
+unpublished JVM-only `:mutation` module; it is not a `/mutation-testing` setup
+argument. Run that module with `-Pmutflow` and `--module :mutation`.
 
 ## Execute
 

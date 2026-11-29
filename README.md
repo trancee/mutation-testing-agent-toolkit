@@ -49,6 +49,10 @@ mode; use `--kmp --gated` to select it explicitly. Gated mutation runs use
 `-Pmutflow` and JVM-only wrappers, leaving ordinary builds free of MutFlow.
 If Kotlin is supplied by an included build convention plugin, use
 `--kotlin-version 2.4.21` or preview changes with `--print-snippet`.
+For a KMP library without a JVM target, `./bootstrap.sh aggregate
+/path/to/kotlin-project --modules :core` generates a gated, unpublished
+JVM-only `:mutation` module; see
+[the aggregate module reference](docs/reference/aggregate-module.md).
 
 The installer configures Gradle and installs both client adapters. It does not
 annotate your source files. Choose a client from the target project:

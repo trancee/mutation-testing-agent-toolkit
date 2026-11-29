@@ -22,6 +22,7 @@
 |-------|----------|
 | `mutation-testing` arguments, options, and modes | [Reference: mutation-testing command](reference/mutation-testing-command.md) |
 | Platform and test-style support, limitations, and tracking | [Reference: capabilities](reference/capabilities.md) |
+| `bootstrap.sh aggregate` options and generated files | [Reference: aggregate mutation module](reference/aggregate-module.md) |
 
 ## Working with results
 
@@ -41,6 +42,7 @@
 | Engine choice | [ADR-001](adr/0001-use-mutflow-as-mutation-engine.md) |
 | Agent structure and orchestration | [ADR-002](adr/0002-agent-structure-and-orchestration-model.md) |
 | Native GitHub Copilot CLI adapter | [ADR-003](adr/0003-copilot-cli-adapter.md) |
+| Aggregate module over a per-module `jvm()` target | [ADR-007](adr/0007-aggregate-kmp-mutation-module.md) |
 
 ## Domain
 

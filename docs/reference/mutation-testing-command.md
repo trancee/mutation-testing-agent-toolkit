@@ -23,7 +23,11 @@ target files. It is separate from the client skill invocation:
 ```bash
 ./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path] [--kotlin-version X] [--print-snippet]
 ./bootstrap.sh update [project-path] [--dry-run] [--force RELATIVE_PATH]...
+./bootstrap.sh aggregate [project-path] --modules :a,:b [options]
 ```
+
+`aggregate` generates a gated JVM-only `:mutation` module for KMP libraries
+without a JVM target; see [the aggregate module reference](aggregate-module.md).
 
 `--kotlin-version` and `--print-snippet` are root installer options, not
 `/mutation-testing setup` options.

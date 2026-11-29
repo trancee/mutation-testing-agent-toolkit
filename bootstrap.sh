@@ -6,11 +6,15 @@ usage() {
 Usage:
   ./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path] [--kotlin-version X] [--print-snippet]
   ./bootstrap.sh update [project-path] [--dry-run] [--force RELATIVE_PATH]...
+  ./bootstrap.sh aggregate [project-path] --modules :a,:b [--jvm-actuals :a:androidMain]
+      [--generated-sources :a:task=dir] [--native-lib-path PATH] [--main-dependency X]
+      [--test-dependency X] [--kotlin-version X] [--print-snippet]
   ./bootstrap.sh --help
 
 Commands:
   install Install and configure mutation testing in a Kotlin project.
   update  Safely update an installation with .mutation-testing/manifest.json.
+  aggregate Generate a gated, unpublished JVM-only KMP module named :mutation.
 
 Python 3.10 or newer is required. Update reads only this local toolkit checkout.
 USAGE
@@ -33,14 +37,14 @@ case "$command_name" in
     usage
     exit 0
     ;;
-  install|update)
+  install|update|aggregate)
     if [[ $# -gt 0 && "$1" == "--help" ]]; then
       usage
       exit 0
     fi
     ;;
   *)
-    echo "Error: expected the install or update subcommand, got '$command_name'." >&2
+    echo "Error: expected the install, update, or aggregate subcommand, got '$command_name'." >&2
     usage >&2
     exit 2
     ;;
@@ -72,5 +76,8 @@ case "$command_name" in
     ;;
   update)
     exec python3 "$SCRIPT_DIR/.mutation-testing/manage-installation.py" "$@"
+    ;;
+  aggregate)
+    exec python3 "$SCRIPT_DIR/.mutation-testing/generate-aggregate-module.py" "$@"
     ;;
 esac
