@@ -43,6 +43,7 @@
 | Agent structure and orchestration | [ADR-002](adr/0002-agent-structure-and-orchestration-model.md) |
 | Native GitHub Copilot CLI adapter | [ADR-003](adr/0003-copilot-cli-adapter.md) |
 | Aggregate module over a per-module `jvm()` target | [ADR-007](adr/0007-aggregate-kmp-mutation-module.md) |
+| Hardened bootstrap build-file edits | [ADR-008](adr/0008-harden-anchored-bootstrap-edits.md) |
 
 ## Domain
 

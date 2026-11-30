@@ -3,13 +3,31 @@
 Use this guide when the root `bootstrap.sh install` command does not fit your
 project, or when you want to control each step yourself.
 
+## Supported build-file layouts
+
+The installer edits `build.gradle.kts` only around its top-level `plugins {}`
+and `dependencies {}` blocks. It ignores braces in comments, strings, and
+string templates, so it accepts:
+
+- multiline or one-line `plugins` blocks, such as
+  `plugins { kotlin("jvm") version "2.4.21" }`, which it expands to one entry
+  per line;
+- spacing and comment variants such as `plugins{` or `plugins { // build plugins`;
+- imports, comments, and a `buildscript {}` block before `plugins {}`. The
+  results script is applied directly after the `plugins {}` block.
+
+A build file without a top-level `plugins {}` block, for example one that
+declares plugins only inside `allprojects {}`, is refused before any write.
+Groovy `build.gradle` files are not edited. A missing top-level
+`dependencies {}` block is appended.
+
 ## Convention-plugin projects
 
 When Kotlin is applied by `build-logic`, `buildSrc`, or another included build,
 the installer resolves the pin in this order:
 
 1. `--kotlin-version`;
-2. the module build file;
+2. the module build file's top-level `plugins {}` block;
 3. the root `gradle/libs.versions.toml`;
 4. the `kotlin` version in an included-build catalog: the
    `gradle/libs.versions.toml` of `build-logic`, `buildSrc`, and each
