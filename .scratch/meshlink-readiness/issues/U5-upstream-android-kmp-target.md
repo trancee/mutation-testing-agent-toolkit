@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: filed
 Blocked by:
 ---
 
@@ -49,3 +49,4 @@ MeshLink worked around this with a separate gated `jvm()`-only aggregate module 
   dependency resolution. Reproduce with `./gradlew -Pfixture.android=true -Pmutflow :core:dependencyInsight
   --configuration androidHostTestRuntimeClasspath --dependency mutflow-runtime` after
   `./bootstrap.sh install <copy> --kmp --module :core`.
+- 2026-11-30: filed as [anschnapp/mutflow#46](https://github.com/anschnapp/mutflow/issues/46). The final body is self-contained and checked against `v1.7.1`.

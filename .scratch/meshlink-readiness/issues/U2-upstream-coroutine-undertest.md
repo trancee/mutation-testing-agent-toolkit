@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: filed
 Blocked by:
 ---
 
@@ -35,3 +35,4 @@ the wrapped tests never reach.
 - Arrange code outside `underTestSuspend` is not mutated: a mutant only reachable from setup is reported "not reached", not killed.
 
 ## Comments
+- 2026-11-30: filed as [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48). The final body is self-contained and checked against `v1.7.1`.

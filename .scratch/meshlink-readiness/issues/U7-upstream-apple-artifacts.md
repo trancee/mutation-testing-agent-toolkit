@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: deferred
 Blocked by:
 ---
 
@@ -25,3 +25,4 @@ runner (MeshLink CI).
 - Upstream publishes Apple artifacts, or records why not. Ticket 10's capability matrix is updated either way.
 
 ## Comments
+- 2026-11-30: deferred by the owner; not filed with U1–U6 and U8.

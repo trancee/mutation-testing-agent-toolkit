@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: filed
 Blocked by:
 ---
 
@@ -33,3 +33,4 @@ Alternative for the maintainer: `forkEvery`-style process-per-mutation mode. Sim
 - A class with 3 mutations where mutation 2 spins ignoring interrupts: the final summary shows 1 and 3 tested and 2 as timed out (aborted), and the build result follows `verificationMode`.
 
 ## Comments
+- 2026-11-30: filed as [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45). The final body is self-contained and checked against `v1.7.1`.

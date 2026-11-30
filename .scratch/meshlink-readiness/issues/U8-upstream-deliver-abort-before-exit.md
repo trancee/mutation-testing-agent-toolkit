@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: filed
 Blocked by:
 ---
 
@@ -29,3 +29,4 @@ test name and the budget details.
   as a fallback, and `scripts/test-aborted-run.py` can require the line again.
 
 ## Comments
+- 2026-11-30: filed as [anschnapp/mutflow#42](https://github.com/anschnapp/mutflow/issues/42). The final body is self-contained and checked against `v1.7.1`.

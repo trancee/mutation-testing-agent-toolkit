@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: filed
 Blocked by:
 ---
 
@@ -28,3 +28,4 @@ Blocked by:
 - A class that also calls `underTest` itself fails with a clear message (the blocks do not nest, as the JUnit 4 README already says).
 
 ## Comments
+- 2026-11-30: filed as [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47). The final body is self-contained and checked against `v1.7.1`.

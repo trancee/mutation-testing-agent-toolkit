@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: filed
 Blocked by:
 ---
 
@@ -28,3 +28,4 @@ Libraries that keep test metadata out of production code (MeshLink) cannot recor
 - A stale entry prints a warning naming it.
 
 ## Comments
+- 2026-11-30: filed as [anschnapp/mutflow#44](https://github.com/anschnapp/mutflow/issues/44). The final body is self-contained and checked against `v1.7.1`.

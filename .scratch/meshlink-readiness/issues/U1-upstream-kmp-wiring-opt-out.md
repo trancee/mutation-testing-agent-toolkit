@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: filed
 Blocked by:
 ---
 
@@ -45,3 +45,4 @@ Add the MeshLink evidence below, and present the docs part as a separate direct 
   The gated JVM mutation run still produced killed and surviving mutants with
   zero reporting gaps; ordinary ungated publication metadata contained no
   MutFlow dependency. Reproduce with `python3 scripts/test-kmp-convention-fixture.py`.
+- 2026-11-30: filed as [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43). The final body is self-contained and checked against `v1.7.1`.

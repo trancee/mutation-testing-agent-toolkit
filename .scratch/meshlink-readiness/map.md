@@ -103,14 +103,14 @@ U1–U8 upstream discussion drafts                       independent; owner open
 | 25 | `qualityBand` when the score is unavailable (from 12) | task | resolved |
 | 26 | Abort isolation guidance (from 12) | docs | resolved |
 | 27 | Recover outcomes finished before an abort (from 12 re-run) | bug | resolved |
-| U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |
-| U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | ready-for-human |
-| U3 | Upstream: resume after a hang abort | upstream-proposal | ready-for-human |
-| U4 | Upstream: exclusions in build config | upstream-proposal | ready-for-human |
-| U5 | Upstream: Android KMP library host-test target | upstream-proposal | ready-for-human |
-| U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | ready-for-human |
-| U7 | Upstream: Apple simulator artifacts (offer Mac CI) | upstream-proposal | ready-for-human |
-| U8 | Upstream: deliver ABORT diagnostic before JVM exit | upstream-proposal | ready-for-human |
+| U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | filed: [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43) |
+| U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | filed: [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48) |
+| U3 | Upstream: resume after a hang abort | upstream-proposal | filed: [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45) |
+| U4 | Upstream: exclusions in build config | upstream-proposal | filed: [anschnapp/mutflow#44](https://github.com/anschnapp/mutflow/issues/44) |
+| U5 | Upstream: Android KMP library host-test target | upstream-proposal | filed: [anschnapp/mutflow#46](https://github.com/anschnapp/mutflow/issues/46) |
+| U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | filed: [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47) |
+| U7 | Upstream: Apple simulator artifacts (offer Mac CI) | upstream-proposal | deferred |
+| U8 | Upstream: deliver ABORT diagnostic before JVM exit | upstream-proposal | filed: [anschnapp/mutflow#42](https://github.com/anschnapp/mutflow/issues/42) |
 
 ## Rules for implementers
 
