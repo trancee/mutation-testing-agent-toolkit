@@ -118,6 +118,11 @@ ROLES = {
                 r"mutation-testing-executor`[^\n]{0,200}\n(?:[^\n]*\n){0,3}?[^\n]*"
                 r"pass `-Pmutflow` to the executor when\s+the selected module\s+is gated",
             ),
+            Contract(
+                "reports diff and rollback instructions for applied refactors",
+                r"Diff \+ rollback instructions for applied refactors",
+                r"diff and rollback instructions for applied refactors",
+            ),
         ),
     ),
     "saboteur": Role(
@@ -286,6 +291,11 @@ ROLES = {
                 "skips reviewed equivalent survivors",
                 r"Skip survivors classified as `equivalent`",
                 r"Skip survivors classified as `equivalent`",
+            ),
+            Contract(
+                "returns rollback instructions for applied changes",
+                r"Rollback instructions with a safe command or backup file path",
+                r"rollback instructions with a safe command or backup file path",
             ),
         ),
     ),

@@ -56,4 +56,14 @@ Reaches from here when: each of the 9 features has a clear implementation approa
 
 - All 9 features are in scope; this is purely the planning map before implementation begins.
 
-## Status: All decisions resolved (D1, D2, D3). Frontier: 7 straightforward implementation tasks ready for independent shipping.
+## Status: done ✅
+
+Audit (2026-11-30): all 9 features ship in both adapters (`.omp/` and `.github/`).
+
+- **Modes:** `--mode quick|standard|deep` maps to mutflow `maxRuns`.
+- **Focus:** `--targets <patterns>` selects test classes; `--module` selects the Gradle subproject.
+- **Auto-approve:** `--auto-approve` gates edits; deletion and consolidation still require explicit approval.
+- **Results:** schema 3 reports `executionGaps`, `mutationsEvaluated`, a nullable score, Wilson confidence intervals and redundant test groups.
+- **Refactoring:** returns full test content and diffs. Copilot's refactor specialist and reviewer now also return rollback instructions, enforced by `scripts/check-mutation-agent-contracts.py`.
+
+Paths in the table above are historical; the agents are now `.omp/agents/test-*.md` and `.github/agents/mutation-testing-*.agent.md`.

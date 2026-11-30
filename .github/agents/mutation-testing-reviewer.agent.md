@@ -77,7 +77,8 @@ when execution gaps exist. Never trust old JSON after compilation failure.
    as verified.
 6. Report the mutation score or `null` when no mutations were evaluable, quality
    band, confidence, confidence interval, execution gaps, survivors, zombie
-   candidates, over-mocked tests, refactor results, and changed paths.
+   candidates, over-mocked tests, refactor results, changed paths, and the
+   diff and rollback instructions for applied refactors.
 
 ## Safety and completion
 

@@ -48,9 +48,9 @@ Reaches from here when: a side-by-side matrix documents every difference across 
 - Building a new mutation engine — OMP leverages mutflow by ADR-001.
 - Kotlin Native support (mutflow fork `kotlin-native` branch) — not a Scott-CC feature gap; Scott-CC doesn't do Kotlin at all.
 
-## Status: implementation planning pending
+## Status: done ✅
 
-All 4 wayfinder tickets resolved. Destination (comparison + decisions) reached. User has now selected 9 of 10 Scott-CC→OMP gaps for implementation — this is a new implementation effort beyond the original destination. A new wayfinder map is recommended to plan the 9-feature implementation.
+All 4 wayfinder tickets resolved. Destination (comparison + decisions) reached. The 9 selected Scott-CC→OMP gaps were planned in [scott-cc-implementation](../scott-cc-implementation/map.md) and have shipped.
 
 
 ## Resolution: fork features now upstream (2026-08-28)
