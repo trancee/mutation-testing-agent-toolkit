@@ -40,8 +40,9 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
 10. **Aborted runs**: Report `ABORTED` gaps first, with `test`, `mutation`,
     `remainingUntested`, and any `abortedRun` timeout; the score stays null.
     Recommend reviewing a justified `// mutflow:ignore`, a JVM-only wrapper
-    with a cooperative `withTimeout` inside `MutFlow.underTest`, or a
-    class-level `excludeTargets` rerun. The latter is coarse; per-mutation
+    with a cooperative `withTimeout` inside `MutFlow.underTest`,
+    closing test-created objects that run in their own scope in a `finally`
+    inside `runTest`, or a class-level `excludeTargets` rerun. The latter is coarse; per-mutation
     exclusions and resuming need upstream support. The abort ends the test
     JVM, so later test classes in that invocation did not run. Report their
     evidence as unavailable, not as zero, and recommend rerunning each

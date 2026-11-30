@@ -113,16 +113,27 @@ def test_kmp(project):
     print("KMP tutorial: budgeted/full counts and identities passed.")
 
 
+def starter_wait(results):
+    waits = [
+        mutation["result"] for mutation in results["mutations"]
+        if mutation["sourceLocation"].startswith("Starter.kt:") and mutation["variantOperator"] == "!isEmpty()"
+    ]
+    assert len(waits) == 1, results
+    return waits[0]
+
+
 def test_coroutines(project):
     tutorial = blocks("docs/tutorials/first-mutation-test.md", "kotlin")
     snippets = blocks("docs/how-to/coroutine-tests.md", "kotlin")
-    assert len(snippets) == 3, "Update the coroutine guide harness for the new snippet layout"
+    assert len(snippets) == 5, "Update the coroutine guide harness for the new snippet layout"
     write(project, "settings.gradle.kts", tutorial[0])
     write(project, "build.gradle.kts", tutorial[1].replace(
         "dependencies {", "dependencies {\n    " + snippets[0]
     ))
     write(project, "src/main/kotlin/CoroutineDecision.kt", snippets[1])
     write(project, "src/test/kotlin/CoroutineDecisionTest.kt", snippets[2])
+    write(project, "src/main/kotlin/Starter.kt", snippets[3])
+    write(project, "src/test/kotlin/StarterTest.kt", snippets[4])
     run(project, [str(ROOT / "bootstrap.sh"), "install", str(project)])
     environment = dict(ENVIRONMENT, MUTFLOW_VERIFICATION_MODE="LENIENT")
     run(project, ["gradle", "mutationResults", "--rerun-tasks", "--console=plain"],
@@ -134,6 +145,18 @@ def test_coroutines(project):
         and mutation["result"] == "Killed"
         for mutation in results["mutations"]
     ), results
+    # The isEmpty() mutant spins forever in Starter's own scope; closing Starter turns the hang into a kill.
+    assert starter_wait(results) == "Killed", results
+
+    test = project / "src/test/kotlin/StarterTest.kt"
+    cleanup = "                    starters.forEach(Starter::close)\n"
+    assert cleanup in snippets[4]
+    test.write_text(snippets[4].replace(cleanup, "") + "\n")
+    run(project, ["gradle", "mutationResults", "--rerun-tasks", "--console=plain"],
+        success=False, environment=environment)
+    unclosed = json.loads((project / "build/reports/mutation-results.json").read_text())
+    assert starter_wait(unclosed) == "TimedOut", unclosed
+    test.write_text(snippets[4] + "\n")
 
     source = project / "src/main/kotlin/CoroutineDecision.kt"
     assert "delay(1)" in snippets[1]
@@ -141,7 +164,8 @@ def test_coroutines(project):
     timed_out = run(project, ["gradle", "test", "--rerun-tasks", "--console=plain"],
                     success=False, environment=environment)
     assert "TimeoutCancellationException" in timed_out, timed_out
-    print("Coroutine guide: boundary mutation killed and cooperative timeout observed.")
+    print("Coroutine guide: boundary and scope-owner hang mutations killed, unclosed hang timed out, "
+          "and cooperative timeout observed.")
 
 
 def main():

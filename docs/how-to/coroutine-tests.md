@@ -3,7 +3,7 @@
 Use this approach for JVM tests that use `runTest`. MutFlow `1.7.1` uses a
 non-suspending `underTest` block. Only the `underTest` entry looks up the
 session by thread; the active mutation is process-wide, so mutated code reached
-inside the block sees it on any thread. Follow three rules:
+inside the block sees it on any thread. Follow these rules:
 
 - Call `MutFlow.underTest` on the test thread.
 - Mutated code may switch dispatchers inside the block, for example with
@@ -11,6 +11,8 @@ inside the block sees it on any thread. Follow three rules:
 - All launched work must finish before the block returns, so no coroutine
   outlives `underTest`. Work in production or `GlobalScope` scopes, or a leaked
   job, runs unmutated or under the next session's mutant.
+- Close test-created objects that run work in their own scope before
+  `runTest` returns; see [close objects that own a scope](#close-objects-that-own-a-scope).
 
 Prefer testing a non-suspending business-rule seam directly when that
 preserves the behavior under test.
@@ -83,6 +85,116 @@ For gated KMP, preserve common tests and place JVM-only wrappers under
 `src/mutflowTest/kotlin`; use the project's source sets and available dependencies.
 Keep dispatcher injection and test-scheduler ownership consistent with the
 original tests. Do not claim coverage for work that can outlive the block.
+
+## Close objects that own a scope
+
+Some production objects launch work in their own scope, for example
+`CoroutineScope(SupervisorJob() + dispatcher)`, and tests inject the test
+dispatcher. That work runs on the test scheduler but is not a child of the
+`runTest` coroutine, so `runTest` does not cancel it. When a mutant keeps such
+an object busy, for example by flipping a wait condition so it yields
+forever, `runTest(timeout = …)` does fire. Its cleanup then keeps advancing the
+scheduler until it is idle, which never happens. The test hangs until MutFlow's
+own timeout records the mutant as `TimedOut` and fails the test task, or until
+MutFlow aborts the test JVM and later runs go untested.
+
+For example, this class waits in its own scope until nothing pauses it. The
+`isEmpty()` mutant turns the wait into an endless `yield()` loop:
+
+```kotlin
+package example
+
+import io.github.anschnapp.mutflow.MutationTarget
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
+
+@MutationTarget
+class Starter(dispatcher: CoroutineDispatcher) : AutoCloseable {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val pauses = mutableSetOf<String>()
+    var started = false
+        private set
+
+    fun pause(reason: String) {
+        pauses += reason
+    }
+
+    fun resume(reason: String) {
+        pauses -= reason
+    }
+
+    fun start() {
+        scope.launch {
+            while (true) {
+                if (pauses.isEmpty()) {
+                    started = true
+                    return@launch
+                }
+                yield()
+            }
+        }
+    }
+
+    override fun close() = scope.cancel()
+}
+```
+
+Close every such object in a `finally` inside `runTest`, so its scope is
+cancelled before the cleanup drains the scheduler:
+
+```kotlin
+package example
+
+import io.github.anschnapp.mutflow.MutFlow
+import io.github.anschnapp.mutflow.junit.MutFlowTest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.milliseconds
+
+@MutFlowTest
+class StarterTest {
+    @Test
+    fun startsWhenNothingPauses() = starterTest { starters ->
+        val starter = Starter(StandardTestDispatcher(testScheduler)).also(starters::add)
+        starter.start()
+        delay(1)
+        assertTrue(starter.started)
+    }
+
+    private fun starterTest(body: suspend TestScope.(MutableList<Starter>) -> Unit) {
+        MutFlow.underTest {
+            runTest(timeout = 250.milliseconds) {
+                val starters = mutableListOf<Starter>()
+                try {
+                    body(starters)
+                } finally {
+                    starters.forEach(Starter::close)
+                }
+            }
+        }
+    }
+}
+```
+
+Register each object as the test creates it, and use the object's public
+close or stop API rather than cancelling its internals. The `runTest` timeout
+then surfaces as an ordinary test failure, which MutFlow records as a kill.
+Keep that timeout well below MutFlow's per-test budget, which by default is
+three times the test's baseline duration plus one second. Otherwise MutFlow
+may interrupt the test first and record `TimedOut`.
+
+In the example, the `isEmpty()` mutant is killed. The mutant that removes the
+cancellation in `close()` survives until a test checks what closing does. The
+pattern needs the object to expose a cancelling close; if it does not, treat
+the hang as described below.
 
 ## Handle hangs and interpret results
 

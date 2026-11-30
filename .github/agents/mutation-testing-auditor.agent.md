@@ -46,8 +46,9 @@ and relevant source. Do not modify files or run tests.
 - Report `ABORTED` gaps first, including `test`, `mutation`,
   `remainingUntested`, and any `abortedRun` timeout. The score remains null.
   Recommend reviewing `// mutflow:ignore` only when justified, a JVM-only
-  wrapper with a cooperative `withTimeout` inside `MutFlow.underTest`, or a
-  class-level `excludeTargets` rerun. The latter is coarse; per-mutation
+  wrapper with a cooperative `withTimeout` inside `MutFlow.underTest`,
+  closing test-created objects that run in their own scope in a `finally`
+  inside `runTest`, or a class-level `excludeTargets` rerun. The latter is coarse; per-mutation
   exclusions and resuming need upstream support. The abort ends the test
   JVM, so later test classes in that invocation did not run. Report their
   evidence as unavailable, not as zero, and recommend rerunning each
