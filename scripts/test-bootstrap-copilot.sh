@@ -184,6 +184,52 @@ grep -Fq 'id("io.github.anschnapp.mutflow") version "1.7.1"' \
 grep -Fq 'Run: /mutation-testing' "$tmp_root/module-project.log"
 grep -Fq 'gradle :service:mutationResults' "$tmp_root/module-project.log"
 
+layout_project="$tmp_root/layout-project"
+mkdir -p "$layout_project"
+cat > "$layout_project/build.gradle.kts" <<'EOF'
+buildscript {
+    repositories { mavenCentral() } // }
+}
+
+/* plugins { kotlin("multiplatform") } */
+plugins { kotlin("jvm") version "2.4.21" }
+
+val marker = "}"
+EOF
+"$bootstrap_command" install "$layout_project" >"$tmp_root/layout-project.log" 2>&1
+expected_layout_head='buildscript {
+    repositories { mavenCentral() } // }
+}
+
+/* plugins { kotlin("multiplatform") } */
+plugins {
+    id("io.github.anschnapp.mutflow") version "1.7.1"
+    kotlin("jvm") version "2.4.21"
+}
+
+apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))
+
+val marker = "}"'
+if [[ "$(head -n 13 "$layout_project/build.gradle.kts")" != "$expected_layout_head" ]]; then
+  echo "Bootstrap did not edit the one-line plugins block after buildscript as expected:" >&2
+  cat "$layout_project/build.gradle.kts" >&2
+  exit 1
+fi
+grep -Fq 'testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")' "$layout_project/build.gradle.kts"
+
+nested_project="$tmp_root/nested-plugins-project"
+mkdir -p "$nested_project"
+printf '%s\n' 'allprojects {' '    plugins {' '        kotlin("jvm") version "2.4.21"' '    }' '}' > \
+  "$nested_project/build.gradle.kts"
+cp "$nested_project/build.gradle.kts" "$tmp_root/nested-build.gradle.kts"
+if "$bootstrap_command" install "$nested_project" --kotlin-version 2.4.21 >"$tmp_root/nested.log" 2>&1; then
+  echo "Expected bootstrap to reject a build without a top-level plugins block." >&2
+  exit 1
+fi
+grep -Fq 'requires a top-level plugins block' "$tmp_root/nested.log"
+cmp "$tmp_root/nested-build.gradle.kts" "$nested_project/build.gradle.kts"
+[[ ! -e "$nested_project/.mutation-testing" ]]
+
 conflict_project="$tmp_root/conflict-project"
 write_minimal_project "$conflict_project"
 mkdir -p "$conflict_project/.github/agents"

@@ -137,8 +137,17 @@ if [[ -L "$build_file" ]]; then
     echo "Error: refusing to modify a symlinked module build file '$build_file'." >&2
     exit 1
 fi
-if ! grep -q '^plugins {$' "$build_file"; then
-    echo "Error: bootstrap requires a conventional multiline plugins block; use manual setup for other layouts." >&2
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "Error: Python 3.10 or newer is required by the bootstrap command." >&2
+    exit 1
+fi
+BUILD_EDITOR="$SCRIPT_DIR/edit-build-file.py"
+# Prints the comment-free body of a build file's top-level plugins block; fails for unsupported layouts.
+plugins_block_text() {
+    python3 "$BUILD_EDITOR" plugins < "$1"
+}
+if ! module_plugins_text="$(plugins_block_text "$build_file")"; then
+    echo "Error: bootstrap requires a top-level plugins block in '$build_file'; use manual setup for other layouts." >&2
     exit 1
 fi
 REQUIRED_KOTLIN_VERSION="2.4.21"
@@ -345,10 +354,9 @@ resolve_gradle_kotlin_version() {
     printf '%s\n' "$version"
 }
 
-module_build_text="$(strip_kotlin_comments "$build_file")"
 CONVENTION_PLUGIN_KOTLIN=0
-if grep -Eq 'id\("[^"]+"\)' <<< "$module_build_text" &&
-    ! grep -Eq 'org\.jetbrains\.kotlin|kotlin\("jvm"\)|kotlin\("multiplatform"\)|libs\.plugins\.[A-Za-z0-9_.]*kotlin' <<< "$module_build_text"; then
+if grep -Eq 'id\("[^"]+"\)' <<< "$module_plugins_text" &&
+    ! grep -Eq 'org\.jetbrains\.kotlin|kotlin\("jvm"\)|kotlin\("multiplatform"\)|libs\.plugins\.[A-Za-z0-9_.]*kotlin' <<< "$module_plugins_text"; then
     CONVENTION_PLUGIN_KOTLIN=1
 fi
 if [[ "$IS_KMP" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "1" ]]; then
@@ -360,9 +368,9 @@ if [[ "$IS_KMP" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "1" ]]; then
 fi
 # A literal plugin declaration in the module wins; otherwise the requested mode decides the kind.
 EXPLICIT_KOTLIN_KIND=""
-if grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' <<< "$module_build_text"; then
+if grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' <<< "$module_plugins_text"; then
     EXPLICIT_KOTLIN_KIND="multiplatform"
-elif grep -Eq 'kotlin\("jvm"\)|org\.jetbrains\.kotlin\.jvm' <<< "$module_build_text"; then
+elif grep -Eq 'kotlin\("jvm"\)|org\.jetbrains\.kotlin\.jvm' <<< "$module_plugins_text"; then
     EXPLICIT_KOTLIN_KIND="jvm"
 fi
 requested_kotlin_kind() {
@@ -383,13 +391,13 @@ if [[ -n "$KOTLIN_VERSION_OVERRIDE" ]]; then
     KOTLIN_PLUGIN_VERSION="$KOTLIN_VERSION_OVERRIDE"
     KOTLIN_PLUGIN_KIND="$(requested_kotlin_kind)"
     KOTLIN_PLUGIN_SOURCE="--kotlin-version"
-elif grep -q 'kotlin("multiplatform")' "$build_file"; then
+elif grep -q 'kotlin("multiplatform")' <<< "$module_plugins_text"; then
     KOTLIN_PLUGIN_KIND="multiplatform"
-    KOTLIN_PLUGIN_VERSION="$(sed -nE 's/.*kotlin\("multiplatform"\)[[:space:]]+version[[:space:]]+"([^"]+)".*/\1/p' "$build_file" | head -n 1)"
+    KOTLIN_PLUGIN_VERSION="$(sed -nE 's/.*kotlin\("multiplatform"\)[[:space:]]+version[[:space:]]+"([^"]+)".*/\1/p' <<< "$module_plugins_text" | head -n 1)"
     KOTLIN_PLUGIN_SOURCE="module build.gradle.kts"
-elif grep -q 'kotlin("jvm")' "$build_file"; then
+elif grep -q 'kotlin("jvm")' <<< "$module_plugins_text"; then
     KOTLIN_PLUGIN_KIND="jvm"
-    KOTLIN_PLUGIN_VERSION="$(sed -nE 's/.*kotlin\("jvm"\)[[:space:]]+version[[:space:]]+"([^"]+)".*/\1/p' "$build_file" | head -n 1)"
+    KOTLIN_PLUGIN_VERSION="$(sed -nE 's/.*kotlin\("jvm"\)[[:space:]]+version[[:space:]]+"([^"]+)".*/\1/p' <<< "$module_plugins_text" | head -n 1)"
     KOTLIN_PLUGIN_SOURCE="module build.gradle.kts"
 elif KOTLIN_PLUGIN_VERSION="$(resolve_catalog_plugin_version "org.jetbrains.kotlin.multiplatform")"; then
     KOTLIN_PLUGIN_KIND="multiplatform"
@@ -452,7 +460,7 @@ if [[ "$IS_KMP" == "1" ]]; then
         fi
     elif [[ "$GATED" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
         if [[ "$CONVENTION_PLUGIN_KOTLIN" == "1" ]] ||
-            { [[ "$KOTLIN_PLUGIN_SOURCE" == "--kotlin-version" ]] && ! grep -q 'kotlin("multiplatform")' "$build_file"; } ||
+            { [[ "$KOTLIN_PLUGIN_SOURCE" == "--kotlin-version" ]] && ! grep -q 'kotlin("multiplatform")' <<< "$module_plugins_text"; } ||
             [[ "$(python3 "$SCRIPT_DIR/classify-kmp-targets.py" "$build_file")" != "direct" ]]; then
             GATED=1
         fi
@@ -479,8 +487,9 @@ if [[ "$GATED" == "1" ]]; then
         echo "Error: gated mode does not modify a Groovy root build; use manual setup." >&2
         exit 1
     fi
-    if [[ -f "$root_build" ]] && ! grep -q '^plugins {$' "$root_build"; then
-        echo "Error: gated mode requires a conventional multiline root plugins block; use manual setup." >&2
+    root_plugins_text=""
+    if [[ -f "$root_build" ]] && ! root_plugins_text="$(plugins_block_text "$root_build")"; then
+        echo "Error: gated mode requires a top-level root plugins block; use manual setup." >&2
         exit 1
     fi
     if [[ -f "$root_build" ]] && grep -q 'io.github.anschnapp.mutflow' "$root_build" &&
@@ -502,13 +511,13 @@ if [[ "$GATED" == "1" ]]; then
             echo "Error: root Kotlin catalog pin '$root_catalog_kotlin' conflicts with $REQUIRED_KOTLIN_VERSION." >&2
             exit 1
         fi
-        root_direct_kotlin="$(sed -nE 's/.*(kotlin\("multiplatform"\)|id\("org\.jetbrains\.kotlin\.multiplatform"\))[[:space:]]+version[[:space:]]+"([^"]+)".*/\2/p' "$root_build" | head -n 1)"
+        root_direct_kotlin="$(sed -nE 's/.*(kotlin\("multiplatform"\)|id\("org\.jetbrains\.kotlin\.multiplatform"\))[[:space:]]+version[[:space:]]+"([^"]+)".*/\2/p' <<< "$root_plugins_text" | head -n 1)"
         if [[ -n "$root_direct_kotlin" && "$root_direct_kotlin" != "$REQUIRED_KOTLIN_VERSION" ]]; then
             echo "Error: root Kotlin pin '$root_direct_kotlin' conflicts with $REQUIRED_KOTLIN_VERSION." >&2
             exit 1
         fi
         if [[ -z "$root_direct_kotlin" && -z "$root_catalog_kotlin" ]] &&
-            grep -Eq 'kotlin\("multiplatform"\)|id\("org\.jetbrains\.kotlin\.multiplatform"\)' "$root_build"; then
+            grep -Eq 'kotlin\("multiplatform"\)|id\("org\.jetbrains\.kotlin\.multiplatform"\)' <<< "$root_plugins_text"; then
             echo "Error: gated mode cannot verify the root Kotlin plugin pin; use manual setup." >&2
             exit 1
         fi
@@ -521,11 +530,6 @@ if [[ -d "$PROJECT_PATH/buildSrc/src/main/kotlin/io/omp/mutation" ||
     exit 1
 fi
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "Error: Python 3.10 or newer is required by the bootstrap command." >&2
-    exit 1
-fi
-
 # --- Render Gradle edits. Preview and install both use these exact contents. ---
 # Command substitution strips trailing newlines, so filters append a sentinel that is removed afterwards.
 filter_into() {
@@ -533,6 +537,17 @@ filter_into() {
     shift 2
     __filtered="$(printf '%s' "$__input" | "$@"; printf x)"
     printf -v "$__target" '%s' "${__filtered%x}"
+}
+
+# Applies a build-file editor command to $2 and stores the result in the variable named $1.
+edit_into() {
+    local __target="$1" __input="$2" __edited
+    shift 2
+    if ! __edited="$(printf '%s' "$__input" | python3 "$BUILD_EDITOR" "$@" && printf x)"; then
+        echo "Error: could not render the build file edit '$1'; use manual setup. No files were changed." >&2
+        exit 1
+    fi
+    printf -v "$__target" '%s' "${__edited%x}"
 }
 
 read_into() {
@@ -606,32 +621,23 @@ render_root_build() {
     ROOT_NEW="$ROOT_CURRENT"
     [[ "$ROOT_EXISTS" == "1" ]] || ROOT_NEW=$'plugins {\n}\n'
     if ! contains_line "$ROOT_NEW" 'io.github.anschnapp.mutflow'; then
-        filter_into ROOT_NEW "$ROOT_NEW" perl -0pe 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1" apply false\n/m'
+        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.7.1" apply false'
     fi
     if [[ -z "$root_catalog_kotlin" ]] &&
         ! grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' <<< "$ROOT_NEW"; then
-        filter_into ROOT_NEW "$ROOT_NEW" perl -0pe 's/^plugins \{\n/$&    kotlin("multiplatform") version "2.4.21" apply false\n/m'
+        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'kotlin("multiplatform") version "2.4.21" apply false'
     fi
 }
 
 render_module_build() {
     local content="$1"
     if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" 'io.github.anschnapp.mutflow'; then
-        filter_into content "$content" perl -0pe 's/^plugins \{\n/$&    id("io.github.anschnapp.mutflow") version "1.7.1"\n/m'
+        edit_into content "$content" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.7.1"'
         EDIT_NOTES+=("Added mutflow plugin")
     fi
-    if [[ "$GATED" == "0" ]] && ! contains_line "$content" 'mutation-results.gradle.kts' && contains_line "$content" '^}$'; then
-        # shellcheck disable=SC2016
-        filter_into content "$content" awk '
-            !done && $0 == "}" {
-                print
-                print ""
-                print "apply(from = rootProject.file(\".mutation-testing/mutation-results.gradle.kts\"))"
-                done = 1
-                next
-            }
-            { print }
-        '
+    if [[ "$GATED" == "0" ]] && ! contains_line "$content" 'mutation-results.gradle.kts'; then
+        edit_into content "$content" apply-after-plugins \
+            'apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))'
         EDIT_NOTES+=("Applied mutation-results.gradle.kts")
     fi
     if [[ "$GATED" == "1" ]]; then
@@ -673,15 +679,8 @@ mutflow {
     else
         if [[ "$JUNIT4_MODE" == "1" ]]; then
             if ! contains_line "$content" 'mutflow-junit4'; then
-                if contains_line "$content" '^dependencies {'; then
-                    filter_into content "$content" perl -0pe 's/^dependencies \{\n/$&    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")\n/m'
-                else
-                    content+='
-dependencies {
-    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")
-}
-'
-                fi
+                edit_into content "$content" add-to-dependencies \
+                    'testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")'
                 EDIT_NOTES+=("Added MutFlow JUnit 4 runner")
             fi
             if ! contains_line "$content" 'mutationTest.junitFramework'; then
@@ -691,16 +690,9 @@ extra["mutationTest.junitFramework"] = "junit4"
             fi
         else
             if ! contains_line "$content" 'junit-jupiter-api'; then
-                if contains_line "$content" '^dependencies {'; then
-                    filter_into content "$content" perl -0pe 's/^dependencies \{\n/$&    testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")\n    testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")\n/m'
-                else
-                    content+='
-dependencies {
-    testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")
-    testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")
-}
-'
-                fi
+                edit_into content "$content" add-to-dependencies \
+                    'testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")' \
+                    'testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")'
                 EDIT_NOTES+=("Added JUnit 6 dependencies")
             fi
         fi

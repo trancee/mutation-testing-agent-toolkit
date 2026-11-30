@@ -1,6 +1,6 @@
 ---
 Type: grilling
-Status: ready-for-human
+Status: resolved
 Blocked by: 01
 ---
 
@@ -37,3 +37,25 @@ asks whether it *should*.
   KMP fixture. Is that acceptable?
 - **Consumers:** which consumers must learn `--init-script`? Candidates are the test executor (both
   adapters), the bootstrap hint, `AGENT-USAGE.md`, the aggregate generator, CI tests and the docs.
+
+## Answer
+
+2026-11-30, grilling with the owner. **Keep anchored edits and harden them (option 3+). Reject options 1, 2 and 4.**
+Recorded as [ADR 0008](../../../docs/adr/0008-harden-anchored-bootstrap-edits.md).
+
+- **IDE:** must resolve `MutFlow` in `src/mutflowTest/kotlin` without extra setup. That rules out the init-script
+  models (1 and 4).
+- **Toggle cost:** the ~9 s switch matches the ADR 0005 gate, so it decides nothing.
+- **Goal narrowed:** "arbitrary `build.gradle.kts` structures" is dropped. Supported layouts install, and the rest
+  still fail safely with "use manual setup".
+- **Parser:** no full Kotlin parser. A Python helper, `.mutation-testing/edit-build-file.py`, ignores braces in comments,
+  strings, character literals and string templates, and anchors only on top-level `plugins {}` and
+  `dependencies {}` blocks.
+- **Layouts:** one-line `plugins {}` (expanded), `plugins{` and comment variants, and imports or `buildscript {}` before
+  `plugins {}` are supported. A `plugins` block nested only inside another block stays rejected.
+- **Results apply:** goes directly after the `plugins {}` block. This fixes the latent `buildscript`-first ordering bug.
+- **ADR 0005 gate:** unchanged. Root edits use the same helper.
+- **Detection:** Kotlin plugin and version detection reads only the comment-free `plugins {}` body.
+- **Groovy:** out of scope.
+- **Results script:** stays a script plugin. No binary plugin and no KGP placement change are needed.
+- **Consumers:** only the bootstrap changes. No `--init-script` flag reaches executors, adapters or CI.

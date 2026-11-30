@@ -19,6 +19,8 @@ jobs:
         run: python3 scripts/test-mutation-testing-command.py
       - name: Verify safe installation updater
         run: python3 scripts/test-update-installation.py
+      - name: Verify build-file editor
+        run: python3 scripts/test-edit-build-file.py
       - name: Verify Copilot adapter bootstrap
         run: bash scripts/test-bootstrap-copilot.sh
       - uses: actions/setup-java@v6.3.0

@@ -56,10 +56,10 @@ before executing it. Install and update require Python 3.10 or newer:
 ```
 
 Preflight: compatible Kotlin plugin pin (direct or through the default
-`gradle/libs.versions.toml` plugin alias), conventional multiline `plugins`
-block, matching JVM/KMP mode, a conventional module-directory mapping, for
-plain JVM a Kotlin plugin applied in the module rather than by a convention
-plugin, and no
+`gradle/libs.versions.toml` plugin alias), a top-level `plugins` block
+(one-line or multiline; nested-only blocks need manual setup), matching
+JVM/KMP mode, a conventional module-directory mapping, for plain JVM a Kotlin
+plugin applied in the module rather than by a convention plugin, and no
 conflicting user-owned `buildSrc`, legacy namespace, or managed OMP/Copilot files. Use the
 installer's actual checked pins; the canonical plugin pins live in
 [sample/build.gradle.kts](sample/build.gradle.kts). `--junit4` is for plain

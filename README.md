@@ -17,7 +17,7 @@ does not promise feature parity. See
 ## Quick start
 
 Clone this repository and run the installer from its root. The target project
-must use a conventional multiline Kotlin DSL `plugins` block and pin Kotlin
+must have a top-level Kotlin DSL `plugins` block and pin Kotlin
 `2.4.21` directly or through the default `gradle/libs.versions.toml` plugin
 alias. Custom catalogs, convention builds, or project-directory mappings need
 [manual setup](docs/how-to/manual-setup.md).
