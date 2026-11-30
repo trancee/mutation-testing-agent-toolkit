@@ -5,7 +5,7 @@
 The toolkit can install, run and report mutation tests on
 [MeshLink](https://github.com/trancee/MeshLink), a Kotlin Multiplatform BLE
 library with Android and iOS targets. Tickets 01–11 change this toolkit.
-Tickets U1–U7 propose upstream mutflow changes. Ticket 12 checks the result
+Tickets U1–U8 propose upstream mutflow changes. Ticket 12 checks the result
 against MeshLink's revisit triggers. MeshLink then works without:
 
 - hand-edited Gradle files outside one generated, gated module;
@@ -66,7 +66,7 @@ upstream issue or PR needs explicit owner approval.
 09 Robolectric runner template                         after 01
 10 capability matrix + upstream monitor                independent
 11 adapter parity check for new options                after 02 and 06
-U1–U7 upstream discussion drafts                       independent; owner opens them
+U1–U8 upstream discussion drafts                       independent; owner opens them
 ```
 
 ## Tickets
@@ -106,6 +106,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | U5 | Upstream: Android KMP library host-test target | upstream-proposal | ready-for-human |
 | U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | ready-for-human |
 | U7 | Upstream: Apple simulator artifacts (offer Mac CI) | upstream-proposal | ready-for-human |
+| U8 | Upstream: deliver ABORT diagnostic before JVM exit | upstream-proposal | ready-for-human |
 
 ## Rules for implementers
 

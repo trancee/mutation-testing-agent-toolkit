@@ -38,12 +38,47 @@ object MutationResultsParser {
 
     fun parseAbort(stdout: String, testClass: String? = null): AbortEvidence? {
         val line = stdout.lines().firstOrNull { it.contains("[mutflow] ABORT: test '") } ?: return null
-        val abortIndex = stdout.indexOf(line)
-        val sessionStart = stdout.lastIndexOf("[mutflow] Starting baseline run", abortIndex)
+        return abortEvidence(
+            stdout = stdout,
+            anchor = stdout.indexOf(line),
+            testClass = testClass,
+            test = Regex("""ABORT: test '(.+?)' has not returned""").find(line)?.groupValues?.get(1),
+            display = Regex("""with mutation (.+?) active\.""").find(line)?.groupValues?.get(1),
+            reason = "MutFlow terminated the test JVM after a test ignored interruption",
+        )
+    }
+
+    /**
+     * Recognises a session whose worker JVM ended during a mutation run without a captured ABORT line.
+     * MutFlow prints the ABORT line and exits at once, so Gradle can lose that last output event; the
+     * session then stops after its final `Activated mutation:` line, before the class summary that
+     * every completed session prints. Only complete per-class logs may use this; JUnit XML output is
+     * split per test and cannot prove that the summary is missing.
+     */
+    fun parseInterruptedRun(stdout: String, testClass: String? = null): AbortEvidence? {
+        val activation = Regex("""\[mutflow] Activated mutation: (.+)""").findAll(stdout).lastOrNull() ?: return null
+        if (stdout.indexOf("Total mutations discovered", activation.range.last) >= 0) return null
+        return abortEvidence(
+            stdout = stdout,
+            anchor = activation.range.first,
+            testClass = testClass,
+            test = null,
+            display = activation.groupValues[1].trim(),
+            reason = "The test JVM exited during a mutation run before MutFlow's summary; its ABORT line, if any, was not captured",
+        )
+    }
+
+    private fun abortEvidence(
+        stdout: String,
+        anchor: Int,
+        testClass: String?,
+        test: String?,
+        display: String?,
+        reason: String,
+    ): AbortEvidence {
+        val sessionStart = stdout.lastIndexOf("[mutflow] Starting baseline run", anchor)
         val previous = if (sessionStart >= 0) stdout.substring(0, sessionStart) else ""
         val session = if (sessionStart >= 0) stdout.substring(sessionStart) else stdout
-        val test = Regex("""ABORT: test '(.+?)' has not returned""").find(line)?.groupValues?.get(1)
-        val display = Regex("""with mutation (.+?) active\.""").find(line)?.groupValues?.get(1)
         val details = display?.let {
             Regex("""^\(([^)]+)\)\s+(.+?)\s*(?:→|->)\s*(.+)$""").matchEntire(it)
         }
@@ -73,7 +108,7 @@ object MutationResultsParser {
             mutation = mutation,
             gap = ExecutionGap(
                 type = "ABORTED",
-                reason = "MutFlow terminated the test JVM after a test ignored interruption",
+                reason = reason,
                 testClass = testClass,
                 affectedSourceLocation = mutation?.sourceLocation,
                 test = test,

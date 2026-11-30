@@ -8,13 +8,13 @@ and upstream alignment before proposing repository changes.
 - **Node.js 26** for Markdown style checks
 - **lychee** for internal and external link checks
 - **Python 3** for adapter, integration, and upstream checks
-- **Java 26 and Gradle 9.8.0** for Kotlin and real integration tests
+- **Java 26 and Gradle 9.9.3** for Kotlin and real integration tests
 
 ## Toolchain compatibility
 
-The integration suite uses Gradle `9.8.0`. Kotlin's compatibility table lists
+The integration suite uses Gradle `9.9.3`. Kotlin's compatibility table lists
 Gradle `9.7.0` as the latest fully supported version for the Kotlin Gradle
-plugin `2.4.21`. The repository passes on `9.8.0`, but that result does not
+plugin `2.4.21`. The repository passes on `9.9.3`, but that result does not
 extend the plugin's documented support range. Check the
 [Kotlin Gradle plugin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html#check-for-compatibility)
 when choosing versions for another project.
@@ -81,7 +81,7 @@ See [the workflow](../../.github/workflows/ci.yml).
 
 ## Check the mutation integration and upstream alignment
 
-With the repository's Java 26 and Gradle 9.8.0 baseline installed:
+With the repository's Java 26 and Gradle 9.9.3 baseline installed:
 
 ```bash
 gradle -p sample/buildSrc test --rerun-tasks

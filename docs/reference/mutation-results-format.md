@@ -156,7 +156,11 @@ interruption. A finalizer reads the current test-output log and writes partial
 JSON and Markdown while Gradle exits nonzero. The log lives under
 `build/test-results/mutation-output/`; JUnit XML may be incomplete or absent.
 Unreported completed mutations cannot be reconstructed, so aggregate counts
-in a recovered report are incomplete. If no abort diagnostic is captured,
+in a recovered report are incomplete. MutFlow prints the abort diagnostic
+just before the JVM exits, so Gradle can lose that line. When the log's last
+session stops after a mutation activation without its summary, recovery still
+records an `ABORTED` gap with the activated mutation, a `null` test, and a
+reason stating that the abort line was not captured. Without either signal,
 recovery cannot identify an abort.
 
 If a discovered counter is smaller than the recorded outcome count, the report

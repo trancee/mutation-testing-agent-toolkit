@@ -30,10 +30,10 @@ cd mutation-testing-agent-toolkit
 ./bootstrap.sh install /path/to/kotlin-project
 ```
 
-The repository's integration checks use Java `26`, Gradle `9.8.0`, Kotlin
+The repository's integration checks use Java `26`, Gradle `9.9.3`, Kotlin
 `2.4.21`, and MutFlow `1.7.1`. Kotlin's compatibility table lists Gradle
 `9.7.0` as the latest fully supported version for Kotlin `2.4.21`. The
-repository passes on `9.8.0`, but that does not extend Kotlin's support range.
+repository passes on `9.9.3`, but that does not extend Kotlin's support range.
 See [toolchain compatibility](docs/how-to/run-checks.md#toolchain-compatibility).
 Python 3.10 or newer is required by the root `./bootstrap.sh` install and
 update commands.

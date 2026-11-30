@@ -11,9 +11,9 @@ the original Android tests and their runner.
 Configure the companion's JUnit 4 and Robolectric dependencies and runtime
 before installation. The local fixture was tested with Kotlin `2.4.21`,
 MutFlow `1.7.1`, Robolectric `4.18.1`, a Java `26` test toolchain, and
-Gradle `9.9.3` running on Java `25`; CI targets Gradle `9.8.0` and Java `26`.
-Kotlin `2.4.21` documents Gradle support through `9.7.0`, so both Gradle
-versions are outside that range.
+Gradle `9.9.3` running on Java `25`; CI uses the same Gradle version on Java
+`26`. Kotlin `2.4.21` documents Gradle support through `9.7.0`, so that Gradle
+version is outside the documented range.
 See the [fixture build](../../fixtures/robolectric-jvm/build.gradle.kts) for
 its Maven repositories, AndroidX AAR class extraction, Android framework jar,
 and test-worker JVM arguments. Its SDK 33 test is manifest-free; real Android

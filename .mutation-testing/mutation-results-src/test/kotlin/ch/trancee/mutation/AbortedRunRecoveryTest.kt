@@ -68,6 +68,57 @@ class AbortedRunRecoveryTest {
         assertEquals("(Queue.kt:8) isEmpty() → !isEmpty()", recovered.gaps.single().mutation)
     }
 
+    /** MutFlow logs baseline and activation lines outside any test class, as Gradle captures them. */
+    private fun mutflowLog(testClass: String, vararg lines: String): String = lines.joinToString("") {
+        val owner = if (it.contains("Starting baseline run") || it.contains("Activated mutation:")) "" else testClass
+        "[$owner] $it\n"
+    }
+
+    @Test
+    fun `a session that stops mid-mutation is recovered when the ABORT line was lost`() {
+        val lostAbort = abortSession("loop()").dropLast(1).toTypedArray()
+
+        val recovered = AbortedRunRecovery.recover(
+            listOf(mutflowLog("a.BeforeTest", *killedSession) + mutflowLog("a.HangTest", *lostAbort)),
+        )!!
+
+        val gap = recovered.gaps.single()
+        assertEquals("ABORTED", gap.type)
+        assertEquals("a.HangTest", gap.testClass)
+        assertNull(gap.test)
+        assertEquals("(Queue.kt:8) isEmpty() → !isEmpty()", gap.mutation)
+        assertTrue(gap.reason!!.contains("not captured"), gap.reason)
+        assertEquals(1, gap.remainingUntested)
+        assertEquals(MutationResultType.TimedOut, recovered.mutations.last().result)
+        assertEquals(3, recovered.discoveredMutations)
+        assertEquals(setOf("a.HangTest"), recovered.incompleteTestClasses)
+    }
+
+    @Test
+    fun `a captured ABORT with class-less activation lines yields one gap`() {
+        val captured = mutflowLog("a.BeforeTest", *killedSession) + mutflowLog("a.HangTest", *abortSession("loop()"))
+
+        val recovered = AbortedRunRecovery.recover(listOf(captured))!!
+
+        assertEquals("loop()", recovered.gaps.single().test)
+        assertEquals(2, recovered.mutations.size)
+    }
+
+    @Test
+    fun `a session that activated mutations and printed its summary is not treated as interrupted`() {
+        val completed = mutflowLog(
+            "a.QueueTest",
+            "[mutflow] Starting baseline run",
+            "[mutflow] Discovered mutation point: (Queue.kt:3) with 1 variants",
+            "[mutflow] Activated mutation: (Queue.kt:3) > → >=",
+            "✓ (Queue.kt:3) > → >=",
+            "    killed by: nonempty()",
+            "Total mutations discovered: 1",
+        )
+
+        assertNull(AbortedRunRecovery.recover(listOf(completed)))
+    }
+
     @Test
     fun `logs without an abort or prefix are not recovered`() {
         assertNull(AbortedRunRecovery.recover(listOf(log("a.BeforeTest", *killedSession), "unprefixed line\n", "")))
