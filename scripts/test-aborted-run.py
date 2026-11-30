@@ -48,7 +48,9 @@ def main() -> None:
                 stderr=subprocess.STDOUT, timeout=300,
             )
             assert result.returncode != 0, result.stdout
-            assert "[mutflow] ABORT:" in result.stdout, result.stdout
+            # MutFlow prints ABORT and exits at once; Gradle can drop that final output event, so the
+            # report must then infer the abort from the unfinished session instead.
+            abort_captured = "[mutflow] ABORT:" in result.stdout
             if attempt:
                 assert "Reusing configuration cache." in result.stdout, result.stdout
             report_file = project / "core/build/reports/mutation-results.json"
@@ -58,6 +60,9 @@ def main() -> None:
             assert report["mutationScore"] is None, report
             aborted = [gap for gap in report["executionGaps"] if gap["type"] == "ABORTED"]
             assert len(aborted) == 1, report
+            if not abort_captured:
+                assert "not captured" in aborted[0]["reason"], report
+                print(f"Attempt {attempt + 1}: ABORT line lost; the report inferred the abort.")
             stale = [gap["mutation"] for gap in report["executionGaps"] if gap["type"] == "STALE_EQUIVALENT"]
             if attempt:
                 # Recovery applies module-scoped review entries: a timed-out match is stale,
@@ -66,7 +71,8 @@ def main() -> None:
                 assert report["unmatchedEquivalents"] == [unobserved], report
             else:
                 assert stale == [] and "unmatchedEquivalents" not in report, report
-            assert aborted[0]["test"] and aborted[0]["mutation"], report
+            assert aborted[0]["mutation"], report
+            assert bool(aborted[0]["test"]) == abort_captured, report
             assert aborted[0]["testClass"] == "fixture.HangTest", report
             assert aborted[0]["remainingUntested"] == 0, report
             assert report["killed"] == 1, report
@@ -81,7 +87,7 @@ def main() -> None:
                 for mutation in report["mutations"]
             ), report
             log = project / "core/build/test-results/mutation-output/mutflowJvmTest.log"
-            assert "[mutflow] ABORT:" in log.read_text(), log
+            assert ("[mutflow] ABORT:" in log.read_text()) == abort_captured, log
             if attempt == 0:
                 with log.open("a") as stream:
                     stream.write("stale-output-sentinel\n")
