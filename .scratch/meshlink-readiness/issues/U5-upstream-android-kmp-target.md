@@ -1,13 +1,13 @@
 ---
 Type: upstream-proposal
 Status: ready-for-human
-Blocked by: 01
+Blocked by:
 ---
 
 ## Target
 
 `anschnapp/mutflow`, discussion issue. Title: "Discussion: mutation runs for the Android KMP library target's host tests".
-Before filing, ticket 01 must record whether the Android KMP target resolves mutflow's `jvm` variant. Put that output in the issue.
+Include the variant resolution evidence from the comment below in the issue.
 
 ## Problem (draft text)
 
@@ -24,7 +24,7 @@ MeshLink worked around this with a separate gated `jvm()`-only aggregate module 
 
 - React to the Android KMP target (`KotlinMultiplatformAndroidLibraryTarget`; check the class name against the current AGP).
   Create a `mutflowAndroidHostTest` compilation and task, set up the same way as the JVM one (`mutatedTest`), with the JUnit 4 runner.
-- Requires `mutflow-annotations`/`runtime` to resolve for the Android target (the jvm variant may be enough; see ticket 01).
+- No new publication is needed: the Android target already resolves the `jvm` variants of `mutflow-annotations` and `mutflow-runtime` (see the comment below).
 
 ## Acceptance tests to propose
 
@@ -38,3 +38,14 @@ MeshLink worked around this with a separate gated `jvm()`-only aggregate module 
   annotations variant. This establishes Android main compilation only, not
   Android host-test mutation support or runtime variant resolution.
   Reproduce with `python3 scripts/test-kmp-convention-fixture.py` and an Android SDK.
+- 2026-11-30, variant resolution: in the KMP fixture with the toolkit installed (`-Pfixture.android=true -Pmutflow`,
+  AGP `9.5.3`, Kotlin `2.4.21`, MutFlow `1.7.1`), `dependencyInsight` selects `jvmApiElements-published` for
+  `androidCompileClasspath` and `jvmRuntimeElements-published` for `androidRuntimeClasspath` and
+  `androidHostTestRuntimeClasspath`, for `mutflow-annotations` and `mutflow-runtime`. The Android request
+  (`org.jetbrains.kotlin.platform.type=androidJvm`, `org.gradle.jvm.environment=android`) is satisfied by the `jvm`
+  variant. MutFlow creates mutated compilations only for `jvm` and `iosSimulatorArm64`
+  (`kotlinCompilerPluginClasspathJvmMutatedMain`, `...IosSimulatorArm64MutatedMain`); none exists for `android`, and
+  `:core:tasks --all` lists only `mutflowJvmTest` and `mutflowNativeTest`. So the gap is the compilation and task, not
+  dependency resolution. Reproduce with `./gradlew -Pfixture.android=true -Pmutflow :core:dependencyInsight
+  --configuration androidHostTestRuntimeClasspath --dependency mutflow-runtime` after
+  `./bootstrap.sh install <copy> --kmp --module :core`.
