@@ -6,7 +6,7 @@ No agent client is needed for this lesson.
 
 ## Prerequisites
 
-- Java 26 and Gradle 9.8.0 on `PATH`
+- Java 26 and Gradle 9.9.3 on `PATH`
 - This toolkit cloned to a known absolute path
 - Network access for the first build
 - No ambient `MUTFLOW_*` overrides

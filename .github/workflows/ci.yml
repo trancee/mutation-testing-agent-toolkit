@@ -27,14 +27,7 @@ jobs:
           java-version: '26'
       - uses: gradle/actions/setup-gradle@v6.4.1
         with:
-          gradle-version: '9.8.0'
-      - name: Cache Gradle packages
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.gradle/caches
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+          gradle-version: '9.9.3'
       - name: Set up Kotlin test harness
         run: |
           mkdir -p /tmp/ci-test/src/main/kotlin/ch/trancee/mutation

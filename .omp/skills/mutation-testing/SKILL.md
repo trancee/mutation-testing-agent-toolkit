@@ -67,7 +67,7 @@ skills remain OMP-native under `.omp/agents/` and `.omp/skills/`.
 ### Prerequisites
 
 - Kotlin JVM project with Gradle
-- Python 3.10 or newer for setup/update; Java 26, Gradle 9.8.0, Kotlin 2.4.21, MutFlow 1.7.1 (validated baseline)
+- Python 3.10 or newer for setup/update; Java 26, Gradle 9.9.3, Kotlin 2.4.21, MutFlow 1.7.1 (validated baseline)
 - For fresh projects, use `/mutation-testing setup` first
 
 ### mutflow architecture notes

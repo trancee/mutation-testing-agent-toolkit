@@ -34,12 +34,12 @@ below.
 ## Prerequisites
 
 - Java 26
-- Gradle 9.8.0 to reproduce the repository's integration-tested baseline
+- Gradle 9.9.3 to reproduce the repository's integration-tested baseline
 - Kotlin 2.4.21
 - Python 3.10 or newer (required by the root `bootstrap.sh` install/update command)
 
 Kotlin `2.4.21` lists Gradle `9.7.0` as its latest fully supported version.
-The toolkit integration tests pass on Gradle `9.8.0`, but that does not extend
+The toolkit integration tests pass on Gradle `9.9.3`, but that does not extend
 Kotlin's documented support range. Check the
 [Kotlin Gradle plugin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html#check-for-compatibility)
 when choosing a version for your project.

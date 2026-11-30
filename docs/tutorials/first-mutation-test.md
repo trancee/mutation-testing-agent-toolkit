@@ -6,7 +6,7 @@ client or toolkit installation is needed.
 
 ## Prerequisites
 
-- Java 26 and Gradle 9.8.0 available on `PATH`
+- Java 26 and Gradle 9.9.3 available on `PATH`
 - An empty working directory for the project
 - Network access to Maven Central for the first build
 

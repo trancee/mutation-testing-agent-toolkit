@@ -11,7 +11,7 @@ do not, create one with
 
 - A Kotlin/JVM project with a multiline `plugins` block and Kotlin `2.4.21`
   pinned directly or through the default `gradle/libs.versions.toml` catalog
-- Java 26 and Gradle 9.8.0
+- Java 26 and Gradle 9.9.3
 - Python 3.10 or newer for the root `bootstrap.sh` command
 - The Mutation Testing Agent Toolkit cloned to a known location
 
