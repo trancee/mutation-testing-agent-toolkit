@@ -85,6 +85,11 @@ def test_preflight(parent: Path) -> None:
         "generated escape": ["--modules", ":core", "--generated-sources", ":core:gen=../outside"],
         "generated missing dir": ["--modules", ":core", "--generated-sources", ":core:gen"],
         "native literal": ["--modules", ":core", "--native-lib-path", 'lib"; evil()'],
+        "native producer without dir": ["--modules", ":core", "--native-lib-path", ":core:buildNative"],
+        "native producer without task": ["--modules", ":core", "--native-lib-path", ":core=lib"],
+        "native producer bad task": ["--modules", ":core", "--native-lib-path", ":core:build-$x=lib"],
+        "test module outside modules": ["--modules", ":core", "--test-modules", ":other"],
+        "test module duplicate": ["--modules", ":core", "--test-modules", ":core,:core"],
         "dependency expression": ["--modules", ":core", "--main-dependency", "project(\":core\")"],
         "kotlin version": ["--modules", ":core", "--kotlin-version", "2.4.21\"x"],
     }
@@ -94,6 +99,13 @@ def test_preflight(parent: Path) -> None:
     preview = aggregate(project, *BASE_ARGUMENTS, "--jvm-actuals", ":core:androidMain", "--print-snippet")
     assert "Print-only aggregate preview" in preview.stdout and 'include(":mutation")' in preview.stdout
     assert 'rootDir.resolve("core/src/androidMain/kotlin")' in preview.stdout
+    assert 'rootDir.resolve("core/src/commonTest/kotlin")' in preview.stdout and "dependsOn(\":" not in preview.stdout
+    selected = aggregate(
+        project, *BASE_ARGUMENTS, "--print-snippet",
+        "--native-lib-path", ":core:buildNative=core/build/native,/opt/lib",
+    )
+    assert 'dependsOn(":core:buildNative")' in selected.stdout, selected.stdout
+    assert 'rootDir.resolve("core/build/native").path, "/opt/lib"' in selected.stdout, selected.stdout
     assert snapshot(project) == before, "validation or preview changed files"
 
     settings = project / "settings.gradle.kts"
@@ -132,11 +144,31 @@ val generateBuildConfig by tasks.registering {
         file.writeText("package fixture\\n\\nobject BuildConfig { const val VERSION = \\"1.0.0\\" }\\n")
     }
 }
+
+val buildNativeStub by tasks.registering {
+    val output = layout.buildDirectory.dir("native-stub")
+    outputs.dir(output)
+    doLast { output.get().file("README").asFile.writeText("native stub") }
+}
 """)
+    extra = project / "extra"
+    (extra / "src/commonMain/kotlin/extra").mkdir(parents=True)
+    (extra / "src/commonTest/kotlin/fixture").mkdir(parents=True)
+    (extra / "build.gradle.kts").write_text((project / "core/build.gradle.kts").read_text().split("val generateBuildConfig")[0])
+    (extra / "src/commonMain/kotlin/extra/Extra.kt").write_text("package extra\n\nobject Extra { const val NAME = \"extra\" }\n")
+    # Redeclares :core's test class, as MeshLink's generated spec vectors did, so merging both commonTest dirs fails.
+    (extra / "src/commonTest/kotlin/fixture/CoreTest.kt").write_text(
+        "package fixture\n\nimport extra.Extra\nimport kotlin.test.Test\nimport kotlin.test.assertEquals\n\n"
+        "class CoreTest {\n    @Test fun extra() = assertEquals(\"extra\", Extra.NAME)\n}\n"
+    )
+    settings = project / "settings.gradle.kts"
+    settings.write_text(settings.read_text() + 'include(":extra")\n')
     arguments = [
-        *BASE_ARGUMENTS,
+        "--modules", ":core,:extra", *BASE_ARGUMENTS[2:],
+        "--test-modules", ":core",
         "--jvm-actuals", ":core:androidMain",
         "--generated-sources", ":core:generateBuildConfig=build/generated/buildConfig",
+        "--native-lib-path", ":core:buildNativeStub=core/build/native-stub",
     ]
     aggregate(project, *arguments)
     module_build = project / "mutation/build.gradle.kts"
@@ -156,6 +188,7 @@ class GeneratedSourceTest {
 }
 """)
     customized = module_build.read_text()
+    assert '"extra/src/commonMain/kotlin"' in customized and "extra/src/commonTest" not in customized, customized
     aggregate(project, *arguments)
     assert module_build.read_text() == customized, "regeneration changed the managed or user-owned content"
     assert (project / "settings.gradle.kts").read_text().count("aggregate-include begin") == 1
@@ -206,6 +239,7 @@ class GeneratedSourceTest {
     assert report["mutationsEvaluated"] > 0 and report["killed"] > 0 and report["survived"] > 0, report
     results = project / "mutation/build/test-results/mutflowJvmTest"
     assert (results / "TEST-fixture.CoreTest.xml").is_file(), "commonTest sources were not aggregated"
+    assert "> Task :core:buildNativeStub" in first.stdout, "the --native-lib-path producer did not run"
     assert (results / "TEST-fixture.GeneratedSourceTest.xml").is_file(), first.stdout
     assert 'name="upper()"' in (results / "TEST-fixture.MutationWrapper.xml").read_text(), first.stdout
     repeated = run(mutation_command, expect_success=False)

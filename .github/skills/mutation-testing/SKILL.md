@@ -70,7 +70,9 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   runs, are listed in optional `unmatchedEquivalents` and are not a gap. Never reuse
   a report left by an earlier invocation after compilation or discovery failure.
 - A worker abort is an `ABORTED` gap; preserve partial output and report the
-  `abortedRun` timeout before interpreting other findings.
+  `abortedRun` timeout before interpreting other findings. Later test classes
+  in that JVM did not run; rerun each in a separate invocation with
+  `-PmutationTest.includes=<class>` instead of treating them as untested code.
 - Report `executionGaps[].type`, optional `mutations[].classification`, and
   `equivalentCount`; classification does not change the survivor outcome.
   Report optional `unmatchedEquivalents` as unverified entries, not gaps, and do

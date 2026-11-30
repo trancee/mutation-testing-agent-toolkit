@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-human
+Status: resolved
 Blocked by: 03
 ---
 
@@ -22,8 +22,13 @@ Choose one:
 
 ## Acceptance
 
-- [ ] The owner records the decision here, with measured ungated configuration time with and without the
+- [x] The owner records the decision here, with measured ungated configuration time with and without the
       install on the KMP fixture.
-- [ ] If option 2 or 3 is chosen, write a follow-up implementation ticket.
+- [x] If option 2 or 3 is chosen, write a follow-up implementation ticket.
 
 ## Comments
+
+2026-11-30 (feat/meshlink-acceptance-followups): owner decision: keep `buildSrc` and document its cost. Measured on `fixtures/kmp-convention`
+(Gradle 9.9.3, macOS arm64, warm daemon, `help`): first build 9.7 s without the install and 12.6 s with it;
+configuration-cache-off rebuilds 2.8 s and 3.8–3.9 s; configuration-cache reuse 1.6 s for both. Documented in
+`docs/how-to/manual-setup.md` (KMP gated section). No follow-up implementation ticket.

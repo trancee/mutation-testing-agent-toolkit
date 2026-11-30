@@ -859,9 +859,17 @@ if [[ "$MODULE_PATH" == ":" ]]; then
 else
     gradle_task="${MODULE_PATH}:mutationResults"
 fi
-echo "  2. test-executor runs: gradle $gradle_task"
+gradle_command="gradle"
+if [[ -x "$PROJECT_PATH/gradlew" ]]; then
+    gradle_command="./gradlew"
+fi
+gate_argument=""
+if [[ "$GATED" == "1" ]]; then
+    gate_argument="-Pmutflow "
+fi
+echo "  2. test-executor runs: $gradle_command $gate_argument$gradle_task"
 echo "  3. test-auditor parses results and reports score"
 echo "  4. test-refactor-specialist proposes boundary tests for survivors"
 echo "  5. Copilot CLI: restart or run /skills reload, then use /mutation-testing"
 echo ""
-echo "Or run directly: cd $PROJECT_PATH && gradle $gradle_task"
+printf 'Or run directly: cd %q && %s %s%s\n' "$PROJECT_PATH" "$gradle_command" "$gate_argument" "$gradle_task"

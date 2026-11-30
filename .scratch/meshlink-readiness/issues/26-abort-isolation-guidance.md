@@ -1,6 +1,6 @@
 ---
 Type: docs
-Status: ready-for-agent
+Status: resolved
 Blocked by: 08
 ---
 
@@ -21,7 +21,15 @@ remaining evidence in the meantime.
 
 ## Acceptance
 
-- [ ] Both adapters' guidance includes the procedure, and the adapter parity check stays green.
-- [ ] The documentation example tests stay green.
+- [x] Both adapters' guidance includes the procedure, and the adapter parity check stays green.
+- [x] The documentation example tests stay green.
 
 ## Comments
+
+2026-11-30 (feat/meshlink-acceptance-followups): both auditors now say that an abort ends the JVM, so later test classes did not run; they report
+that evidence as unavailable, not zero, and recommend rerunning each remaining class with
+`-PmutationTest.includes=<class>`. This is a new shared contract. Both skills, both `AGENT-USAGE.md` files and the
+troubleshooting guide carry the procedure. Proof:
+
+- `python3 scripts/check-mutation-agent-contracts.py`
+- `python3 scripts/test-adapter-parity.py`

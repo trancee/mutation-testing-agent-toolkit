@@ -89,7 +89,9 @@ Key mutflow constraints that affect orchestration:
 - KMP common tests stay plain `kotlin.test`; set DSL `maxMutationRuns` to 10/30/`Int.MAX_VALUE` for quick/standard/deep. `mutationResults` selects dedicated JVM mutation tasks.
 - Require schema 3 reports: `killed / (mutationsEvaluated - equivalentCount)`, null for gaps or a zero denominator; preserve discovered/untested totals and `testClass::displayName` identities. Only the user edits reviewed equivalents in `.mutation-testing/equivalents.json`; an entry may carry an optional `module` Gradle path and classifies all of its surviving per-class matches. A `STALE_EQUIVALENT` gap means an entry matched a killed or timed-out result, or matched nothing although an exhaustive run observed its source file; unobserved entries, including those skipped by filtered or budget-limited runs, are listed in optional `unmatchedEquivalents` and are not a gap. Do not reuse old JSON after failed compilation.
 - A worker abort is an `ABORTED` gap; preserve partial output and report the
-  `abortedRun` timeout before interpreting other findings.
+  `abortedRun` timeout before interpreting other findings. Later test classes
+  in that JVM did not run; rerun each in a separate invocation with
+  `-PmutationTest.includes=<class>` instead of treating them as untested code.
 - Report `executionGaps[].type`, optional `mutations[].classification`, and
   `equivalentCount`; classification does not change the survivor outcome.
   Report optional `unmatchedEquivalents` as unverified entries, not gaps, and do

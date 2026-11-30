@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-human
+Status: resolved
 Blocked by: 05
 ---
 
@@ -22,7 +22,13 @@ poor one. This was observed in ticket 12.
 
 ## Acceptance
 
-- [ ] The owner records the decision here.
-- [ ] The schema documentation, both adapters' result-reading guidance, and the tests match the decision.
+- [x] The owner records the decision here.
+- [x] The schema documentation, both adapters' result-reading guidance, and the tests match the decision.
 
 ## Comments
+
+2026-11-30 (feat/meshlink-acceptance-followups): owner decision: keep `Poor` (schema 3 stays unchanged) and document it.
+`docs/reference/mutation-results-format.md` states that `qualityBand` is meaningful only when `mutationScore` is
+non-null. Both auditors report the band as unavailable in that case, enforced by a new shared contract in
+`scripts/check-mutation-agent-contracts.py`; both `AGENT-USAGE.md` files say the same. The existing
+`MutationStatsTest` "empty mutations list yields null score and Poor band" already pins the behaviour.

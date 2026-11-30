@@ -188,11 +188,11 @@ and [the results task](.mutation-testing/mutation-results.gradle.kts).
 | Recorded outcomes | `mutationsEvaluated = killed + survived + timedOut` |
 | Budget-limited run | `totalMutations = mutationsEvaluated + untestedMutations`; score covers evaluated outcomes only |
 | Reviewed equivalent survivor | Remains visible; score is `killed / (mutationsEvaluated - equivalentCount)`; only the user edits `.mutation-testing/equivalents.json` |
-| Any execution gap or zero non-equivalent evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes |
+| Any execution gap or zero non-equivalent evaluations | Score and Wilson interval unavailable; gaps never subtract recorded outcomes. `qualityBand` still reads `Poor` and carries no meaning while `mutationScore` is null |
 | `STALE_EQUIVALENT` | A reviewed entry for this module matched a killed or timed-out result, or is absent although every class observing its source file ran exhaustively |
 | `unmatchedEquivalents` | Optional list of unmatched reviewed entries not provably stale (file unobserved or an observing class left mutations untested); unverified, not a gap |
 | Nonzero exit, survivors/timeouts, current JSON without gaps | Recorded mutation outcomes; strict failures do not imply incomplete reporting |
-| Worker abort and current recovered JSON | `ABORTED` gap; retain partial output, XML and `build/test-results/mutation-output/` logs |
+| Worker abort and current recovered JSON | `ABORTED` gap; retain partial output, XML and `build/test-results/mutation-output/` logs. Later test classes in that JVM did not run; rerun each separately with `-PmutationTest.includes=<class>` |
 | Ordinary/baseline failure or inconsistent/missing summary | Gap; aggregate quality is not valid |
 | Configuration/compilation/discovery failure, missing current JSON | Report failure and unavailable evidence; retained old JSON is not a fallback |
 

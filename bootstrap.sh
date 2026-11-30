@@ -6,8 +6,9 @@ usage() {
 Usage:
   ./bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path] [--kotlin-version X] [--print-snippet]
   ./bootstrap.sh update [project-path] [--dry-run] [--force RELATIVE_PATH]...
-  ./bootstrap.sh aggregate [project-path] --modules :a,:b [--jvm-actuals :a:androidMain]
-      [--generated-sources :a:task=dir] [--native-lib-path PATH] [--main-dependency X]
+  ./bootstrap.sh aggregate [project-path] --modules :a,:b [--test-modules :a]
+      [--jvm-actuals :a:androidMain] [--generated-sources :a:task=dir]
+      [--native-lib-path [:a:task=]PATH] [--main-dependency X]
       [--test-dependency X] [--kotlin-version X] [--print-snippet]
   ./bootstrap.sh --help
 

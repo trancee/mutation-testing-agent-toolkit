@@ -113,6 +113,7 @@ Report: `<module>/build/reports/mutation-results.json`. Require schema 3:
   adds reviewed entries to `.mutation-testing/equivalents.json`; agents may
   propose entries with evidence. Reviewed survivors remain visible.
 - Any execution gap or zero non-equivalent evaluations makes score/interval unavailable.
+  `qualityBand` then still reads `Poor`; report the band as unavailable.
 - `STALE_EQUIVALENT` means an entry for this module matched a killed or
   timed-out result, or is absent although every class observing its source
   file ran exhaustively. An entry classifies all of its surviving per-class
@@ -122,7 +123,9 @@ Report: `<module>/build/reports/mutation-results.json`. Require schema 3:
 - A terminated test JVM produces an `ABORTED` gap when its diagnostic is
   captured. Preserve partial console output, any XML, and the current
   `build/test-results/mutation-output/` logs; `abortedRun` identifies its
-  timed-out mutation when available. Counts may be incomplete.
+  timed-out mutation when available. Counts may be incomplete. Later test
+  classes in that JVM did not run; rerun each in a separate invocation with
+  `-PmutationTest.includes=<class>`.
 - Strict survivor/timeouts may fail Gradle while retaining a complete report.
 - Ordinary/baseline failures invalidate quality. Compilation/configuration/
   discovery failure may produce no report; old JSON is not current evidence.

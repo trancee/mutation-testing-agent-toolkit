@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: ready-for-agent
+Status: resolved
 Blocked by: 07
 ---
 
@@ -23,12 +23,22 @@ marker that filters `commonTest` back to one directory.
 
 ## Acceptance
 
-- [ ] `scripts/test-aggregate-module.py` covers:
+- [x] `scripts/test-aggregate-module.py` covers:
   - the default (all modules);
   - a subset;
   - a value outside `--modules` (rejected).
-- [ ] Two modules whose test sources declare the same top-level symbol aggregate and compile with
+- [x] Two modules whose test sources declare the same top-level symbol aggregate and compile with
       `--test-modules` naming only one of them.
-- [ ] The adapter parity check stays green.
+- [x] The adapter parity check stays green.
 
 ## Comments
+
+2026-11-30 (feat/meshlink-acceptance-followups): added `--test-modules`, a subset of `--modules` that defaults to all of them. Only the
+selected modules contribute `src/commonTest/kotlin`; the managed region records the subset. Unknown and duplicate
+values are rejected. The Gradle fixture adds an `:extra` module whose `commonTest` redeclares `fixture.CoreTest`:
+with `--test-modules :core`, the aggregate compiles and runs. Without it, compilation fails with
+`CLASSIFIER_REDECLARATION` (checked by hand). The adapters mention only the base `aggregate` command, so they
+need no change; the options are in `docs/reference/aggregate-module.md` and the `bootstrap.sh` usage. Proof:
+
+- `python3 scripts/test-aggregate-module.py`
+- `python3 scripts/test-adapter-parity.py`

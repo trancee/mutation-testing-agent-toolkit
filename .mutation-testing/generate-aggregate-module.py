@@ -88,9 +88,10 @@ class AggregateError(Exception):
 class Options:
     root: Path
     modules: list[str]
+    test_modules: list[str] = field(default_factory=list)
     jvm_actuals: list[tuple[str, str]] = field(default_factory=list)
     generated_sources: list[tuple[str, str, str]] = field(default_factory=list)
-    native_library_paths: list[str] = field(default_factory=list)
+    native_library_paths: list[tuple[str | None, str]] = field(default_factory=list)
     main_dependencies: list[str] = field(default_factory=list)
     test_dependencies: list[str] = field(default_factory=list)
     kotlin_version: str | None = None
@@ -137,9 +138,10 @@ def parse_options(argv: list[str]) -> Options:
     )
     parser.add_argument("project_path", nargs="?", default=".", help="Gradle root project (default: current directory)")
     parser.add_argument("--modules", action="append", required=True, help="Comma-separated KMP modules whose common sources and tests are aggregated")
+    parser.add_argument("--test-modules", action="append", help="Subset of --modules whose commonTest sources are aggregated (default: all)")
     parser.add_argument("--jvm-actuals", action="append", help="Source sets with JVM-compatible actuals, for example :core:androidMain")
     parser.add_argument("--generated-sources", action="append", help="Generated common sources as :module:task=module-relative/dir")
-    parser.add_argument("--native-lib-path", action="append", help="Host native library directory for java.library.path")
+    parser.add_argument("--native-lib-path", action="append", help="Host native library directory for java.library.path, optionally :project:task=dir to build it first")
     parser.add_argument("--main-dependency", action="append", help="commonMain dependency coordinate or libs.* catalog accessor")
     parser.add_argument("--test-dependency", action="append", help="commonTest dependency coordinate or libs.* catalog accessor")
     parser.add_argument("--kotlin-version", help="Kotlin version passed to the gated installer")
@@ -162,7 +164,16 @@ def parse_options(argv: list[str]) -> Options:
     if len(set(modules)) != len(modules):
         raise AggregateError("--modules contains duplicates.")
 
-    options = Options(root=root, modules=modules, print_snippet=arguments.print_snippet)
+    test_modules = split_values(arguments.test_modules) if arguments.test_modules is not None else list(modules)
+    if not test_modules:
+        raise AggregateError("--test-modules requires at least one Gradle module path.")
+    for module in test_modules:
+        if module not in modules:
+            raise AggregateError(f"--test-modules '{module}' must be listed in --modules.")
+    if len(set(test_modules)) != len(test_modules):
+        raise AggregateError("--test-modules contains duplicates.")
+
+    options = Options(root=root, modules=modules, test_modules=test_modules, print_snippet=arguments.print_snippet)
     for value in split_values(arguments.jvm_actuals):
         owner, source_set = split_owner(value, "--jvm-actuals", modules)
         if not SOURCE_SET.match(source_set) or source_set in {"commonMain", "commonTest"}:
@@ -178,9 +189,16 @@ def parse_options(argv: list[str]) -> Options:
             )
         options.generated_sources.append((owner, task, relative.as_posix()))
     for value in split_values(arguments.native_lib_path):
-        if UNSAFE_LITERAL.search(value):
+        producer: str | None = None
+        path = value
+        if value.startswith(":"):
+            producer, separator, path = value.partition("=")
+            if not separator or not path or not GRADLE_PATH.match(producer) or producer.count(":") < 2 \
+                    or not TASK_NAME.match(producer.rsplit(":", 1)[1]):
+                raise AggregateError(f"--native-lib-path expects DIR or ':project:task=DIR', got '{value}'.")
+        if UNSAFE_LITERAL.search(path):
             raise AggregateError(f"--native-lib-path '{value}' contains characters that cannot be generated safely.")
-        options.native_library_paths.append(value)
+        options.native_library_paths.append((producer, path))
     for attribute, values in (("main_dependencies", arguments.main_dependency), ("test_dependencies", arguments.test_dependency)):
         for value in split_values(values):
             if not (COORDINATE.match(value) or CATALOG_ACCESSOR.match(value)):
@@ -227,7 +245,7 @@ def render_region(options: Options) -> str:
             raise AggregateError(f"module '{module}' has no src/commonMain/kotlin source directory.")
         common_main.append(f'kotlin.srcDir(rootDir.resolve("{relative_literal(root, main)}"))')
         test = directory / "src/commonTest/kotlin"
-        if test.is_dir():
+        if module in options.test_modules and test.is_dir():
             common_test.append(f'kotlin.srcDir(rootDir.resolve("{relative_literal(root, test)}"))')
 
     checked: list[tuple[str, str, str | None]] = []
@@ -259,6 +277,7 @@ def render_region(options: Options) -> str:
         "// Generated by bootstrap.sh aggregate. Rerun the command to change this region;",
         "// edits inside it are reported as conflicts. Content after the end marker is preserved.",
         f"// Aggregated modules: {', '.join(options.modules)}",
+        *([f"// Aggregated test modules: {', '.join(options.test_modules)}"] if options.test_modules != options.modules else []),
         "plugins {",
         f"    {kotlin_plugin_declaration(root)}",
         "}",
@@ -275,12 +294,14 @@ def render_region(options: Options) -> str:
     if options.native_library_paths:
         entries = ", ".join(
             f'"{value}"' if Path(value).is_absolute() else f'rootDir.resolve("{value}").path'
-            for value in options.native_library_paths
+            for _, value in options.native_library_paths
         )
+        producers = list(dict.fromkeys(p for p, _ in options.native_library_paths if p))
         lines += [
             "",
             f"val aggregateNativeLibraryPath = listOf({entries}).joinToString(File.pathSeparator)",
             "tasks.withType<Test>().configureEach {",
+            *[f'    dependsOn("{producer}")' for producer in producers],
             '    systemProperty("java.library.path", aggregateNativeLibraryPath)',
             "}",
         ]

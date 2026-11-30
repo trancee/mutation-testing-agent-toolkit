@@ -27,6 +27,7 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
    - Good: >60% and ≤80%
    - Fair: >30% and ≤60%
    - Poor: ≤30%
+   - When the score is null, the JSON `qualityBand` still reads `Poor`; report the quality band as unavailable instead.
 7. **Confidence level**: Based on non-equivalent evaluated mutation count:
    - Low: <10 mutations
    - Medium: 10-50 mutations
@@ -41,7 +42,11 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
     Recommend reviewing a justified `// mutflow:ignore`, a JVM-only wrapper
     with a cooperative `withTimeout` inside `MutFlow.underTest`, or a
     class-level `excludeTargets` rerun. The latter is coarse; per-mutation
-    exclusions and resuming need upstream support.
+    exclusions and resuming need upstream support. The abort ends the test
+    JVM, so later test classes in that invocation did not run. Report their
+    evidence as unavailable, not as zero, and recommend rerunning each
+    remaining class in a separate invocation with
+    `-PmutationTest.includes=<class>`.
 
 ## Known limitations
 
