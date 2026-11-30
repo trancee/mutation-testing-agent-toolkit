@@ -99,6 +99,7 @@ U1–U8 upstream discussion drafts                       independent; owner open
 | 24 | `buildSrc` cost in ordinary builds (from 12) | task | resolved |
 | 25 | `qualityBand` when the score is unavailable (from 12) | task | resolved |
 | 26 | Abort isolation guidance (from 12) | docs | resolved |
+| 27 | Recover outcomes finished before an abort (from 12 re-run) | bug | resolved |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | ready-for-human |
 | U3 | Upstream: resume after a hang abort | upstream-proposal | ready-for-human |

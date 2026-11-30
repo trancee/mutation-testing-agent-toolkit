@@ -75,7 +75,16 @@ def main() -> None:
             assert bool(aborted[0]["test"]) == abort_captured, report
             assert aborted[0]["testClass"] == "fixture.HangTest", report
             assert aborted[0]["remainingUntested"] == 0, report
-            assert report["killed"] == 1, report
+            # HangTest finished these runs before the hang; MutFlow never printed their summary.
+            recovered = sorted(
+                (mutation["originalOperator"], mutation["variantOperator"], mutation["result"])
+                for mutation in report["mutations"]
+                if mutation["testClass"] == "fixture.HangTest" and not mutation.get("abortedRun")
+            )
+            assert recovered == [
+                ("0", "-1", "Survived"), ("0", "1", "Killed"), (">", "<", "Killed"), (">", ">=", "Survived"),
+            ], report
+            assert report["killed"] == 3 and report["survived"] == 2, report
             assert any(
                 mutation["result"] == "Killed" and mutation["testClass"] == "fixture.BeforeAbortTest"
                 and mutation["killedByTests"] == ["fixture.BeforeAbortTest::nonempty()"]

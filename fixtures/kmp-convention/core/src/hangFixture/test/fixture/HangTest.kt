@@ -10,6 +10,8 @@ class HangTest {
         MutFlow.underTest {
             runTest {
                 val target = HangTarget()
+                // Runs before the hang, so their outcomes must survive the abort.
+                check(target.ready(1))
                 val queue = listOf(1)
                 while (target.empty(queue)) yield()
             }

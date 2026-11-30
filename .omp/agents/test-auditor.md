@@ -46,7 +46,9 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
     JVM, so later test classes in that invocation did not run. Report their
     evidence as unavailable, not as zero, and recommend rerunning each
     remaining class in a separate invocation with
-    `-PmutationTest.includes=<class>`.
+    `-PmutationTest.includes=<class>`. `Killed` outcomes recovered from the
+    aborted class have no killers; do not use them as zombie or redundancy
+    evidence.
 
 ## Known limitations
 
