@@ -84,7 +84,7 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 09 | Robolectric runner template (approved JVM companion scope; Android host tests remain unsupported) | task | resolved |
 | 10 | Capability matrix and upstream feature tracking | task | resolved |
 | 11 | Adapter parity for new options | task | resolved |
-| 12 | MeshLink acceptance run | research | ready-for-human |
+| 12 | MeshLink acceptance run | research | resolved |
 | 13 | Installer correctness follow-ups (audit of 02) | task | resolved |
 | 14 | Gate hardening (audit of 03) | task | resolved |
 | 15 | Equivalent-mutant scoping (audit of 06) | task | resolved |
@@ -93,6 +93,12 @@ U1–U7 upstream discussion drafts                       independent; owner open
 | 18 | Stronger adapter parity check (audit of 11) | task | resolved |
 | 19 | Aborted-run recovery refactor (audit of 05) | task | resolved |
 | 20 | Robolectric fixture coverage (audit of 09) | task | resolved |
+| 21 | Aggregate `--test-modules` (from 12) | task | ready-for-agent |
+| 22 | `--native-lib-path` producer task (from 12) | task | ready-for-agent |
+| 23 | Gated install run hint includes the gate (from 12) | task | ready-for-agent |
+| 24 | `buildSrc` cost in ordinary builds (from 12) | task | ready-for-human |
+| 25 | `qualityBand` when the score is unavailable (from 12) | task | ready-for-human |
+| 26 | Abort isolation guidance (from 12) | docs | ready-for-agent |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | ready-for-human |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | ready-for-human |
 | U3 | Upstream: resume after a hang abort | upstream-proposal | ready-for-human |
