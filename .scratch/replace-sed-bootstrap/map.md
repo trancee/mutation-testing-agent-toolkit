@@ -1,8 +1,11 @@
-# A wayfinder map: Replace sed-based bootstrap with structured Gradle init script
+# A wayfinder map: Harden the bootstrap's build-file edits
 
 ## Destination
 
-Replace the fragile `sed`-based modifications in `bootstrap-mutation-testing.sh` (Step 3: lines 102–187) with a structured Gradle init script that programmatically adds the mutflow plugin, mutation-results apply, JUnit dependencies, and mutflow configuration to the target project. The init script must be idempotent, cross-platform (BSD sed → Gradle API), and handle arbitrary `build.gradle.kts` structures.
+Make the bootstrap's `build.gradle.kts` edits robust without changing the install model. The original destination, a
+Gradle init script that handles arbitrary build structures, was researched (ticket 01) and rejected (ticket 02,
+[ADR 0008](../../docs/adr/0008-harden-anchored-bootstrap-edits.md)), because it breaks IDE resolution of the mutflow
+API without extra setup.
 
 ## Notes
 
@@ -25,21 +28,24 @@ Replace the fragile `sed`-based modifications in `bootstrap-mutation-testing.sh`
   binary results plugin. Delivery has to be `--init-script` on every invocation, and toggling costs about 9 s of
   configuration on the KMP fixture. See [`issues/01-research-gradle-init-script.md`](issues/01-research-gradle-init-script.md#answer).
 
+- **02 (resolved)**: keep anchored edits, hardened by a brace-aware Python helper that anchors on top-level blocks only.
+  One-line and comment variants of `plugins {}` are supported, the results apply follows the `plugins` block, and the
+  ADR 0005 gate is unchanged. Init-script, parser and hybrid installs are rejected. See
+  [`issues/02-grill-structured-bootstrap.md`](issues/02-grill-structured-bootstrap.md#answer).
+- **03 (resolved)**: implemented on `feat/harden-bootstrap-edits`.
+
 ## Not yet specified
 
-- How the IDE should see init-script wiring (the mutflow API and `src/mutflowTest/kotlin`) — ticket 02.
-- Whether the init script replaces or complements the ADR 0005 `-Pmutflow` gate — ticket 02.
-- How the init script reliably finds the nested plugin build that owns KGP, beyond the spike's `kotlin-dsl` signal.
+Nothing. The init-script questions closed with ticket 02's rejection of that model.
 
 ## Open tickets (frontier)
 
-- `issues/02-grill-structured-bootstrap.md` — **Grilling** (frontier, `ready-for-human`): choose between a persistent `--init-script`, parser-based build-file edits, or keeping anchored edits, using ticket 01's evidence
-- `issues/03-task-rewrite-bootstrap.md` — **Task** (blocked by 02): implement the chosen approach
+None. Tickets 01–03 are resolved.
 
 ## Out of scope
 
 - Changing the mutflow plugin API or Gradle task structure
 - Replacing the buildSrc generation (that's already structured — it copies typed Kotlin sources)
-- Changing the results *contract* (`mutation-results.json` schema 3); converting the script to a binary plugin is in scope only if ticket 02 picks it
+- Changing the results *contract* (`mutation-results.json` schema 3); ticket 02 kept the script plugin
 
-## Status: frontier 🚧
+## Status: done ✅
