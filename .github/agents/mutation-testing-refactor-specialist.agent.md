@@ -38,4 +38,5 @@ mutations, credible zombie candidates, and over-mocked behavior.
   are needed to validate a proposed refactor.
 
 Return the changed test paths or proposed diff, the mutations addressed,
-rationale, approval status, and validation still required.
+rationale, approval status, and validation still required. For applied changes,
+include rollback instructions with a safe command or backup file path.
