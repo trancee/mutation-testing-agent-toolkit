@@ -27,7 +27,7 @@ and relevant source. Do not modify files or run tests.
   Upstream may truncate long killer names, so unresolved matches remain uncertain.
 - Use recorded Wilson 95% confidence bounds when available. Otherwise calculate
   them from the non-equivalent evaluated mutation count and score, and show the inputs.
-- Quality bands are toolkit policy: Excellent >80%, Good >60% and ≤80%, Fair >30% and ≤60%, Poor ≤30%. Do not present them as Scott-CC thresholds.
+- Quality bands are toolkit policy: Excellent >80%, Good >60% and ≤80%, Fair >30% and ≤60%, Poor ≤30%. Do not present them as Scott-CC thresholds. When the score is null, the JSON `qualityBand` still reads `Poor`; report the quality band as unavailable instead.
 - Confidence: Low <10 non-equivalent evaluations, Medium 10–50, High >50.
 - Use `testKillerMatrix` and `killedByTests` when present, or per-test killer
   details in executor output, to identify zombie candidates. If no per-test
@@ -48,7 +48,11 @@ and relevant source. Do not modify files or run tests.
   Recommend reviewing `// mutflow:ignore` only when justified, a JVM-only
   wrapper with a cooperative `withTimeout` inside `MutFlow.underTest`, or a
   class-level `excludeTargets` rerun. The latter is coarse; per-mutation
-  exclusions and resuming need upstream support.
+  exclusions and resuming need upstream support. The abort ends the test
+  JVM, so later test classes in that invocation did not run. Report their
+  evidence as unavailable, not as zero, and recommend rerunning each
+  remaining class in a separate invocation with
+  `-PmutationTest.includes=<class>`.
 
 Return a structured report with totals, score, quality band, confidence,
 confidence interval, survivors, timed-out mutations, gaps, zombie candidates,

@@ -216,6 +216,11 @@ ROLES = {
                 r"Excellent >80%, Good >60% and ≤80%, Fair >30% and ≤60%, Poor ≤30%",
             ),
             Contract(
+                "reports no quality band without a score",
+                r"score is null.*`qualityBand` still reads `Poor`.*quality band as unavailable",
+                r"score is null.*`qualityBand` still reads `Poor`.*quality band as unavailable",
+            ),
+            Contract(
                 "requires per-test evidence for zombie candidates",
                 r"Do not classify zombie candidates when the available results do not identify which tests killed mutations",
                 r"do not classify zombie candidates",
@@ -229,6 +234,13 @@ ROLES = {
                 "prioritizes aborted-run details",
                 r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
                 r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
+            ),
+            Contract(
+                "isolates test classes left unrun by an abort",
+                r"later test classes.*did not run.*unavailable, not as zero.*separate invocation.*"
+                r"`-PmutationTest\.includes=<class>`",
+                r"later test classes.*did not run.*unavailable, not as zero.*separate invocation.*"
+                r"`-PmutationTest\.includes=<class>`",
             ),
             Contract(
                 "distinguishes generated-test instrumentation from assertion gaps",

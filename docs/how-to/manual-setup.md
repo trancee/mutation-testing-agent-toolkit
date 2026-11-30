@@ -302,6 +302,20 @@ module build file receives the gated mutflow and results wiring when the
 target set is mixed or unknown. For a recognized JVM-only module, omit
 `-Pmutflow` unless you requested `--gated`.
 
+The gate keeps MutFlow out of ordinary builds, but not `buildSrc`: Gradle
+compiles and loads it for every build. Published artifacts are unaffected.
+Measured on `fixtures/kmp-convention` (Gradle 9.9.3, macOS arm64, warm daemon,
+`help` task):
+
+| Build | Without install | With gated install |
+|-------|-----------------|--------------------|
+| First build of a fresh checkout (compiles `buildSrc`) | 9.7 s | 12.6 s |
+| Later builds, configuration cache off | 2.8 s | 3.8–3.9 s |
+| Later builds, configuration cache reused | 1.6 s | 1.6 s |
+
+Changing `buildSrc`, for example by updating the toolkit, invalidates the
+configuration cache and rebuilds dependent build scripts once.
+
 ## Verify setup
 
 Run from the configured module, using its wrapper when available:

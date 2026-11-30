@@ -42,7 +42,7 @@ file as evidence.
 | `schemaVersion` | number | `3`; reports without this field use the legacy contract |
 | `generatedAt` | number | Unix timestamp (milliseconds) when JSON was generated; test XML may have been reused by Gradle |
 | `mutationScore` | number/null | `killed / (mutationsEvaluated - equivalentCount)` (0.0–1.0). `null` for a zero denominator or any execution gap. |
-| `qualityBand` | string | Excellent / Good / Fair / Poor (see quality bands table) |
+| `qualityBand` | string | Excellent / Good / Fair / Poor (see quality bands table). Always present; meaningful only when `mutationScore` is non-null |
 | `confidence` | string | Low / Medium / High (based on non-equivalent evaluated outcomes, not discovered totals) |
 | `totalMutations` | number | Discovered mutations summed across selected test-class sessions, not globally deduplicated |
 | `killed` | number | Mutations caught by at least one test |
@@ -233,6 +233,11 @@ These thresholds are toolkit policy and are not inherited from Scott-CC.
 | Good | >60% and ≤80% |
 | Fair | >30% and ≤60% |
 | Poor | ≤30% |
+
+When `mutationScore` is null, for example after an execution gap, `qualityBand`
+is still written as `Poor` to keep the field non-nullable. It carries no
+meaning in that case: read `mutationScore` first and report the band as
+unavailable. The Markdown summary already shows "Unavailable".
 
 ## Confidence levels
 

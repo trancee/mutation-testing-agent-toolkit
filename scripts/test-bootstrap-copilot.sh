@@ -288,6 +288,7 @@ grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: --kotlin-version)' \
 
 preview_then_install "$convention_project" convention --kmp --module :core
 grep -Fq 'module plugins block will be preserved' "$tmp_root/convention-install.log"
+grep -Eq '^Or run directly: cd .+ && gradle -Pmutflow :core:mutationResults$' "$tmp_root/convention-install.log"
 if grep -Fq 'id("io.github.anschnapp.mutflow")' "$convention_project/core/build.gradle.kts"; then
     echo "Convention module plugins block was edited." >&2
     exit 1
@@ -325,8 +326,12 @@ fi
 grep -Fxq '+// mutation-testing: gated-kmp' "$tmp_root/gated-preview.log"
 "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-root.log" 2>&1
 grep -Fq 'mutation-testing: gated-kmp' "$gated_root/build.gradle.kts"
+grep -Eq '^Or run directly: cd .+ && gradle -Pmutflow mutationResults$' "$tmp_root/gated-root.log"
 cp "$gated_root/build.gradle.kts" "$tmp_root/gated-root-installed"
+printf '#!/bin/sh\n' > "$gated_root/gradlew" && chmod +x "$gated_root/gradlew"
 "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-root-reinstall.log" 2>&1
+grep -Eq '^Or run directly: cd .+ && \./gradlew -Pmutflow mutationResults$' "$tmp_root/gated-root-reinstall.log"
+rm "$gated_root/gradlew"
 cmp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
 python3 - "$gated_root/build.gradle.kts" "$repo_root/docs/how-to/manual-setup.md" <<'PY'
 import sys
@@ -410,6 +415,7 @@ cmp "$tmp_root/root-conflict-before" "$root_conflict/build.gradle.kts"
 preview_project="$tmp_root/preview-project"
 write_minimal_project "$preview_project"
 preview_then_install "$preview_project" minimal-jvm
+grep -Eq '^Or run directly: cd .+ && gradle mutationResults$' "$tmp_root/minimal-jvm-install.log"
 grep -Fxq '+++ b/settings.gradle.kts' "$tmp_root/minimal-jvm-preview.diff"
 grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.7.1"' "$tmp_root/minimal-jvm-preview.diff"
 

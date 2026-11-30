@@ -15,10 +15,11 @@ target, for example when its tests run as Android host tests or on iOS. See
 | Option | Repeatable | Value | Effect |
 |--------|------------|-------|--------|
 | `project-path` | No | Gradle root directory; default `.` | Root that contains `settings.gradle.kts`. |
-| `--modules` | Yes, or comma-separated | Gradle paths such as `:core` | Adds each module's `src/commonMain/kotlin` to `commonMain` and `src/commonTest/kotlin`, when present, to `commonTest`. Required. |
+| `--modules` | Yes, or comma-separated | Gradle paths such as `:core` | Adds each module's `src/commonMain/kotlin` to `commonMain` and, for modules selected by `--test-modules`, `src/commonTest/kotlin`, when present, to `commonTest`. Required. |
+| `--test-modules` | Yes, or comma-separated | Subset of `--modules` | Limits which modules contribute `commonTest` sources. Default: all of `--modules`. Use it when test sources of different modules declare the same symbols, for example generated test vectors. |
 | `--jvm-actuals` | Yes, or comma-separated | `:module:sourceSet`, such as `:core:androidMain` | Adds `src/<sourceSet>/kotlin` to `jvmMain`. The module must be listed in `--modules`. |
 | `--generated-sources` | Yes, or comma-separated | `:module:task=module-relative/dir` | Adds the directory to `commonMain`, built by the named task. |
-| `--native-lib-path` | Yes, or comma-separated | Root-relative or absolute directory | Sets `java.library.path` for the module's test tasks. Absolute paths are host-specific. |
+| `--native-lib-path` | Yes, or comma-separated | Root-relative or absolute directory, or `:project:task=dir` | Sets `java.library.path` for the module's test tasks. With the `:project:task=` prefix, the test tasks also depend on that task, so a clean checkout builds the library first. Absolute paths are host-specific. |
 | `--main-dependency` | Yes, or comma-separated | `group:name[:version]` or `libs.*` accessor | Adds a `commonMain` `implementation` dependency. |
 | `--test-dependency` | Yes, or comma-separated | `group:name[:version]` or `libs.*` accessor | Adds a `commonTest` `implementation` dependency. `kotlin("test")` is always added. |
 | `--kotlin-version` | No | Version such as `2.4.21` | Passed to the gated installer when it cannot resolve a Kotlin pin. |
