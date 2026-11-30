@@ -157,6 +157,11 @@ ROLES = {
                 + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
             ),
             Contract(
+                "closes test-created objects that own a coroutine scope",
+                r"Close objects the test creates.*own scope.*`finally` inside `runTest`",
+                r"Close objects the test creates.*own\s+scope.*`finally` inside `runTest`",
+            ),
+            Contract(
                 "uses whole-method wrapping only for compatible JUnit 4 suites",
                 r"Plain JVM/JUnit 4(?:(?!Robolectric).)*wrapTestMethods = true"
                 r"(?:(?!Robolectric).)*Do not nest `underTest`.*Preserve custom runners",
@@ -239,6 +244,11 @@ ROLES = {
                 "prioritizes aborted-run details",
                 r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
                 r"`ABORTED` gaps first.*`test`.*`mutation`.*`remainingUntested`.*`abortedRun`",
+            ),
+            Contract(
+                "recommends closing scope-owning objects for aborted coroutine tests",
+                r"closing test-created objects.*own scope.*`finally`\s+inside `runTest`",
+                r"closing test-created objects.*own scope.*`finally`\s+inside `runTest`",
             ),
             Contract(
                 "isolates test classes left unrun by an abort",

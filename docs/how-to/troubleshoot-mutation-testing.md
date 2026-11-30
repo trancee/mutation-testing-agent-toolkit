@@ -59,8 +59,11 @@ logic. If suppression is justified by accepted scope or an equivalent/noisy
 mutation, record the reason on the affected line and rerun. See
 [handling infinite loops](interpret-results.md#step-6-handle-infinite-loops).
 For an aborted coroutine test, a JVM-only wrapper may use `withTimeout` inside
-`MutFlow.underTest` only if the coroutine cooperates with cancellation. A
-class-level `excludeTargets` rerun is coarser than excluding one mutation.
+`MutFlow.underTest` only if the coroutine cooperates with cancellation. If the
+test creates objects that run work in their own scope on the test scheduler,
+close them in a `finally` inside `runTest`; see
+[close objects that own a scope](coroutine-tests.md#close-objects-that-own-a-scope).
+A class-level `excludeTargets` rerun is coarser than excluding one mutation.
 
 ## Investigate suspicious test-quality findings
 

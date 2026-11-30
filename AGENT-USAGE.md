@@ -159,8 +159,11 @@ For coroutine tests, a compatible JVM wrapper can put the whole `runTest`
 inside `MutFlow.underTest`; setup failures can count as kills. Call
 `MutFlow.underTest` on the test thread; mutated code may switch dispatchers
 inside the block, but all launched work must finish before the block returns,
-so no coroutine outlives `underTest`. `withTimeout` bounds cooperative work
-only, not blocking calls or non-suspending spins. Whole-method JUnit 4 wrappers
+so no coroutine outlives `underTest`. Close test-created objects that run work
+in their own scope on the test scheduler in a `finally` inside `runTest`;
+otherwise a mutant that keeps them busy hangs `runTest` cleanup even after its
+timeout. `withTimeout` bounds cooperative work only, not blocking calls or
+non-suspending spins. Whole-method JUnit 4 wrappers
 must not contain nested `underTest` calls.
 
 Check effective `MUTFLOW_*` overrides and configured mutation budgets.

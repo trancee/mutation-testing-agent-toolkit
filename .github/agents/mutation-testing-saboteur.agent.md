@@ -47,7 +47,10 @@ mode.
    the wrapper may count as a kill. Call `MutFlow.underTest` on the test
    thread; mutated code may switch dispatchers inside the block, but all
    launched work must finish before the block returns, so no coroutine outlives
-   `underTest`. A `withTimeout` inside the wrapper helps only
+   `underTest`. Close objects the test creates that run work in their own
+   scope on the test scheduler in a `finally` inside `runTest`; otherwise a
+   mutant that keeps them busy hangs `runTest` cleanup even after its timeout.
+   A `withTimeout` inside the wrapper helps only
    cooperative work and is not protection against blocking or non-suspending
    spins. Prefer a non-suspending seam when appropriate; report unsupported
    cases rather than changing behavior or claiming coverage.
