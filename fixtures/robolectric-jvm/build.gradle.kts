@@ -19,7 +19,12 @@ repositories {
 
 kotlin { jvmToolchain(26) }
 
+// Robolectric downloads its instrumented SDK jar at test time, outside Gradle's cache. Resolving it here
+// lets CI cache it and avoids Maven Central rate limits; the -i suffix must match Robolectric's version.
+val robolectricSdk = configurations.create("robolectricSdk") { isTransitive = false }
+
 dependencies {
+    robolectricSdk("org.robolectric:android-all-instrumented:13-robolectric-9030017-i7")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.robolectric:android-all:13-robolectric-9030017")
@@ -43,12 +48,19 @@ abstract class AarClasses : TransformAction<TransformParameters.None> {
     }
 }
 
+val robolectricSdkDir = tasks.register<Sync>("robolectricSdkDir") {
+    from(robolectricSdk)
+    into(layout.buildDirectory.dir("robolectric-sdk"))
+}
+
 tasks.withType<Test>().configureEach {
+    inputs.files(robolectricSdkDir).withPropertyName("robolectricSdk")
     classpath += configurations.named("testRuntimeClasspath").get().incoming.artifactView {
         componentFilter { it is ModuleComponentIdentifier }
         attributes.attribute(ARTIFACT_TYPE_ATTRIBUTE, "jar")
     }.files
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdk").get().asFile.absolutePath)
     jvmArgs(
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         "--add-opens=java.base/java.util=ALL-UNNAMED",
