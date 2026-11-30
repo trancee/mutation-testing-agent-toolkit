@@ -18,6 +18,9 @@ MeshLink rejected mutflow and this toolkit on 2026-11-28
 The ADR lists the revisit triggers. Every ticket below removes one stated
 reason for that decision or makes it measurable.
 
+The toolkit tickets are done. [handoff.md](handoff.md) is the brief for the
+agent that installs the toolkit in MeshLink and closes the remaining test gaps.
+
 ## Evidence (read before starting any ticket)
 
 - MeshLink ADR 0022: the decision, the measured numbers and the revisit triggers.
