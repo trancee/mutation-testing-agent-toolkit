@@ -171,7 +171,7 @@ class StarterTest {
 
     private fun starterTest(body: suspend TestScope.(MutableList<Starter>) -> Unit) {
         MutFlow.underTest {
-            runTest(timeout = 250.milliseconds) {
+            runTest(timeout = 500.milliseconds) {
                 val starters = mutableListOf<Starter>()
                 try {
                     body(starters)
@@ -187,9 +187,12 @@ class StarterTest {
 Register each object as the test creates it, and use the object's public
 close or stop API rather than cancelling its internals. The `runTest` timeout
 then surfaces as an ordinary test failure, which MutFlow records as a kill.
-Keep that timeout well below MutFlow's per-test budget, which by default is
-three times the test's baseline duration plus one second. Otherwise MutFlow
-may interrupt the test first and record `TimedOut`.
+Choose a timeout between two bounds. It must exceed the test's slowest normal
+duration, including a cold first test in the JVM; otherwise the baseline run
+fails. It must also stay well below MutFlow's per-test budget, which by default
+is three times the test's baseline duration plus one second; otherwise MutFlow
+may interrupt the test first and record `TimedOut`. For fast tests that budget
+is just over one second, so 500 to 750 milliseconds leaves margin on both sides.
 
 In the example, the `isEmpty()` mutant is killed. The mutant that removes the
 cancellation in `close()` survives until a test checks what closing does. The
