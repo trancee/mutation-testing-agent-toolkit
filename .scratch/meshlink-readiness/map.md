@@ -119,4 +119,4 @@ U1–U8 upstream discussion drafts                       independent; owner open
 
 ## Not yet specified
 
-- **U5:** does a KMP Android target resolve mutflow's `jvm` variant? Not verified. Check it in ticket 01's fixture before filing U5.
+- None. U5's variant question is answered in its ticket: the Android KMP target resolves MutFlow's `jvm` variant; only the mutated compilation and task are missing.

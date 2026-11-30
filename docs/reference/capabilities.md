@@ -16,7 +16,7 @@ an installer, executor, or results adapter for that path.
 | Android Native | No published MutFlow `1.7.1` variants | MutFlow `1.7.1`; current checkout | Gate plugin application for ordinary builds; gated mutation runs can still fail target dependency resolution | U1 |
 | Android host tests | No Android execution adapter | MutFlow `1.7.1`; current checkout | Use a separate JVM companion for compatible code; Android host-test compilations are not instrumented | U5 |
 | Robolectric in a Kotlin/JVM companion | Yes; JUnit 4, one SDK variant per test method | MutFlow `1.7.1`, Robolectric `4.18.1`; current checkout | [Configure the companion](../how-to/robolectric-jvm-companion.md); Android host-test mutation execution is not supported | [anschnapp/mutflow#22](https://github.com/anschnapp/mutflow/issues/22), U5 |
-| Android KMP library target | No mutation task or toolkit adapter | MutFlow `1.7.1`; current checkout | The fixture compiled Android main with MutFlow, but did not validate host-test mutation execution; [`bootstrap.sh aggregate`](aggregate-module.md) generates a gated JVM-only module for JVM-compatible common code and actuals | U5 |
+| Android KMP library target | No mutation task or toolkit adapter | MutFlow `1.7.1`; current checkout | The Android target resolves MutFlow's `jvm` dependency variants and compiles Android main, but MutFlow creates no mutated Android compilation or task; [`bootstrap.sh aggregate`](aggregate-module.md) generates a gated JVM-only module for JVM-compatible common code and actuals | U5 |
 | JavaScript and Wasm | No toolkit adapter | MutFlow `1.7.1`; current checkout | Use a supported JVM mutation target for JVM-compatible shared code | U1 |
 
 ## Test styles and build behavior
