@@ -68,6 +68,58 @@ object MutationResultsParser {
         )
     }
 
+    /** Marks a test failure that the Gradle output capture appends to the ordered MutFlow log. */
+    const val FAILURE_MARKER = "[mutation-results] test failure: "
+
+    private val runStart = Regex("""\[mutflow] Starting mutation run: (.+)""")
+    private val survivalNotice = Regex("""\[mutflow] Mutation survived[^:]*: (.+)""")
+
+    /**
+     * Rebuilds the mutation runs that finished before a session was aborted, from that session's
+     * ordered output. MutFlow reports per-mutation outcomes only in the class summary, which an
+     * aborted session never prints, but each run starts with a `Starting mutation run:` line, and the
+     * captured failures of a run show whether it survived (`MUTANT SURVIVED`, or MutFlow's lenient and
+     * accumulate notices) or timed out. A run that ended without either was killed: MutFlow swallows
+     * the failing test, so killers are unknown. The last run is omitted because it is the aborted one.
+     */
+    fun parseCompletedRuns(session: String): List<MutationResult> {
+        val runs = mutableListOf<Pair<String, MutationResultType>>()
+        var current: String? = null
+        var outcome = MutationResultType.Killed
+        session.lineSequence().forEach { line ->
+            val start = runStart.find(line)
+            if (start != null) {
+                current?.let { runs += it to outcome }
+                current = start.groupValues[1].trim()
+                outcome = MutationResultType.Killed
+                return@forEach
+            }
+            val active = current ?: return@forEach
+            val failure = line.substringAfter(FAILURE_MARKER, "").takeIf { it.isNotEmpty() }
+            val survived = survivalNotice.find(line)?.groupValues?.get(1)?.trim()
+                ?: failure?.substringAfter("MUTANT SURVIVED: ", "")?.trim()
+            when {
+                survived == active -> outcome = MutationResultType.Survived
+                failure != null && outcome == MutationResultType.Killed && isTimeout(failure) ->
+                    outcome = MutationResultType.TimedOut
+            }
+        }
+        return runs.mapNotNull { (display, result) ->
+            parseDisplay(display)?.let { (location, original, variant) ->
+                MutationResult(location, original, variant, result)
+            }
+        }
+    }
+
+    private fun isTimeout(failure: String): Boolean =
+        failure.startsWith("io.github.anschnapp.mutflow.MutationTimedOutException") ||
+            failure.contains("exceeded its wall-clock budget") || failure.contains("Mutation timed out.")
+
+    private fun parseDisplay(display: String): Triple<String, String, String>? =
+        Regex("""^\(([^)]+)\)\s+(.+?)\s*(?:→|->)\s*(.+)$""").matchEntire(display)?.let {
+            Triple(it.groupValues[1], it.groupValues[2].trim(), it.groupValues[3].trim())
+        }
+
     private fun abortEvidence(
         stdout: String,
         anchor: Int,
@@ -79,14 +131,11 @@ object MutationResultsParser {
         val sessionStart = stdout.lastIndexOf("[mutflow] Starting baseline run", anchor)
         val previous = if (sessionStart >= 0) stdout.substring(0, sessionStart) else ""
         val session = if (sessionStart >= 0) stdout.substring(sessionStart) else stdout
-        val details = display?.let {
-            Regex("""^\(([^)]+)\)\s+(.+?)\s*(?:→|->)\s*(.+)$""").matchEntire(it)
-        }
-        val mutation = details?.let {
+        val mutation = display?.let(::parseDisplay)?.let { (location, original, variant) ->
             MutationResult(
-                sourceLocation = it.groupValues[1],
-                originalOperator = it.groupValues[2].trim(),
-                variantOperator = it.groupValues[3].trim(),
+                sourceLocation = location,
+                originalOperator = original,
+                variantOperator = variant,
                 result = MutationResultType.TimedOut,
                 testClass = testClass,
                 abortedRun = true,

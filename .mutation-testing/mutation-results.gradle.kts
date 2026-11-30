@@ -20,8 +20,10 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestListener
 import org.gradle.api.tasks.testing.TestOutputEvent
 import org.gradle.api.tasks.testing.TestOutputListener
+import org.gradle.api.tasks.testing.TestResult
 
 val includesProperty = providers.gradleProperty("mutationTest.includes").orNull
 val mutationTestIncludes = includesProperty?.split(',')?.map(String::trim).orEmpty()
@@ -98,7 +100,10 @@ fun configureMutationTests(isKmp: Boolean) {
                 // Allow XML collection, then restore the failure exit status after writing JSON.
                 it.ignoreFailures = true
                 it.doFirst(ResetMutationOutput(outputFile))
-                it.addTestOutputListener(MutationOutputCapture(outputFile))
+                MutationOutputCapture(outputFile).let { capture ->
+                    it.addTestOutputListener(capture)
+                    it.addTestListener(capture)
+                }
             }
         }
     }
@@ -117,13 +122,29 @@ class ResetMutationOutput(private val file: java.io.File) : org.gradle.api.Actio
     }
 }
 
-class MutationOutputCapture(private val file: java.io.File) : TestOutputListener, java.io.Serializable {
+class MutationOutputCapture(private val file: java.io.File) : TestOutputListener, TestListener, java.io.Serializable {
     override fun onOutput(descriptor: TestDescriptor, event: TestOutputEvent) {
+        val lines = event.message.split('\n')
+        append(descriptor, if (lines.last().isEmpty()) lines.dropLast(1) else lines)
+    }
+
+    // MutFlow reports survivals and timeouts as test failures, which never reach standard output.
+    override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) = recordFailures(testDescriptor, result)
+    override fun afterSuite(suite: TestDescriptor, result: TestResult) = recordFailures(suite, result)
+    override fun beforeTest(testDescriptor: TestDescriptor) {}
+    override fun beforeSuite(suite: TestDescriptor) {}
+
+    private fun recordFailures(descriptor: TestDescriptor, result: TestResult) {
+        append(descriptor, result.failures.map {
+            "${MutationResultsParser.FAILURE_MARKER}${it.details.className}: ${it.details.message.orEmpty().lineSequence().first()}"
+        })
+    }
+
+    private fun append(descriptor: TestDescriptor, lines: List<String>) {
+        if (lines.isEmpty()) return
         synchronized(this) {
             val prefix = "[${descriptor.className.orEmpty()}] "
-            val lines = event.message.split('\n')
-            val completeLines = if (lines.last().isEmpty()) lines.dropLast(1) else lines
-            file.appendText(completeLines.joinToString("") { "$prefix$it\n" })
+            file.appendText(lines.joinToString("") { "$prefix$it\n" })
         }
     }
 }

@@ -52,7 +52,9 @@ and relevant source. Do not modify files or run tests.
   JVM, so later test classes in that invocation did not run. Report their
   evidence as unavailable, not as zero, and recommend rerunning each
   remaining class in a separate invocation with
-  `-PmutationTest.includes=<class>`.
+  `-PmutationTest.includes=<class>`. `Killed` outcomes recovered from the
+  aborted class have no killers; do not use them as zombie or redundancy
+  evidence.
 
 Return a structured report with totals, score, quality band, confidence,
 confidence interval, survivors, timed-out mutations, gaps, zombie candidates,

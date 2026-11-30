@@ -99,7 +99,9 @@ mutation survived or timed out. The field name is retained from schema 1.
 
 ### mutations[].killedByTests
 
-Array of class-qualified killer names. Empty for survivors and timeouts.
+Array of class-qualified killer names. Empty for survivors and timeouts, and
+for `Killed` runs recovered from an aborted class, because MutFlow does not
+name the killing test while the class is running.
 Upstream records every killer but truncates long display names in its console
 summary; unresolved identities must not be treated as exact zombie/redundancy
 evidence.
@@ -155,8 +157,13 @@ class, is listed in `unmatchedEquivalents` instead of being a gap. See
 interruption. A finalizer reads the current test-output log and writes partial
 JSON and Markdown while Gradle exits nonzero. The log lives under
 `build/test-results/mutation-output/`; JUnit XML may be incomplete or absent.
-Unreported completed mutations cannot be reconstructed, so aggregate counts
-in a recovered report are incomplete. MutFlow prints the abort diagnostic
+An aborted class never prints its MutFlow summary, so recovery rebuilds the
+runs it finished before the abort from the ordered log: each run starts with a
+`Starting mutation run` line, and the build also logs test failures there. A run
+with a `MUTANT SURVIVED` failure or a MutFlow survival notice is `Survived`; a
+run with a MutFlow timeout failure is `TimedOut`; any other finished run is
+`Killed` with no known killers. The aborted class's remaining mutants and any
+later classes are untested, so aggregate counts stay incomplete. MutFlow prints the abort diagnostic
 just before the JVM exits, so Gradle can lose that line. When the log's last
 session stops after a mutation activation without its summary, recovery still
 records an `ABORTED` gap with the activated mutation, a `null` test, and a

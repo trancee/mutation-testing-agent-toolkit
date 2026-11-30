@@ -70,7 +70,11 @@ class AbortedRunRecoveryTest {
 
     /** MutFlow logs baseline and activation lines outside any test class, as Gradle captures them. */
     private fun mutflowLog(testClass: String, vararg lines: String): String = lines.joinToString("") {
-        val owner = if (it.contains("Starting baseline run") || it.contains("Activated mutation:")) "" else testClass
+        val owner = if (listOf("Starting baseline run", "Activated mutation:", "Starting mutation run:").any(it::contains)) {
+            ""
+        } else {
+            testClass
+        }
         "[$owner] $it\n"
     }
 
@@ -138,5 +142,93 @@ class AbortedRunRecoveryTest {
         assertNull(app.mutationScore)
         assertEquals(2, app.totalMutations)
         assertEquals(1, app.untestedMutations)
+    }
+
+    private val failure = MutationResultsParser.FAILURE_MARKER
+
+    /** Three finished runs (killed, survived, timed out) before the run that hangs. */
+    private val runsBeforeHang = arrayOf(
+        "[mutflow] Starting baseline run",
+        "[mutflow] Discovered mutation point: (Queue.kt:3) > with 1 variants",
+        "[mutflow] Discovered mutation point: (Queue.kt:5) + with 1 variants",
+        "[mutflow] Discovered mutation point: (Queue.kt:6) < with 1 variants",
+        "[mutflow] Discovered mutation point: (Queue.kt:8) isEmpty() with 1 variants",
+        "[mutflow] Discovered mutation point: (Queue.kt:9) == with 1 variants",
+        "[mutflow] Activated mutation: (Queue.kt:3) > → >=",
+        "[mutflow] Starting mutation run: (Queue.kt:3) > → >=",
+        "[mutflow] Activated mutation: (Queue.kt:5) + → -",
+        "[mutflow] Starting mutation run: (Queue.kt:5) + → -",
+        "${failure}io.github.anschnapp.mutflow.MutantSurvivedException: MUTANT SURVIVED: (Queue.kt:5) + → -",
+        "[mutflow] Activated mutation: (Queue.kt:6) < → <=",
+        "[mutflow] Starting mutation run: (Queue.kt:6) < → <=",
+        "${failure}io.github.anschnapp.mutflow.MutationTimedOutException: Test 'slow()' exceeded its wall-clock budget of 50 ms",
+        "[mutflow] Activated mutation: (Queue.kt:8) isEmpty() → !isEmpty()",
+        "[mutflow] Starting mutation run: (Queue.kt:8) isEmpty() → !isEmpty()",
+    )
+
+    @Test
+    fun `runs an aborted class finished before the abort are recovered from its ordered output`() {
+        val captured = mutflowLog("a.BeforeTest", *killedSession) + mutflowLog(
+            "a.HangTest", *runsBeforeHang,
+            "[mutflow] ABORT: test 'loop()' has not returned 10000 ms after being interrupted with mutation (Queue.kt:8) isEmpty() → !isEmpty() active.",
+        )
+
+        val recovered = AbortedRunRecovery.recover(listOf(captured))!!
+
+        val hang = recovered.mutations.filter { it.testClass == "a.HangTest" }
+        assertEquals(
+            listOf(
+                "(Queue.kt:3) > → >=" to MutationResultType.Killed,
+                "(Queue.kt:5) + → -" to MutationResultType.Survived,
+                "(Queue.kt:6) < → <=" to MutationResultType.TimedOut,
+                "(Queue.kt:8) isEmpty() → !isEmpty()" to MutationResultType.TimedOut,
+            ),
+            hang.map { "(${it.sourceLocation}) ${it.originalOperator} → ${it.variantOperator}" to it.result },
+        )
+        assertEquals(listOf(null, null, null, true), hang.map { it.abortedRun })
+        assertTrue(hang.all { it.killedByTests.isEmpty() && it.killedByTest == null })
+        assertEquals(1, recovered.gaps.single().remainingUntested)
+        assertEquals(6, recovered.discoveredMutations)
+        assertEquals(setOf("a.HangTest"), recovered.incompleteTestClasses)
+    }
+
+    @Test
+    fun `runs finished before a lost ABORT line are recovered too`() {
+        val recovered = AbortedRunRecovery.recover(listOf(mutflowLog("a.HangTest", *runsBeforeHang)))!!
+
+        assertTrue(recovered.gaps.single().reason!!.contains("not captured"))
+        assertEquals(
+            listOf(MutationResultType.Killed, MutationResultType.Survived, MutationResultType.TimedOut, MutationResultType.TimedOut),
+            recovered.mutations.map { it.result },
+        )
+        assertTrue(recovered.mutations.all { it.testClass == "a.HangTest" })
+        assertEquals(5, recovered.discoveredMutations)
+        assertEquals(setOf("a.HangTest"), recovered.incompleteTestClasses)
+    }
+
+    @Test
+    fun `lenient survival notices mark a run as survived`() {
+        val runs = MutationResultsParser.parseCompletedRuns(
+            listOf(
+                "[mutflow] Starting mutation run: (Queue.kt:3) > → >=",
+                "[mutflow] Mutation survived (lenient): (Queue.kt:3) > → >=",
+                "[mutflow] Starting mutation run: (Queue.kt:5) + → -",
+                "[mutflow] Mutation survived in this class (accumulate): (Queue.kt:5) + → -",
+                "${failure}org.opentest4j.AssertionFailedError: expected: <1> but was: <2>",
+                "[mutflow] Starting mutation run: (Queue.kt:8) isEmpty() → !isEmpty()",
+            ).joinToString("\n"),
+        )
+
+        assertEquals(listOf(MutationResultType.Survived, MutationResultType.Survived), runs.map { it.result })
+    }
+
+    @Test
+    fun `completed runs are not inferred when the output after the last baseline mixes test classes`() {
+        val mixed = mutflowLog("a.HangTest", *runsBeforeHang) + "[a.OtherTest] unrelated line\n"
+
+        val recovered = AbortedRunRecovery.recover(listOf(mixed))!!
+
+        assertNull(recovered.gaps.single().testClass)
+        assertEquals(listOf(true), recovered.mutations.map { it.abortedRun })
     }
 }

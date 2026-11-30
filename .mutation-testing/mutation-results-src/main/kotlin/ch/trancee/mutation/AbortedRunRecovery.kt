@@ -34,6 +34,9 @@ object AbortedRunRecovery {
      * MutFlow logs baseline and activation lines outside any test class, so a log without a captured
      * ABORT line is also checked as a whole: when its last session stops after a mutation activation
      * without a summary, the JVM exited mid-run and MutFlow's ABORT line was lost with it.
+     * An aborted session never prints its summary, so the runs it finished before the abort are
+     * rebuilt from the ordered output since its baseline (see [MutationResultsParser.parseCompletedRuns]),
+     * provided that output belongs to one test class.
      * Returns null when no session reports an abort, because the JUnit XML path then owns the report.
      */
     fun recover(capturedLogs: List<String>): RecoveredRun? {
@@ -43,16 +46,29 @@ object AbortedRunRecovery {
         var discovered = 0
         capturedLogs.forEach { log ->
             val lines = log.lineSequence().mapNotNull { linePattern.matchEntire(it)?.groupValues }.toList()
+            val lastStart = lines.indexOfLast { it[2].contains("[mutflow] Starting baseline run") }
+            val tail = if (lastStart >= 0) lines.subList(lastStart, lines.size) else lines
+            val tailClass = tail.map { it[1] }.filter { it.isNotEmpty() }.distinct().singleOrNull()
+            val tailOutput = tail.joinToString("") { it[2] + "\n" }
             val sessions = linkedMapOf<String, StringBuilder>()
             lines.forEach { (_, testClass, text) -> sessions.getOrPut(testClass) { StringBuilder() }.appendLine(text) }
             var logAborted = false
             sessions.forEach { (name, captured) ->
                 val output = captured.toString()
                 val testClass = name.takeIf { it.isNotEmpty() }
-                val abort = MutationResultsParser.parseAbort(output, testClass)
-                val parsed = MutationResultsParser.includeAbortedMutation(
-                    MutationResultsParser.parseMutflowSummary(output), abort?.mutation,
-                ).map { MutationResultsParser.qualifyTestClass(it, testClass) }
+                // The last session of a log also owns the class-less run lines that follow its baseline.
+                val ownsTail = testClass != null && testClass == tailClass
+                val abort = MutationResultsParser.parseAbort(output, testClass)?.let {
+                    if (ownsTail) MutationResultsParser.parseAbort(tailOutput, testClass) ?: it else it
+                }
+                val summary = MutationResultsParser.parseMutflowSummary(output)
+                val completed = if (abort != null && ownsTail && summary.isEmpty()) {
+                    MutationResultsParser.parseCompletedRuns(tailOutput)
+                } else {
+                    emptyList()
+                }
+                val parsed = MutationResultsParser.includeAbortedMutation(summary + completed, abort?.mutation)
+                    .map { MutationResultsParser.qualifyTestClass(it, testClass) }
                 mutations += parsed
                 abort?.let { gaps += it.gap; logAborted = true }
                 val sessionDiscovered = maxOf(
@@ -63,15 +79,17 @@ object AbortedRunRecovery {
                 discovered += sessionDiscovered
             }
             if (!logAborted) {
-                val lastStart = lines.indexOfLast { it[2].contains("[mutflow] Starting baseline run") }
-                val tail = if (lastStart >= 0) lines.subList(lastStart, lines.size) else lines
-                val testClass = tail.map { it[1] }.filter { it.isNotEmpty() }.distinct().singleOrNull()
-                val output = tail.joinToString("") { it[2] + "\n" }
-                MutationResultsParser.parseInterruptedRun(output, testClass)?.let { abort ->
+                MutationResultsParser.parseInterruptedRun(tailOutput, tailClass)?.let { abort ->
                     gaps += abort.gap
-                    abort.mutation?.let { mutations += it }
-                    val sessionDiscovered = maxOf(abort.discovered ?: 1, 1)
-                    if (sessionDiscovered > 1) incomplete += testClass
+                    val completed = if (tailClass == null) emptyList() else {
+                        MutationResultsParser.parseCompletedRuns(tailOutput)
+                    }
+                    val parsed = (completed + listOfNotNull(abort.mutation))
+                        .map { MutationResultsParser.qualifyTestClass(it, tailClass) }
+                    mutations += parsed
+                    val evaluated = maxOf(parsed.size, 1)
+                    val sessionDiscovered = maxOf(abort.discovered ?: evaluated, evaluated)
+                    if (sessionDiscovered > evaluated) incomplete += tailClass
                     discovered += sessionDiscovered
                 }
             }
