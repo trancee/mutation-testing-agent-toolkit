@@ -9,7 +9,7 @@ do not, create one with
 
 ## Prerequisites
 
-- A Kotlin/JVM project with a top-level `plugins` block and Kotlin `2.4.21`
+- A Kotlin/JVM project with a top-level `plugins` block and Kotlin `2.5.0`
   pinned directly or through the default `gradle/libs.versions.toml` catalog
 - Java 26 and Gradle 9.9.3
 - Python 3.10 or newer for the root `bootstrap.sh` command
@@ -64,7 +64,7 @@ Configuring Gradle build files...
   Added JUnit 6 dependencies
   Added mutflow configuration
   Enabled JUnit Platform
-  Verified toolkit Kotlin 2.4.21 baseline
+  Verified toolkit Kotlin 2.5.0 baseline
 Typed mutation-results sources are installed in buildSrc/
 
 ✅ Bootstrap complete!
@@ -97,7 +97,7 @@ Open `build.gradle.kts` and check for these entries:
 
 ```kotlin
 plugins {
-    id("io.github.anschnapp.mutflow") version "1.7.1"
+    id("io.github.anschnapp.mutflow") version "1.9.0"
     // ... existing plugins
 }
 ```

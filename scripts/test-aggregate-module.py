@@ -91,7 +91,7 @@ def test_preflight(parent: Path) -> None:
         "test module outside modules": ["--modules", ":core", "--test-modules", ":other"],
         "test module duplicate": ["--modules", ":core", "--test-modules", ":core,:core"],
         "dependency expression": ["--modules", ":core", "--main-dependency", "project(\":core\")"],
-        "kotlin version": ["--modules", ":core", "--kotlin-version", "2.4.21\"x"],
+        "kotlin version": ["--modules", ":core", "--kotlin-version", "2.5.0\"x"],
     }
     for label, arguments in rejected.items():
         result = aggregate(project, *arguments, expect_success=False)

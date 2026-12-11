@@ -44,7 +44,7 @@ common tests. The JUnit 4 runner is not the KMP JVM adapter.
 Before a KMP run, inspect the module's full target set and whether it uses
 `mutation-testing: gated-kmp`. Gated runs use `-Pmutflow` and JVM-only wrappers;
 normal builds do not apply MutFlow. MutFlow dependencies
-are attached to common source sets. In the validated MutFlow `1.7.1` baseline,
+are attached to common source sets. In the validated MutFlow `1.9.0` baseline,
 iOS and Android Native variants are absent; selecting only `mutflowJvmTest`
 can still produce variant-resolution diagnostics. Report any unsupported target failures or resolution diagnostics;
 do not claim those targets were validated by the JVM run.

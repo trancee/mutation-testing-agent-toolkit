@@ -11,7 +11,7 @@ write_minimal_project() {
   mkdir -p "$project"
   cat > "$project/build.gradle.kts" <<'EOF'
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
 }
 
 repositories {
@@ -179,7 +179,7 @@ write_minimal_project "$module_project/service"
 cp "$module_project/build.gradle.kts" "$tmp_root/module-root-build.gradle.kts"
 "$bootstrap_command" install "$module_project" --module :service >"$tmp_root/module-project.log" 2>&1
 cmp "$tmp_root/module-root-build.gradle.kts" "$module_project/build.gradle.kts"
-grep -Fq 'id("io.github.anschnapp.mutflow") version "1.7.1"' \
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.9.0"' \
   "$module_project/service/build.gradle.kts"
 grep -Fq 'Run: /mutation-testing' "$tmp_root/module-project.log"
 grep -Fq 'gradle :service:mutationResults' "$tmp_root/module-project.log"
@@ -192,7 +192,7 @@ buildscript {
 }
 
 /* plugins { kotlin("multiplatform") } */
-plugins { kotlin("jvm") version "2.4.21" }
+plugins { kotlin("jvm") version "2.5.0" }
 
 val marker = "}"
 EOF
@@ -203,8 +203,8 @@ expected_layout_head='buildscript {
 
 /* plugins { kotlin("multiplatform") } */
 plugins {
-    id("io.github.anschnapp.mutflow") version "1.7.1"
-    kotlin("jvm") version "2.4.21"
+    id("io.github.anschnapp.mutflow") version "1.9.0"
+    kotlin("jvm") version "2.5.0"
 }
 
 apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))
@@ -219,10 +219,10 @@ grep -Fq 'testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")' "$lay
 
 nested_project="$tmp_root/nested-plugins-project"
 mkdir -p "$nested_project"
-printf '%s\n' 'allprojects {' '    plugins {' '        kotlin("jvm") version "2.4.21"' '    }' '}' > \
+printf '%s\n' 'allprojects {' '    plugins {' '        kotlin("jvm") version "2.5.0"' '    }' '}' > \
   "$nested_project/build.gradle.kts"
 cp "$nested_project/build.gradle.kts" "$tmp_root/nested-build.gradle.kts"
-if "$bootstrap_command" install "$nested_project" --kotlin-version 2.4.21 >"$tmp_root/nested.log" 2>&1; then
+if "$bootstrap_command" install "$nested_project" --kotlin-version 2.5.0 >"$tmp_root/nested.log" 2>&1; then
   echo "Expected bootstrap to reject a build without a top-level plugins block." >&2
   exit 1
 fi
@@ -300,12 +300,12 @@ dependencyResolutionManagement {
 EOF
 cat > "$convention_project/build-logic/gradle/libs.versions.toml" <<'EOF'
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 EOF
 cat > "$convention_project/build-logic/build.gradle.kts" <<'EOF'
 plugins { `kotlin-dsl` }
 repositories { gradlePluginPortal(); mavenCentral() }
-dependencies { implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21") }
+dependencies { implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0") }
 EOF
 cat > "$convention_project/core/build.gradle.kts" <<'EOF'
 plugins {
@@ -318,18 +318,18 @@ if ! "$bootstrap_command" install "$convention_project" --kmp --module :core --p
     cat "$tmp_root/convention-snippet.log" >&2
     exit 1
 fi
-grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog build-logic/gradle/libs.versions.toml)' \
+grep -Fq 'Resolved Kotlin plugin pin: 2.5.0 (source: included-build catalog build-logic/gradle/libs.versions.toml)' \
     "$tmp_root/convention-snippet.log"
 grep -Fq 'module plugins block will be preserved' "$tmp_root/convention-snippet.log"
 grep -Fxq '+// mutation-testing: gated-kmp' "$tmp_root/convention-snippet.log"
 snapshot_tree "$convention_project" > "$tmp_root/convention-tree-after"
 cmp "$tmp_root/convention-tree-before" "$tmp_root/convention-tree-after"
 if ! "$bootstrap_command" install "$convention_project" --kmp --module :core \
-    --kotlin-version 2.4.21 --print-snippet >"$tmp_root/convention-override.log" 2>&1; then
+    --kotlin-version 2.5.0 --print-snippet >"$tmp_root/convention-override.log" 2>&1; then
     cat "$tmp_root/convention-override.log" >&2
     exit 1
 fi
-grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: --kotlin-version)' \
+grep -Fq 'Resolved Kotlin plugin pin: 2.5.0 (source: --kotlin-version)' \
     "$tmp_root/convention-override.log"
 
 preview_then_install "$convention_project" convention --kmp --module :core
@@ -340,7 +340,7 @@ if grep -Fq 'id("io.github.anschnapp.mutflow")' "$convention_project/core/build.
     exit 1
 fi
 grep -Fq 'mutation-testing: gated-kmp' "$convention_project/core/build.gradle.kts"
-grep -Fq 'id("io.github.anschnapp.mutflow") version "1.7.1" apply false' \
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.9.0" apply false' \
     "$convention_project/build.gradle.kts"
 cp "$convention_project/core/build.gradle.kts" "$tmp_root/convention-installed-core"
 cp "$convention_project/build.gradle.kts" "$tmp_root/convention-installed-root"
@@ -359,7 +359,7 @@ gated_root="$tmp_root/gated-root"
 mkdir -p "$gated_root"
 cat > "$gated_root/build.gradle.kts" <<'EOF'
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
 }
 kotlin { jvm() }
 EOF
@@ -419,7 +419,7 @@ unknown_targets="$tmp_root/unknown-targets"
 mkdir -p "$unknown_targets"
 cat > "$unknown_targets/build.gradle.kts" <<'EOF'
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
 }
 kotlin { jvm(); addTargetsFromConvention() }
 EOF
@@ -428,7 +428,7 @@ grep -Fq 'KMP mode: gated' "$tmp_root/unknown-preview.log"
 
 cat > "$unknown_targets/build.gradle.kts" <<'EOF'
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
 }
 kotlin { jvm(); println("${addTargetsFromConvention()}") }
 EOF
@@ -445,7 +445,7 @@ plugins {
 EOF
 cat > "$root_conflict/core/build.gradle.kts" <<'EOF'
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
 }
 kotlin { jvm(); iosArm64() }
 EOF
@@ -463,24 +463,24 @@ write_minimal_project "$preview_project"
 preview_then_install "$preview_project" minimal-jvm
 grep -Eq '^Or run directly: cd .+ && gradle mutationResults$' "$tmp_root/minimal-jvm-install.log"
 grep -Fxq '+++ b/settings.gradle.kts' "$tmp_root/minimal-jvm-preview.diff"
-grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.7.1"' "$tmp_root/minimal-jvm-preview.diff"
+grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.9.0"' "$tmp_root/minimal-jvm-preview.diff"
 
 preview_gated="$tmp_root/preview-gated"
 mkdir -p "$preview_gated"
 cat > "$preview_gated/build.gradle.kts" <<'EOF'
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
 }
 kotlin { jvm(); iosArm64() }
 EOF
 preview_then_install "$preview_gated" gated-same-file --kmp --gated
-grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.7.1" apply false' \
+grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.9.0" apply false' \
   "$tmp_root/gated-same-file-preview.diff"
 
 jvm_convention="$tmp_root/jvm-convention"
 mkdir -p "$jvm_convention/app" "$jvm_convention/build-logic/gradle"
 printf '%s\n' 'includeBuild("build-logic")' 'include(":app")' > "$jvm_convention/settings.gradle.kts"
-printf '%s\n' '[versions]' 'kotlin = "2.4.21"' > "$jvm_convention/build-logic/gradle/libs.versions.toml"
+printf '%s\n' '[versions]' 'kotlin = "2.5.0"' > "$jvm_convention/build-logic/gradle/libs.versions.toml"
 cat > "$jvm_convention/app/build.gradle.kts" <<'EOF'
 plugins {
     id("fixture.jvm-library")
@@ -488,7 +488,7 @@ plugins {
 EOF
 for kotlin_override in no yes; do
   if [[ "$kotlin_override" == "yes" ]]; then
-    expect_refusal "$jvm_convention" jvm-convention --module :app --kotlin-version 2.4.21
+    expect_refusal "$jvm_convention" jvm-convention --module :app --kotlin-version 2.5.0
   else
     expect_refusal "$jvm_convention" jvm-convention --module :app
   fi
@@ -512,11 +512,11 @@ EOF
 
 id_override="$tmp_root/id-override"
 write_id_jvm_module "$id_override"
-preview_then_install "$id_override" id-override --kotlin-version 2.4.21
-grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: --kotlin-version)' "$tmp_root/id-override-install.log"
+preview_then_install "$id_override" id-override --kotlin-version 2.5.0
+grep -Fq 'Resolved Kotlin plugin pin: 2.5.0 (source: --kotlin-version)' "$tmp_root/id-override-install.log"
 grep -Fq 'Mode: JVM' "$tmp_root/id-override-install.log"
-grep -Fq 'id("io.github.anschnapp.mutflow") version "1.7.1"' "$id_override/build.gradle.kts"
-expect_refusal "$id_override" id-override-kmp --kmp --kotlin-version 2.4.21
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.9.0"' "$id_override/build.gradle.kts"
+expect_refusal "$id_override" id-override-kmp --kmp --kotlin-version 2.5.0
 grep -Fq -- '--kmp requires a Kotlin Multiplatform plugin' "$tmp_root/id-override-kmp.log"
 
 commented_include="$tmp_root/commented-include"
@@ -531,9 +531,9 @@ includeBuild("conventions") // includeBuild("legacy")
 rootProject.name = "commented-include"
 EOF
 printf '%s\n' '[versions]' 'kotlin = "2.3.0"' > "$commented_include/legacy/gradle/libs.versions.toml"
-printf '%s\n' '[versions]' 'kotlin = "2.4.21"' > "$commented_include/conventions/gradle/libs.versions.toml"
+printf '%s\n' '[versions]' 'kotlin = "2.5.0"' > "$commented_include/conventions/gradle/libs.versions.toml"
 preview_then_install "$commented_include" commented-include
-grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog conventions/gradle/libs.versions.toml)' \
+grep -Fq 'Resolved Kotlin plugin pin: 2.5.0 (source: included-build catalog conventions/gradle/libs.versions.toml)' \
   "$tmp_root/commented-include-install.log"
 
 files_catalog="$tmp_root/files-catalog"
@@ -556,9 +556,9 @@ dependencyResolutionManagement {
 }
 EOF
 printf '%s\n' '[versions]' 'kotlin = "2.3.0"' > "$files_catalog/catalogs/old.toml"
-printf '%s\n' '[versions]' 'kotlin = "2.4.21"' > "$files_catalog/catalogs/kotlin.toml"
+printf '%s\n' '[versions]' 'kotlin = "2.5.0"' > "$files_catalog/catalogs/kotlin.toml"
 preview_then_install "$files_catalog" files-catalog
-grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: included-build catalog build-logic/../catalogs/kotlin.toml)' \
+grep -Fq 'Resolved Kotlin plugin pin: 2.5.0 (source: included-build catalog build-logic/../catalogs/kotlin.toml)' \
   "$tmp_root/files-catalog-install.log"
 
 stub_bin="$tmp_root/stub-bin"
@@ -580,8 +580,8 @@ grep -Fq 'Gradle fallback failed (exit 3)' "$tmp_root/gradle-fallback-failure.lo
 grep -Fq 'gradle: stub-gradle: offline, could not resolve kotlinCompilerClasspath' \
   "$tmp_root/gradle-fallback-failure.log"
 grep -Fq 'Looked in: --kotlin-version' "$tmp_root/gradle-fallback-failure.log"
-PATH="$stub_bin:$PATH" STUB_GRADLE_VERSION=2.4.21 preview_then_install "$gradle_fallback" gradle-fallback
-grep -Fq 'Resolved Kotlin plugin pin: 2.4.21 (source: Gradle dependencyInsight kotlinCompilerClasspath)' \
+PATH="$stub_bin:$PATH" STUB_GRADLE_VERSION=2.5.0 preview_then_install "$gradle_fallback" gradle-fallback
+grep -Fq 'Resolved Kotlin plugin pin: 2.5.0 (source: Gradle dependencyInsight kotlinCompilerClasspath)' \
   "$tmp_root/gradle-fallback-install.log"
 
 groovy_settings="$tmp_root/groovy-settings"

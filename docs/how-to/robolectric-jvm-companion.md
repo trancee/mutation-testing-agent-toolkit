@@ -1,7 +1,7 @@
 # Mutation-test Robolectric tests in a JVM companion
 
 Use this path when a Kotlin/JVM module already runs Robolectric tests and
-contains JVM-compatible copies of the code under test. MutFlow `1.7.1` does
+contains JVM-compatible copies of the code under test. MutFlow `1.9.0` does
 not instrument Android Gradle Plugin host-test compilations. This guide does
 not configure an Android module or create a companion automatically; preserve
 the original Android tests and their runner.
@@ -9,10 +9,10 @@ the original Android tests and their runner.
 ## Prepare the companion
 
 Configure the companion's JUnit 4 and Robolectric dependencies and runtime
-before installation. The local fixture was tested with Kotlin `2.4.21`,
-MutFlow `1.7.1`, Robolectric `4.18.1`, a Java `26` test toolchain, and
+before installation. The local fixture was tested with Kotlin `2.5.0`,
+MutFlow `1.9.0`, Robolectric `4.18.1`, a Java `26` test toolchain, and
 Gradle `9.9.3` running on Java `25`; CI uses the same Gradle version on Java
-`26`. Kotlin `2.4.21` documents Gradle support through `9.7.0`, so that Gradle
+`26`. Kotlin `2.5.0` documents Gradle support through `9.8.1`, so that Gradle
 version is outside the documented range.
 See the [fixture build](../../fixtures/robolectric-jvm/build.gradle.kts) for
 its Maven repositories, AndroidX AAR class extraction, Android framework jar,

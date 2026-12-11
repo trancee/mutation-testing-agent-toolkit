@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 EDITOR = Path(__file__).resolve().parents[1] / ".mutation-testing" / "edit-build-file.py"
-MUTFLOW = 'id("io.github.anschnapp.mutflow") version "1.7.1"'
+MUTFLOW = 'id("io.github.anschnapp.mutflow") version "1.9.0"'
 RESULTS = 'apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))'
 
 
@@ -29,22 +29,22 @@ class EditBuildFileTest(unittest.TestCase):
         self.assertIn(reason, result.stderr)
 
     def test_conventional_layout_gets_the_established_edits(self):
-        text = 'plugins {\n    kotlin("jvm") version "2.4.21"\n}\n\ndependencies {\n    implementation(kotlin("stdlib"))\n}\n'
+        text = 'plugins {\n    kotlin("jvm") version "2.5.0"\n}\n\ndependencies {\n    implementation(kotlin("stdlib"))\n}\n'
 
         self.assertEdited(text, ("add-to-plugins", MUTFLOW),
-                          'plugins {\n    ' + MUTFLOW + '\n    kotlin("jvm") version "2.4.21"\n}\n\n'
+                          'plugins {\n    ' + MUTFLOW + '\n    kotlin("jvm") version "2.5.0"\n}\n\n'
                           'dependencies {\n    implementation(kotlin("stdlib"))\n}\n')
         self.assertEdited(text, ("apply-after-plugins", RESULTS),
-                          'plugins {\n    kotlin("jvm") version "2.4.21"\n}\n\n' + RESULTS + '\n\n'
+                          'plugins {\n    kotlin("jvm") version "2.5.0"\n}\n\n' + RESULTS + '\n\n'
                           'dependencies {\n    implementation(kotlin("stdlib"))\n}\n')
         self.assertEdited(text, ("add-to-dependencies", "testImplementation(a)", "testImplementation(b)"),
-                          'plugins {\n    kotlin("jvm") version "2.4.21"\n}\n\ndependencies {\n'
+                          'plugins {\n    kotlin("jvm") version "2.5.0"\n}\n\ndependencies {\n'
                           '    testImplementation(a)\n    testImplementation(b)\n'
                           '    implementation(kotlin("stdlib"))\n}\n')
 
     def test_one_line_plugins_block_is_expanded(self):
-        self.assertEdited('plugins { kotlin("jvm") version "2.4.21" }\n', ("add-to-plugins", MUTFLOW),
-                          'plugins {\n    ' + MUTFLOW + '\n    kotlin("jvm") version "2.4.21"\n}\n')
+        self.assertEdited('plugins { kotlin("jvm") version "2.5.0" }\n', ("add-to-plugins", MUTFLOW),
+                          'plugins {\n    ' + MUTFLOW + '\n    kotlin("jvm") version "2.5.0"\n}\n')
         self.assertEdited("plugins {}\n", ("add-to-plugins", MUTFLOW), "plugins {\n    " + MUTFLOW + "\n}\n")
 
     def test_spacing_comments_and_code_after_the_opening_brace_are_kept(self):

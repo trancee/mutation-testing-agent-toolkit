@@ -150,7 +150,7 @@ if ! module_plugins_text="$(plugins_block_text "$build_file")"; then
     echo "Error: bootstrap requires a top-level plugins block in '$build_file'; use manual setup for other layouts." >&2
     exit 1
 fi
-REQUIRED_KOTLIN_VERSION="2.4.21"
+REQUIRED_KOTLIN_VERSION="2.5.0"
 version_catalog="$PROJECT_PATH/gradle/libs.versions.toml"
 
 catalog_plugin_records() {
@@ -361,7 +361,7 @@ if grep -Eq 'id\("[^"]+"\)' <<< "$module_plugins_text" &&
 fi
 if [[ "$IS_KMP" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "1" ]]; then
     echo "Error: module '$MODULE_PATH' applies Kotlin/JVM through a convention plugin; the installer cannot add the" >&2
-    echo "mutflow plugin and its 'mutflow {}' block there. Apply id(\"io.github.anschnapp.mutflow\") version \"1.7.1\"" >&2
+    echo "mutflow plugin and its 'mutflow {}' block there. Apply id(\"io.github.anschnapp.mutflow\") version \"1.9.0\"" >&2
     echo "and 'mutflow { enabled = true }' in the convention plugin, or follow docs/how-to/manual-setup.md." >&2
     echo "Use --kmp for a Kotlin Multiplatform module. No files were changed." >&2
     exit 1
@@ -436,13 +436,13 @@ if [[ "$IS_KMP" == "0" && "$KOTLIN_PLUGIN_KIND" == "multiplatform" ]]; then
     exit 1
 fi
 if [[ "$KOTLIN_PLUGIN_VERSION" != "$REQUIRED_KOTLIN_VERSION" ]]; then
-    echo "Error: toolkit baseline uses mutflow 1.7.1 with Kotlin $REQUIRED_KOTLIN_VERSION; module '$MODULE_PATH' resolves '${KOTLIN_PLUGIN_VERSION:-an unpinned version}'." >&2
+    echo "Error: toolkit baseline uses mutflow 1.9.0 with Kotlin $REQUIRED_KOTLIN_VERSION; module '$MODULE_PATH' resolves '${KOTLIN_PLUGIN_VERSION:-an unpinned version}'." >&2
     exit 1
 fi
 if grep -q 'io.github.anschnapp.mutflow' "$build_file" &&
     ! grep -q 'mutation-testing: gated-kmp' "$build_file" &&
-    ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.7\.1"' "$build_file"; then
-    echo "Error: existing mutflow plugin is not pinned to the supported version 1.7.1." >&2
+    ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.9\.0"' "$build_file"; then
+    echo "Error: existing mutflow plugin is not pinned to the supported version 1.9.0." >&2
     exit 1
 fi
 
@@ -493,8 +493,8 @@ if [[ "$GATED" == "1" ]]; then
         exit 1
     fi
     if [[ -f "$root_build" ]] && grep -q 'io.github.anschnapp.mutflow' "$root_build" &&
-        ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.7\.1" apply false' "$root_build"; then
-        echo "Error: root mutflow plugin must be pinned to 1.7.1 with apply false." >&2
+        ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.9\.0" apply false' "$root_build"; then
+        echo "Error: root mutflow plugin must be pinned to 1.9.0 with apply false." >&2
         exit 1
     fi
     if [[ -f "$root_build" ]]; then
@@ -621,18 +621,18 @@ render_root_build() {
     ROOT_NEW="$ROOT_CURRENT"
     [[ "$ROOT_EXISTS" == "1" ]] || ROOT_NEW=$'plugins {\n}\n'
     if ! contains_line "$ROOT_NEW" 'io.github.anschnapp.mutflow'; then
-        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.7.1" apply false'
+        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.9.0" apply false'
     fi
     if [[ -z "$root_catalog_kotlin" ]] &&
         ! grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' <<< "$ROOT_NEW"; then
-        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'kotlin("multiplatform") version "2.4.21" apply false'
+        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'kotlin("multiplatform") version "2.5.0" apply false'
     fi
 }
 
 render_module_build() {
     local content="$1"
     if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" 'io.github.anschnapp.mutflow'; then
-        edit_into content "$content" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.7.1"'
+        edit_into content "$content" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.9.0"'
         EDIT_NOTES+=("Added mutflow plugin")
     fi
     if [[ "$GATED" == "0" ]] && ! contains_line "$content" 'mutation-results.gradle.kts'; then
@@ -680,7 +680,7 @@ mutflow {
         if [[ "$JUNIT4_MODE" == "1" ]]; then
             if ! contains_line "$content" 'mutflow-junit4'; then
                 edit_into content "$content" add-to-dependencies \
-                    'testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")'
+                    'testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.9.0")'
                 EDIT_NOTES+=("Added MutFlow JUnit 4 runner")
             fi
             if ! contains_line "$content" 'mutationTest.junitFramework'; then

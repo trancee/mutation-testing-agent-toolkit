@@ -2,7 +2,7 @@
 
 ## Context
 
-MutFlow `1.7.1` adds dependencies to KMP common source sets when its plugin
+MutFlow `1.9.0` adds dependencies to KMP common source sets when its plugin
 is applied, even when mutation execution is disabled. Its published artifacts
 lack iOS and Android Native variants. Direct application can therefore affect
 ordinary builds and published metadata.
