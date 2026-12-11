@@ -67,7 +67,7 @@ skills remain OMP-native under `.omp/agents/` and `.omp/skills/`.
 ### Prerequisites
 
 - Kotlin JVM project with Gradle
-- Python 3.10 or newer for setup/update; Java 26, Gradle 9.9.3, Kotlin 2.4.21, MutFlow 1.7.1 (validated baseline)
+- Python 3.10 or newer for setup/update; Java 26, Gradle 9.9.3, Kotlin 2.5.0, MutFlow 1.9.0 (validated baseline)
 - For fresh projects, use `/mutation-testing setup` first
 
 ### mutflow architecture notes
@@ -76,7 +76,7 @@ Key mutflow constraints that affect orchestration:
 
 - Toolkit support: plain JVM/JUnit 4 or JUnit 6, plus KMP JVM through MutFlow's
   generated JUnit 6 integration. When applied, MutFlow adds common-source-set
-  dependencies. In the validated MutFlow `1.7.1` baseline,
+  dependencies. In the validated MutFlow `1.9.0` baseline,
   artifacts publish JVM, `linuxX64`, and `mingwX64`, but not iOS or Android
   Native variants; a gated JVM run can still emit resolution diagnostics.
   The toolkit does not prune unsupported targets or provide

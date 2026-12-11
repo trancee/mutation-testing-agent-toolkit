@@ -48,7 +48,7 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   only with explicit setup approval, then use `--module :mutation` and `-Pmutflow`.
 - Supported execution includes plain JVM/JUnit 4, plain JVM/JUnit 6, and KMP
   JVM. When MutFlow is applied, its common-source-set dependencies may not
-  resolve for every target. In the validated MutFlow `1.7.1` baseline, artifacts publish
+  resolve for every target. In the validated MutFlow `1.9.0` baseline, artifacts publish
   JVM, `linuxX64`, and `mingwX64`, but not iOS or Android Native variants;
   a gated JVM run may still emit resolution diagnostics. The toolkit
   does not prune unsupported targets or provide Native, Android, and JS

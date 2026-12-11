@@ -38,7 +38,7 @@ Supported paths are plain JVM/JUnit 4, plain JVM/JUnit 6, and KMP JVM mutation
 tasks through MutFlow's generated JUnit 6 integration. Mixed or unknown KMP
 targets default to gated mode: normal builds do not apply MutFlow and mutation
 runs use `-Pmutflow` with FQN targets and JVM-only wrappers. In the validated
-MutFlow `1.7.1` baseline, artifacts publish JVM, `linuxX64`, and `mingwX64`, but
+MutFlow `1.9.0` baseline, artifacts publish JVM, `linuxX64`, and `mingwX64`, but
 not iOS or Android Native variants; gated runs can still report resolution
 diagnostics. The toolkit does not prune unsupported targets or
 provide Native, Android, or JS execution adapters.

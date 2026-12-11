@@ -22,7 +22,7 @@ target, for example when its tests run as Android host tests or on iOS. See
 | `--native-lib-path` | Yes, or comma-separated | Root-relative or absolute directory, or `:project:task=dir` | Sets `java.library.path` for the module's test tasks. With the `:project:task=` prefix, the test tasks also depend on that task, so a clean checkout builds the library first. Absolute paths are host-specific. |
 | `--main-dependency` | Yes, or comma-separated | `group:name[:version]` or `libs.*` accessor | Adds a `commonMain` `implementation` dependency. |
 | `--test-dependency` | Yes, or comma-separated | `group:name[:version]` or `libs.*` accessor | Adds a `commonTest` `implementation` dependency. `kotlin("test")` is always added. |
-| `--kotlin-version` | No | Version such as `2.4.21` | Passed to the gated installer when it cannot resolve a Kotlin pin. |
+| `--kotlin-version` | No | Version such as `2.5.0` | Passed to the gated installer when it cannot resolve a Kotlin pin. |
 | `--print-snippet` | No | — | Prints the generated region and settings block without writing. |
 
 Dependencies, actuals, and generated sources are not inferred. List what the

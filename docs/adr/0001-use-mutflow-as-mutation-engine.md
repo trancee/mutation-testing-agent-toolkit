@@ -52,7 +52,7 @@ Use **mutflow** as the mutation engine.
 
 ### Current engine baseline
 
-The toolkit validates against MutFlow 1.7.1, Kotlin 2.4.21, Gradle 9.9.3, and
+The toolkit validates against MutFlow 1.9.0, Kotlin 2.5.0, Gradle 9.9.3, and
 Java 26. Java 26 remains the validated toolchain baseline; Java 27 has not been
 validated. mutflow versions are
 compiler-coupled; update the Kotlin plugin and mutflow plugin together to their

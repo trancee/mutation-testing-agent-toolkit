@@ -18,7 +18,7 @@ does not promise feature parity. See
 
 Clone this repository and run the installer from its root. The target project
 must have a top-level Kotlin DSL `plugins` block and pin Kotlin
-`2.4.21` directly or through the default `gradle/libs.versions.toml` plugin
+`2.5.0` directly or through the default `gradle/libs.versions.toml` plugin
 alias. Custom catalogs, convention builds, or project-directory mappings need
 [manual setup](docs/how-to/manual-setup.md).
 
@@ -31,8 +31,8 @@ cd mutation-testing-agent-toolkit
 ```
 
 The repository's integration checks use Java `26`, Gradle `9.9.3`, Kotlin
-`2.4.21`, and MutFlow `1.7.1`. Kotlin's compatibility table lists Gradle
-`9.7.0` as the latest fully supported version for Kotlin `2.4.21`. The
+`2.5.0`, and MutFlow `1.9.0`. Kotlin's compatibility table lists Gradle
+`9.8.1` as the latest fully supported version for Kotlin `2.5.0`. The
 repository passes on `9.9.3`, but that does not extend Kotlin's support range.
 See [toolchain compatibility](docs/how-to/run-checks.md#toolchain-compatibility).
 Python 3.10 or newer is required by the root `./bootstrap.sh` install and
@@ -48,7 +48,7 @@ Mixed-target KMP projects and projects with unknown targets default to gated
 mode; use `--kmp --gated` to select it explicitly. Gated mutation runs use
 `-Pmutflow` and JVM-only wrappers, leaving ordinary builds free of MutFlow.
 If Kotlin is supplied by an included build convention plugin, use
-`--kotlin-version 2.4.21` or preview the exact edits with `--print-snippet`.
+`--kotlin-version 2.5.0` or preview the exact edits with `--print-snippet`.
 Plain JVM modules whose Kotlin comes from a convention plugin need
 [manual setup](docs/how-to/manual-setup.md#convention-plugin-projects).
 For a KMP library without a JVM target, `./bootstrap.sh aggregate

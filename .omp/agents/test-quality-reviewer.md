@@ -45,7 +45,7 @@ Given a Kotlin project path, optional Gradle module and test target class names,
 - Before a KMP run, inspect the module's full target set and whether its build
   has `mutation-testing: gated-kmp`. Gated runs use `-Pmutflow` and JVM-only
   wrappers; normal builds do not apply MutFlow. MutFlow dependencies
-  are attached to common source sets. In the validated `1.7.1` baseline,
+  are attached to common source sets. In the validated `1.9.0` baseline,
   iOS and Android Native variants are absent; selecting only `mutflowJvmTest`
   can still produce variant-resolution diagnostics.
   Report unsupported target failures or resolution diagnostics; a JVM run

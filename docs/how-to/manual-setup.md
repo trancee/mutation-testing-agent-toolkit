@@ -10,7 +10,7 @@ and `dependencies {}` blocks. It ignores braces in comments, strings, and
 string templates, so it accepts:
 
 - multiline or one-line `plugins` blocks, such as
-  `plugins { kotlin("jvm") version "2.4.21" }`, which it expands to one entry
+  `plugins { kotlin("jvm") version "2.5.0" }`, which it expands to one entry
   per line;
 - spacing and comment variants such as `plugins{` or `plugins { // build plugins`;
 - imports, comments, and a `buildscript {}` block before `plugins {}`. The
@@ -45,7 +45,7 @@ diff of the exact Gradle edits an install writes.
 For KMP modules, convention-plugin module `plugins {}` blocks are preserved and
 gated mode is used. A plain JVM module whose Kotlin comes from a convention
 plugin is refused before any write, because the installer cannot add the
-mutflow plugin there. Apply `id("io.github.anschnapp.mutflow") version "1.7.1"`
+mutflow plugin there. Apply `id("io.github.anschnapp.mutflow") version "1.9.0"`
 and `mutflow { enabled = true }` in the convention plugin, or follow the steps
 below.
 
@@ -53,10 +53,10 @@ below.
 
 - Java 26
 - Gradle 9.9.3 to reproduce the repository's integration-tested baseline
-- Kotlin 2.4.21
+- Kotlin 2.5.0
 - Python 3.10 or newer (required by the root `bootstrap.sh` install/update command)
 
-Kotlin `2.4.21` lists Gradle `9.7.0` as its latest fully supported version.
+Kotlin `2.5.0` lists Gradle `9.8.1` as its latest fully supported version.
 The toolkit integration tests pass on Gradle `9.9.3`, but that does not extend
 Kotlin's documented support range. Check the
 [Kotlin Gradle plugin compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html#check-for-compatibility)
@@ -117,7 +117,7 @@ Edit `build.gradle.kts` to apply the plugin:
 
 ```kotlin
 plugins {
-    id("io.github.anschnapp.mutflow") version "1.7.1"
+    id("io.github.anschnapp.mutflow") version "1.9.0"
     // ... existing plugins
 }
 ```
@@ -145,8 +145,8 @@ cp .mutation-testing/mutation-results-src/build.gradle.kts buildSrc/build.gradle
 
 The template applies Kotlin JVM and serialization plugins, not `kotlin-dsl`.
 For an existing `buildSrc`, merge its dependencies and source files. Do not
-overwrite the build. The toolkit validates MutFlow `1.7.1` with Kotlin
-`2.4.21`; keep the compiler pinned to this tested version unless you update
+overwrite the build. The toolkit validates MutFlow `1.9.0` with Kotlin
+`2.5.0`; keep the compiler pinned to this tested version unless you update
 and revalidate the pair. The setup command resolves direct Kotlin
 plugin pins and aliases in the default `gradle/libs.versions.toml` catalog,
 including version references. Custom catalog names, nonstandard plugin blocks,
@@ -177,7 +177,7 @@ setup, keep the project's JUnit 4 engine and add the MutFlow runner:
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.7.1")
+    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.9.0")
     testImplementation("junit:junit:4.13.2")
 }
 
@@ -251,7 +251,7 @@ val mutationTestingEnabled =
             .getOrElse(false)
 ```
 
-The ordinary build does not apply MutFlow. During a gated run MutFlow `1.7.1`
+The ordinary build does not apply MutFlow. During a gated run MutFlow `1.9.0`
 still adds common dependencies without iOS or Android Native variants. JVM
 results can be produced while Kotlin reports resolution diagnostics; platform
 tasks may fail. Do not treat the JVM run as platform validation.
@@ -268,8 +268,8 @@ with this module build (keep the shared results module in `buildSrc`):
 
 ```kotlin
 plugins {
-    kotlin("multiplatform") version "2.4.21"
-    id("io.github.anschnapp.mutflow") version "1.7.1"
+    kotlin("multiplatform") version "2.5.0"
+    id("io.github.anschnapp.mutflow") version "1.9.0"
 }
 
 apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))
@@ -302,7 +302,7 @@ is not a mutation run.
 KMP JVM uses MutFlow's generated JUnit 6 integration. Use `--junit4` only for
 plain JVM modules.
 MutFlow dependencies are added to common source sets, so all declared targets
-must resolve compatible variants. In the validated `1.7.1` baseline, MutFlow
+must resolve compatible variants. In the validated `1.9.0` baseline, MutFlow
 publishes JVM, `linuxX64`, and `mingwX64`, but not iOS or Android Native
 variants. Selecting only `mutflowJvmTest` does not avoid those dependencies.
 For mixed targets, use the gated procedure above instead of direct application.

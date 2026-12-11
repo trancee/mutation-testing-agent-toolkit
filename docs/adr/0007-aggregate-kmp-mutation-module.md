@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-MutFlow `1.7.1` mutates only JVM and Native KMP targets. Libraries whose tests
+MutFlow `1.9.0` mutates only JVM and Native KMP targets. Libraries whose tests
 run as Android host tests or on iOS have no JVM target to mutate. Adding
 `jvm()` to a published module changes its publications, and a plain
 `kotlin("jvm")` module rejects `expect`/`actual` declarations. MeshLink's
