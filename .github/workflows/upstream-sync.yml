@@ -14,6 +14,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+    env:
+      ISSUE_TITLE: Review upstream mutflow compatibility and dependency drift
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
@@ -32,14 +34,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          title="Review upstream mutflow compatibility and dependency drift"
           printf '\nWorkflow: %s/%s/actions/runs/%s\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> upstream-status.txt
           issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
-            --search "$title in:title" --json number,title \
-            --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+            --search "$ISSUE_TITLE in:title" --json number,title \
+            --jq ".[] | select(.title == env.ISSUE_TITLE) | .number" | head -1)
           if [ -n "$issue" ]; then
             gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file upstream-status.txt
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file upstream-status.txt
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body-file upstream-status.txt
+          fi
+      - name: Close upstream review issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "$ISSUE_TITLE in:title" --json number,title \
+            --jq ".[] | select(.title == env.ISSUE_TITLE) | .number" | head -1)
+          if [ -n "$issue" ]; then
+            printf '\nUpstream checks passed; closing.\nWorkflow: %s/%s/actions/runs/%s\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> upstream-status.txt
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body-file upstream-status.txt
+            gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed
           fi

@@ -7,7 +7,9 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import sys
+import time
 from urllib.parse import urlsplit
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -42,6 +44,16 @@ TESTED_MUTFLOW_KOTLIN_PAIRS = {
     # Exact (MutFlow, upstream Kotlin, toolkit Kotlin) tuples covered by live integration.
     ("1.7.0", "2.4.20", "2.4.21"),
 }
+# Upstream master commits already reviewed after the pinned release, keyed by that
+# release. Drift up to the commit is informational; a newer upstream commit fails
+# again. An entry stops applying once the mutflow pin moves to a newer release.
+REVIEWED_UNRELEASED_MASTER = {
+    # #51 DSL suppression, #52 coUnderTest, #53 abort file, #54 result-file parsing:
+    # .scratch/mutflow-kmp-upstream-review/research/08-v1.9.0-unreleased-drift-review.md
+    "1.9.0": "0512d4fa22aea32166840121b9b8dff4001cea36",
+}
+# Delays before each retry of a transient request failure; the last failure is raised.
+FETCH_RETRY_DELAYS = (2, 5)
 DOCUMENTATION_SUFFIXES = {".adoc", ".asciidoc", ".markdown", ".md", ".rst"}
 # Compare responses cap file details at 300; don't classify potentially truncated lists.
 MAX_COMPARE_FILES = 300
@@ -117,8 +129,23 @@ def fetch(url: str) -> str:
     if parsed_url.scheme == "https" and parsed_url.hostname == "api.github.com" and token:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read().decode("utf-8")
+    for delay in (*FETCH_RETRY_DELAYS, None):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.read().decode("utf-8")
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if delay is None or not is_transient(error):
+                print(f"Request to {url} failed: {error}", file=sys.stderr)
+                raise
+            print(f"Retrying {url} in {delay}s after: {error}", file=sys.stderr)
+            time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
+def is_transient(error: Exception) -> bool:
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code == 429 or error.code >= 500
+    return True
 
 
 def is_documentation_only_comparison(comparison: dict) -> bool:
@@ -240,11 +267,27 @@ def main() -> None:
             )
         comparison = json.loads(fetch(f"https://api.github.com/repos/anschnapp/mutflow/compare/v{version}...master"))
         if comparison["status"] != "identical":
+            reviewed = REVIEWED_UNRELEASED_MASTER.get(version)
             if is_documentation_only_comparison(comparison):
                 print(
                     f"Upstream master differs from v{version} only in documentation; "
                     f"no unreleased API changes need review: {comparison['html_url']}"
                 )
+            elif reviewed:
+                since_review = json.loads(
+                    fetch(f"https://api.github.com/repos/anschnapp/mutflow/compare/{reviewed}...master")
+                )
+                if since_review["status"] == "identical" or is_documentation_only_comparison(since_review):
+                    print(
+                        f"Upstream master differs from v{version} only by reviewed commits up to {reviewed[:7]}"
+                        f"{' and later documentation' if since_review['status'] != 'identical' else ''}: "
+                        f"{comparison['html_url']}"
+                    )
+                else:
+                    errors.append(
+                        f"Upstream master changed since the reviewed commit {reviewed[:7]} after v{version}: "
+                        f"{since_review['html_url']}. Review the new unreleased changes; do not pin snapshots."
+                    )
             else:
                 errors.append(
                     f"Upstream master differs from v{version}: {comparison['html_url']}. "
@@ -260,4 +303,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        print(f"[upstream] Request failed after retries: {error}", file=sys.stderr)
+        raise SystemExit(1) from error
