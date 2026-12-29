@@ -50,6 +50,8 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         self.compiler = "2.4.21"
         self.status = "identical"
         self.changed_files = []
+        self.review_status = "identical"
+        self.review_files = []
         self.latest_mutflow = "1.7.1"
         self.other_mutflow_versions = []
         self.latest_mutflow_junit4 = "1.7.1"
@@ -90,6 +92,12 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
             return self.changelog
         if url.endswith("/MutFlowRun.kt"):
             return self.runner_source
+        if "/compare/reviewed-sha..." in url:
+            return json.dumps({
+                "status": self.review_status,
+                "html_url": "https://example.test/compare-since-review",
+                "files": self.review_files,
+            })
         return json.dumps({
             "status": self.status,
             "html_url": "https://example.test/compare",
@@ -298,6 +306,48 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
 
         self.assertIn("only in documentation", output)
 
+    def test_reviewed_unreleased_upstream_changes_do_not_require_review(self):
+        self.status = "ahead"
+        self.changed_files = [{"filename": "mutflow-core/src/MutFlow.kt"}]
+
+        with patch.dict(CHECKER.REVIEWED_UNRELEASED_MASTER, {"1.7.1": "reviewed-sha"}):
+            output = self.check()
+
+        self.assertIn("only by reviewed commits up to reviewe", output)
+
+    def test_documentation_after_the_reviewed_commit_does_not_require_review(self):
+        self.status = "ahead"
+        self.changed_files = [{"filename": "mutflow-core/src/MutFlow.kt"}]
+        self.review_status = "ahead"
+        self.review_files = [{"filename": "README.md"}]
+
+        with patch.dict(CHECKER.REVIEWED_UNRELEASED_MASTER, {"1.7.1": "reviewed-sha"}):
+            output = self.check()
+
+        self.assertIn("and later documentation", output)
+
+    def test_upstream_changes_after_the_reviewed_commit_require_review(self):
+        self.status = "ahead"
+        self.changed_files = [{"filename": "mutflow-core/src/MutFlow.kt"}]
+        self.review_status = "ahead"
+        self.review_files = [{"filename": "mutflow-core/src/MutationRegistry.kt"}]
+        errors = io.StringIO()
+        with patch.dict(CHECKER.REVIEWED_UNRELEASED_MASTER, {"1.7.1": "reviewed-sha"}), \
+                patch.object(CHECKER, "ROOT", self.root), patch.object(CHECKER, "fetch", self.fetch), \
+                patch("sys.argv", ["check-upstream.py"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            with self.assertRaises(SystemExit):
+                CHECKER.main()
+        self.assertIn("changed since the reviewed commit reviewe", errors.getvalue())
+        self.assertIn("compare-since-review", errors.getvalue())
+
+    def test_a_review_of_another_release_does_not_hide_drift(self):
+        self.status = "ahead"
+        self.changed_files = [{"filename": "mutflow-core/src/MutFlow.kt"}]
+        with patch.dict(CHECKER.REVIEWED_UNRELEASED_MASTER, {"1.7.0": "reviewed-sha"}, clear=True):
+            with self.assertRaises(SystemExit):
+                self.check()
+
     def test_upstream_drift_without_file_details_requires_review(self):
         self.status = "ahead"
         with self.assertRaises(SystemExit):
@@ -385,6 +435,54 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         self.assertEqual("Bearer github-test-token", requests[0].get_header("Authorization"))
         for request in requests[1:]:
             self.assertIsNone(request.get_header("Authorization"))
+
+    def open_responses(self, *outcomes):
+        """Patches urlopen to raise or return each outcome in turn, and records the retry delays."""
+        remaining = list(outcomes)
+        delays = []
+
+        def open_request(request, timeout):
+            outcome = remaining.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return io.BytesIO(outcome)
+
+        stack = contextlib.ExitStack()
+        stack.enter_context(patch.object(CHECKER.urllib.request, "urlopen", side_effect=open_request))
+        stack.enter_context(patch.object(CHECKER.time, "sleep", side_effect=delays.append))
+        stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+        return stack, delays
+
+    @staticmethod
+    def http_error(code):
+        return CHECKER.urllib.error.HTTPError("https://example.test", code, "error", {}, None)
+
+    def test_fetch_retries_transient_failures(self):
+        stack, delays = self.open_responses(
+            self.http_error(503), CHECKER.urllib.error.URLError("reset"), b"recovered"
+        )
+        with stack:
+            self.assertEqual("recovered", CHECKER.fetch("https://raw.githubusercontent.com/example"))
+        self.assertEqual(list(CHECKER.FETCH_RETRY_DELAYS), delays)
+
+    def test_fetch_fails_once_every_attempt_failed(self):
+        stack, delays = self.open_responses(*[self.http_error(429)] * (len(CHECKER.FETCH_RETRY_DELAYS) + 1))
+        with stack, self.assertRaises(CHECKER.urllib.error.HTTPError) as failure:
+            CHECKER.fetch("https://raw.githubusercontent.com/example")
+        self.assertEqual(429, failure.exception.code)
+        self.assertEqual(len(CHECKER.FETCH_RETRY_DELAYS), len(delays))
+
+    def test_fetch_does_not_retry_client_errors(self):
+        stack, delays = self.open_responses(self.http_error(404))
+        with stack, self.assertRaises(CHECKER.urllib.error.HTTPError):
+            CHECKER.fetch("https://raw.githubusercontent.com/example")
+        self.assertEqual([], delays)
+
+    def test_upstream_workflow_closes_the_review_issue_when_the_check_passes(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/upstream-sync.yml").read_text()
+        close_step = workflow.split("      - name: Close upstream review issue", maxsplit=1)[1]
+        self.assertIn("if: success()", close_step.split("      - name:", maxsplit=1)[0])
+        self.assertIn("gh issue close", close_step)
 
     def test_upstream_workflow_passes_token_to_checker(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/upstream-sync.yml").read_text()

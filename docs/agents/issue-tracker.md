@@ -4,7 +4,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 This convention applies to skill-generated local implementation records.
 Pull requests, CI checks, Dependabot updates, and the scheduled upstream
-monitor use GitHub. The monitor opens or updates a GitHub review issue; it does
+monitor use GitHub. The monitor opens, updates, and closes a GitHub review issue; it does
 not mirror that issue into `.scratch/`.
 
 ## Conventions

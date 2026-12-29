@@ -131,7 +131,14 @@ python3 scripts/check-upstream.py
 
 `upstream-sync.yml` runs that check daily and on manual dispatch. It compares
 stable Maven versions, the release's compiler pin, and upstream `master`.
-Drift or network failure fails visibly and opens or updates a review issue.
+Drift or network failure fails visibly and opens or updates a review issue;
+the next passing run comments on that issue and closes it. Requests are retried
+twice after a rate limit, server error, or connection failure, and the check
+fails if every attempt fails. Unreleased upstream code that has been reviewed is
+recorded in `REVIEWED_UNRELEASED_MASTER` in `scripts/check-upstream.py`, keyed
+by the pinned release: drift up to that commit is reported without failing, and
+any later non-documentation commit fails again. The entry stops applying once
+the MutFlow pin moves to a newer release.
 When newer stable MutFlow versions exist, the check reads their sections from
 the latest released tag's `CHANGELOG.md` and adds watched keyword and issue
 mentions to the review issue. The matches are review signals, not proof of
