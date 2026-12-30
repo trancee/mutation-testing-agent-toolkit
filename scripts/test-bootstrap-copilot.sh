@@ -179,7 +179,7 @@ write_minimal_project "$module_project/service"
 cp "$module_project/build.gradle.kts" "$tmp_root/module-root-build.gradle.kts"
 "$bootstrap_command" install "$module_project" --module :service >"$tmp_root/module-project.log" 2>&1
 cmp "$tmp_root/module-root-build.gradle.kts" "$module_project/build.gradle.kts"
-grep -Fq 'id("io.github.anschnapp.mutflow") version "1.9.0"' \
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.10.0"' \
   "$module_project/service/build.gradle.kts"
 grep -Fq 'Run: /mutation-testing' "$tmp_root/module-project.log"
 grep -Fq 'gradle :service:mutationResults' "$tmp_root/module-project.log"
@@ -203,7 +203,7 @@ expected_layout_head='buildscript {
 
 /* plugins { kotlin("multiplatform") } */
 plugins {
-    id("io.github.anschnapp.mutflow") version "1.9.0"
+    id("io.github.anschnapp.mutflow") version "1.10.0"
     kotlin("jvm") version "2.5.0"
 }
 
@@ -340,7 +340,7 @@ if grep -Fq 'id("io.github.anschnapp.mutflow")' "$convention_project/core/build.
     exit 1
 fi
 grep -Fq 'mutation-testing: gated-kmp' "$convention_project/core/build.gradle.kts"
-grep -Fq 'id("io.github.anschnapp.mutflow") version "1.9.0" apply false' \
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.10.0" apply false' \
     "$convention_project/build.gradle.kts"
 cp "$convention_project/core/build.gradle.kts" "$tmp_root/convention-installed-core"
 cp "$convention_project/build.gradle.kts" "$tmp_root/convention-installed-root"
@@ -463,7 +463,7 @@ write_minimal_project "$preview_project"
 preview_then_install "$preview_project" minimal-jvm
 grep -Eq '^Or run directly: cd .+ && gradle mutationResults$' "$tmp_root/minimal-jvm-install.log"
 grep -Fxq '+++ b/settings.gradle.kts' "$tmp_root/minimal-jvm-preview.diff"
-grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.9.0"' "$tmp_root/minimal-jvm-preview.diff"
+grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.10.0"' "$tmp_root/minimal-jvm-preview.diff"
 
 preview_gated="$tmp_root/preview-gated"
 mkdir -p "$preview_gated"
@@ -474,7 +474,7 @@ plugins {
 kotlin { jvm(); iosArm64() }
 EOF
 preview_then_install "$preview_gated" gated-same-file --kmp --gated
-grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.9.0" apply false' \
+grep -Fxq '+    id("io.github.anschnapp.mutflow") version "1.10.0" apply false' \
   "$tmp_root/gated-same-file-preview.diff"
 
 jvm_convention="$tmp_root/jvm-convention"
@@ -515,7 +515,7 @@ write_id_jvm_module "$id_override"
 preview_then_install "$id_override" id-override --kotlin-version 2.5.0
 grep -Fq 'Resolved Kotlin plugin pin: 2.5.0 (source: --kotlin-version)' "$tmp_root/id-override-install.log"
 grep -Fq 'Mode: JVM' "$tmp_root/id-override-install.log"
-grep -Fq 'id("io.github.anschnapp.mutflow") version "1.9.0"' "$id_override/build.gradle.kts"
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.10.0"' "$id_override/build.gradle.kts"
 expect_refusal "$id_override" id-override-kmp --kmp --kotlin-version 2.5.0
 grep -Fq -- '--kmp requires a Kotlin Multiplatform plugin' "$tmp_root/id-override-kmp.log"
 

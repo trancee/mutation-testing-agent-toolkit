@@ -26,7 +26,7 @@ Supported execution: plain Kotlin JVM with JUnit 4 or JUnit 6, and KMP JVM
 mutation tasks through MutFlow's generated JUnit 6 integration. Mixed or
 unknown KMP targets default to gated mode: normal builds do not apply MutFlow,
 and mutation runs use `-Pmutflow`. In the
-validated MutFlow `1.9.0` baseline, the artifacts publish JVM, `linuxX64`, and
+validated MutFlow `1.10.0` baseline, the artifacts publish JVM, `linuxX64`, and
 `mingwX64`, but not iOS or Android Native variants; gated runs can still report
 resolution diagnostics. The toolkit does not prune
 unsupported targets or provide Native, Android, or JS execution adapters.

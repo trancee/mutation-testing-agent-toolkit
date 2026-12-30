@@ -1,6 +1,6 @@
 plugins {
     kotlin("jvm") version "2.5.0"
-    id("io.github.anschnapp.mutflow") version "1.9.0"
+    id("io.github.anschnapp.mutflow") version "1.10.0"
 }
 
 apply(from = rootProject.file("../.mutation-testing/mutation-results.gradle.kts"))
@@ -13,7 +13,7 @@ repositories {
     mavenCentral()
 }
 dependencies {
-    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.9.0")
+    testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.10.0")
     testImplementation("junit:junit:4.13.2")
 }
 
