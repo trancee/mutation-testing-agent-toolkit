@@ -48,3 +48,27 @@ while other exhaustive classes observe the same file still reports it as
 stale; widen the filter or rerun the affected module unfiltered. Review
 identities after code moves and remove or update entries only after checking
 the evidence again. Malformed files fail the task rather than being ignored.
+
+## Choose between reviewed equivalents and MutFlow exclusions
+
+MutFlow `1.10.0` can also exclude a single named mutation in the build file:
+
+```kotlin
+mutflow {
+    ignore = listOf("(Boundary.kt:8) 0 → 1")
+    falsePositive = listOf("(Boundary.kt:12) > → >=")
+}
+```
+
+Entries use the full display name, optionally followed by an occurrence
+suffix such as `#2`; a bare `File.kt:line` is rejected, so exclude whole lines
+with a `// mutflow:ignore` or `// mutflow:falsePositive` source comment
+instead. A DSL entry removes the
+mutation from every target before it runs, so it never appears in the toolkit
+report, and MutFlow warns when an entry no longer matches.
+
+Prefer `.mutation-testing/equivalents.json` for reviewed equivalents: the
+survivor stays visible with its reason and reviewer, and stale reviews become
+`STALE_EQUIVALENT` gaps. Use the DSL `ignore` only when a mutation must not
+run at all, for example when it hangs. Do not list one mutation in both: the
+DSL removes it, so its `equivalents.json` entry becomes unmatched or stale.

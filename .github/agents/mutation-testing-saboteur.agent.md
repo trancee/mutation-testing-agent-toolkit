@@ -40,20 +40,22 @@ mode.
    For top-level functions, use `@file:MutationTarget`; nested classes are
    targeted independently. Do not replace other custom JUnit 4 runners;
    report it for manual adaptation.
-3. Wrap calls under test with `MutFlow.underTest { }` while preserving existing
-   assertions, except JUnit 4 tests wrapped whole as above. Detect `runTest`,
-   `TestScope`, and `StandardTestDispatcher`: for a compatible JVM test, wrap
-   the whole `runTest` in `MutFlow.underTest`, not a suspend call. Setup inside
-   the wrapper may count as a kill. Call `MutFlow.underTest` on the test
+3. Wrap calls under test with `MutFlow.underTest { }` while preserving
+   existing assertions, except JUnit 4 tests wrapped whole as above. Detect
+   `runTest`, `TestScope`, and `StandardTestDispatcher`: inside `runTest`,
+   wrap only the suspending action in `MutFlow.coUnderTest { }` and keep setup
+   and assertions outside. Do not put the whole `runTest` inside
+   `MutFlow.underTest`; setup then runs mutated, and a setup failure can count
+   as a kill. Call `MutFlow.coUnderTest` from the test body on the test
    thread; mutated code may switch dispatchers inside the block, but all
-   launched work must finish before the block returns, so no coroutine outlives
-   `underTest`. Close objects the test creates that run work in their own
-   scope on the test scheduler in a `finally` inside `runTest`; otherwise a
-   mutant that keeps them busy hangs `runTest` cleanup even after its timeout.
-   A `withTimeout` inside the wrapper helps only
-   cooperative work and is not protection against blocking or non-suspending
-   spins. Prefer a non-suspending seam when appropriate; report unsupported
-   cases rather than changing behavior or claiming coverage.
+   launched work must finish before the block returns, so no coroutine
+   outlives `coUnderTest`. Close objects the test creates that run work in
+   their own scope on the test scheduler in a `finally` inside `runTest`;
+   otherwise a mutant that leaves them stuck hangs `runTest` cleanup even
+   after its timeout. A `withTimeout` around the block helps only cooperative
+   work and is not protection against blocking or non-suspending spins. Prefer
+   a non-suspending seam when appropriate; report unsupported cases rather
+   than changing behavior or claiming coverage.
 4. Add `// mutflow:ignore` or `@SuppressMutations` only for code that the
    project's conventions identify as noise.
 5. Configure the mutflow Gradle plugin and selected integration using the

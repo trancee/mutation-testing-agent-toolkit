@@ -18,7 +18,7 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
    - Survived mutations (mutations not caught by this run)
    - Timed-out mutations
    - Full `testKillerMatrix`: map of test name → list of mutation source locations it killed
-2. **Calculate mutation score**: Require `schemaVersion = 3`; do not reinterpret legacy reports. Use `killed / (mutationsEvaluated - equivalentCount)`. Returns a ratio (0.0–1.0), not a percentage. Returns `null` when the denominator is zero or any execution gap exists. Infrastructure gap records never subtract evaluated mutations. Report discovered `totalMutations`, `mutationsEvaluated`, and `untestedMutations` separately; budget-limited untested mutations are not gaps. Keep reviewed equivalent survivors visible and report `equivalentCount`. An entry classifies every result with its display name only when all of them survived; an optional `module` Gradle path scopes it to one project. Report `unmatchedEquivalents` (entries not verified because their file was unobserved or an observing class left mutations untested) as unverified, not as gaps. Propose entries with evidence and reasoning; only the user adds or changes `.mutation-testing/equivalents.json`.
+2. **Calculate mutation score**: Require `schemaVersion = 3`; do not reinterpret legacy reports. Use `killed / (mutationsEvaluated - equivalentCount)`. Returns a ratio (0.0–1.0), not a percentage. Returns `null` when the denominator is zero or any execution gap exists. Infrastructure gap records never subtract evaluated mutations. Report discovered `totalMutations`, `mutationsEvaluated`, and `untestedMutations` separately; budget-limited untested mutations are not gaps. Keep reviewed equivalent survivors visible and report `equivalentCount`. An entry classifies every result with its display name only when all of them survived; an optional `module` Gradle path scopes it to one project. Report `unmatchedEquivalents` (entries not verified because their file was unobserved or an observing class left mutations untested) as unverified, not as gaps. Propose entries with evidence and reasoning; only the user adds or changes `.mutation-testing/equivalents.json`. Prefer reviewed equivalents over MutFlow `mutflow { ignore; falsePositive }` entries, which remove a mutation from the report, and never list one mutation in both.
 3. **Execution gap reporting**: Preserve `executionGaps` and executor evidence. Types include `NO_OUTPUT`, `PARTIAL_RUN` (actual upstream tested counter mismatch), `TEST_FAILURE` (baseline/ordinary failure), `ABORTED`, `STALE_EQUIVALENT`, `COMPILATION_FAILURE`, and `BACKSTOP_TIMEOUT`. Do not trust a pre-existing report after a compilation failure. **Note:** `TimedOut` is NOT a gap — it is a valid mutation result.
 4. **Confidence intervals**: Read `confidenceIntervalLow` and `confidenceIntervalHigh` from the JSON artifact. These are Wilson score 95% confidence intervals for the mutation score proportion (z=1.96). When `mutationScore` is `null`, both CI bounds are also `null`.
 5. **Redundant test group detection**: Read `redundantGroups`. Each group has class-qualified `tests`, their `count`, and `failureSignature` composite mutation keys (`sourceLocation:originalOperator->variantOperator`). Interpret equivalent killer signatures as review candidates, not proof of semantic redundancy; any consolidation needs explicit approval.
@@ -39,11 +39,12 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
 9. **Over-mocking heuristic**: More than three mock calls is a toolkit-specific review trigger only. Count from source when practical; do not report over-mocking as a quality defect based on the threshold alone. Explain context and evidence.
 10. **Aborted runs**: Report `ABORTED` gaps first, with `test`, `mutation`,
     `remainingUntested`, and any `abortedRun` timeout; the score stays null.
-    Recommend reviewing a justified `// mutflow:ignore`, a JVM-only wrapper
-    with a cooperative `withTimeout` inside `MutFlow.underTest`,
-    closing test-created objects that run in their own scope in a `finally`
-    inside `runTest`, or a class-level `excludeTargets` rerun. The latter is coarse; per-mutation
-    exclusions and resuming need upstream support. The abort ends the test
+    Recommend reviewing a justified `// mutflow:ignore`, a JVM-only wrapper with
+    a cooperative `withTimeout` around `MutFlow.coUnderTest`, closing
+    test-created objects that run in their own scope in a `finally` inside
+    `runTest`, a MutFlow `mutflow { ignore = listOf(...) }` build entry for the
+    single hanging mutation, or a class-level `excludeTargets` rerun. The latter
+    is coarse; resuming needs upstream support. The abort ends the test
     JVM, so later test classes in that invocation did not run. Report their
     evidence as unavailable, not as zero, and recommend rerunning each
     remaining class in a separate invocation with

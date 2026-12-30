@@ -23,25 +23,25 @@ an installer, executor, or results adapter for that path.
 
 | Capability | Toolkit support | Validated baseline | Workaround or limitation | Tracking |
 |------------|-----------------|--------------------|--------------------------|----------|
-| Coroutine `runTest` | Partial | MutFlow `1.10.0`; current checkout | `underTest` is non-suspending and must be called on the test thread. Mutated code may switch dispatchers inside the block, but work that outlives the block runs unmutated or under the next mutant. Wrapping the whole `runTest` also mutates setup. Upstream `1.10.0` adds the suspending `MutFlow.coUnderTest {}`, which this toolkit does not yet document or validate | U2 |
+| Coroutine `runTest` | Yes via `MutFlow.coUnderTest` | MutFlow `1.10.0`; current checkout | Wrap only the suspending action inside `runTest` and call `coUnderTest` from the test body on the test thread. Mutated code may switch dispatchers inside the block, but launched work that outlives the block runs unmutated or under the next mutant. `withTimeout` stops only cooperative work, and test-created objects that own a scope must be closed in a `finally`; see [coroutine tests](../how-to/coroutine-tests.md) | U2 |
 | Hanging mutant / worker abort | Partial recovery | MutFlow `1.10.0`; current checkout | When the abort diagnostic or an unfinished mutation run is captured, the toolkit preserves partial evidence, recovers the outcomes the aborted class finished before the abort, and reports an `ABORTED` gap with no score; it does not resume remaining mutants | [anschnapp/mutflow#23](https://github.com/anschnapp/mutflow/issues/23), U3 |
 | Cucumber and generated tests | Not automatically discovered for mutation runs | MutFlow `1.10.0`; current checkout | Mutation-capable test classes need explicit `underTest` instrumentation; generated classes may require handwritten wrappers | U6 |
-| Per-mutation exclusions | Upstream source comments and build DSL | MutFlow `1.10.0`; current checkout | `mutflow:ignore` and `mutflow:falsePositive` source comments exclude lines; upstream `1.10.0` adds `mutflow { ignore; falsePositive }` build entries for single named mutations, which the toolkit agents do not yet recommend | U4 |
+| Per-mutation exclusions | Yes: source comments, build DSL, and reviewed equivalents | MutFlow `1.10.0`; current checkout | `mutflow:ignore` and `mutflow:falsePositive` source comments exclude whole lines; `mutflow { ignore; falsePositive }` build entries remove single named mutations from every target before they run. The toolkit's `.mutation-testing/equivalents.json` instead keeps reviewed survivors visible and excludes them only from the score; do not list one mutation in both. See [review equivalent mutants](../how-to/review-equivalent-mutants.md) | U4 |
 | Gradle configuration cache | Yes for toolkit JVM and KMP JVM reporting | MutFlow `1.10.0`; current checkout | Other plugins and target builds can impose separate limitations | — |
 | Published-artifact hygiene | Ordinary gated build validated | MutFlow `1.10.0`; current checkout | Plugin application adds common dependencies. In the fixture, normalized POM and Gradle module metadata from the ungated build and from `-Pmutflow=false` match the pre-install publication, including Android when an SDK is available | U1 |
 
 ## Tracking labels
 
-U1–U7 are local readiness-plan proposal labels, **not filed upstream issues**.
-The linked upstream discussions above are closed historical context, not the
-unfiled proposals.
+U1–U7 are readiness-plan labels for upstream topics. Most were filed as
+upstream discussions; a resolved topic keeps its label in the tables above so
+the row history stays traceable.
 
-| Label | Proposed upstream topic |
-|-------|-------------------------|
-| U1 | KMP common dependency wiring opt-out |
-| U2 | Coroutine-aware `underTest` |
-| U3 | Resume after a hung-test abort |
-| U4 | Configuration-based exclusions |
-| U5 | Android KMP host-test mutation target |
-| U6 | JUnit 6 method wrapping and generated test inclusion |
-| U7 | Apple simulator and macOS artifacts |
+| Label | Upstream topic | Upstream status |
+|-------|----------------|-----------------|
+| U1 | KMP common dependency wiring opt-out | [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43), resolved in MutFlow `1.9.0` |
+| U2 | Coroutine-aware `underTest` | [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48), resolved in MutFlow `1.10.0` (`MutFlow.coUnderTest`) |
+| U3 | Resume after a hung-test abort | [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45), closed; withdrawn |
+| U4 | Configuration-based exclusions | [anschnapp/mutflow#44](https://github.com/anschnapp/mutflow/issues/44), resolved in MutFlow `1.10.0` (`mutflow { ignore; falsePositive }`) |
+| U5 | Android KMP host-test mutation target | [anschnapp/mutflow#46](https://github.com/anschnapp/mutflow/issues/46), open |
+| U6 | JUnit 6 method wrapping and generated test inclusion | [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47), closed; withdrawn |
+| U7 | Apple simulator and macOS artifacts | Not filed upstream |

@@ -1,24 +1,26 @@
 # Mutation-test coroutine code on the JVM
 
-Use this approach for JVM tests that use `runTest`. This guide covers the
-non-suspending `underTest` block; MutFlow `1.10.0` also adds the suspending
-`MutFlow.coUnderTest {}`, which the toolkit does not yet validate. Only the
-`underTest` entry looks up the session by thread; the active mutation is
-process-wide, so mutated code reached inside the block sees it on any thread. Follow these rules:
+Use this approach for JVM tests that use `runTest`. Wrap only the suspending
+action in `MutFlow.coUnderTest {}` inside the test body, so setup and
+assertions run unmutated. `MutFlow.underTest {}` takes a non-suspending block;
+keep it for non-suspending code. The session is looked up from the calling
+thread when the block starts; the active mutation is process-wide, so mutated
+code reached inside the block sees it on any thread. Follow these rules:
 
-- Call `MutFlow.underTest` on the test thread.
+- Call `MutFlow.coUnderTest` from the test body on the test thread, not from a
+  coroutine already moved to another dispatcher.
 - Mutated code may switch dispatchers inside the block, for example with
   `withContext(Dispatchers.Default)`.
 - All launched work must finish before the block returns, so no coroutine
-  outlives `underTest`. Work in production or `GlobalScope` scopes, or a leaked
-  job, runs unmutated or under the next session's mutant.
+  outlives `coUnderTest`. Work in production or `GlobalScope` scopes, or a
+  leaked job, runs unmutated or under the next session's mutant.
 - Close test-created objects that run work in their own scope before
   `runTest` returns; see [close objects that own a scope](#close-objects-that-own-a-scope).
 
-Prefer testing a non-suspending business-rule seam directly when that
-preserves the behavior under test.
+Do not wrap the whole `runTest` in `underTest`: setup then runs mutated, and a
+mutant that only breaks setup counts as a kill without the action being checked.
 
-## Wrap the coroutine test
+## Wrap the suspending action
 
 In an existing plain JVM/JUnit 6 MutFlow project, use matching coroutines
 versions for the production and test source sets. The repository fixture uses:
@@ -45,7 +47,7 @@ class CoroutineDecision {
 }
 ```
 
-Wrap the entire `runTest`, not a suspend call inside `underTest`:
+Create the object under test outside the block and wrap only the call:
 
 ```kotlin
 package example
@@ -61,26 +63,23 @@ import kotlin.time.Duration.Companion.milliseconds
 @MutFlowTest
 class CoroutineDecisionTest {
     @Test
-    fun boundaries() {
-        MutFlow.underTest {
-            runTest {
-                withTimeout(100.milliseconds) {
-                    assertEquals("small", CoroutineDecision().classify(10))
-                    assertEquals("large", CoroutineDecision().classify(11))
-                }
-            }
+    fun boundaries() = runTest {
+        val decision = CoroutineDecision()
+        val (small, large) = withTimeout(100.milliseconds) {
+            MutFlow.coUnderTest { decision.classify(10) to decision.classify(11) }
         }
+        assertEquals("small", small)
+        assertEquals("large", large)
     }
 }
 ```
 
 The test scheduler owns the coroutine and its children; the block finishes or
-propagates failure before `underTest` returns. The timeout uses virtual time for
+propagates failure before `coUnderTest` returns. The timeout uses virtual time for
 scheduler-controlled delays. Set a meaningful bound below the applicable MutFlow
 test budget, accounting for virtual versus wall-clock time; the example value
-is not a universal budget. Setup inside `runTest` is also in the mutation scope:
-a setup failure can count as a kill, so inspect the failing path. Do not nest
-`underTest` inside JUnit 4 whole-method wrapping.
+is not a universal budget. `coUnderTest` and `underTest` share one lock, so do
+not nest them, and do not call either inside JUnit 4 whole-method wrapping.
 
 For gated KMP, preserve common tests and place JVM-only wrappers under
 `src/mutflowTest/kotlin`; use the project's source sets and available dependencies.
@@ -93,14 +92,18 @@ Some production objects launch work in their own scope, for example
 `CoroutineScope(SupervisorJob() + dispatcher)`, and tests inject the test
 dispatcher. That work runs on the test scheduler but is not a child of the
 `runTest` coroutine, so `runTest` does not cancel it. When a mutant keeps such
-an object busy, for example by flipping a wait condition so it yields
-forever, `runTest(timeout = …)` does fire. Its cleanup then keeps advancing the
-scheduler until it is idle, which never happens. The test hangs until MutFlow's
-own timeout records the mutant as `TimedOut` and fails the test task, or until
-MutFlow aborts the test JVM and later runs go untested.
+an object busy, `runTest(timeout = …)` fires and cancels the `coUnderTest`
+block, which deactivates the mutant. Work that spins only on a mutated
+condition then stops by itself. Work that a mutant left in a stuck state keeps
+running: `runTest` cleanup keeps advancing the scheduler until it is idle,
+which never happens. The test hangs until MutFlow's own timeout records the
+mutant as `TimedOut` and fails the test task, or until MutFlow aborts the test
+JVM and later runs go untested.
 
 For example, this class waits in its own scope until nothing pauses it. The
-`isEmpty()` mutant turns the wait into an endless `yield()` loop:
+test pauses it during setup and resumes it inside the block. The mutant that
+removes the `resume` call leaves the pause in place, so the `yield()` loop
+never ends, even after the mutant is deactivated:
 
 ```kotlin
 package example
@@ -165,29 +168,31 @@ class StarterTest {
     @Test
     fun startsWhenNothingPauses() = starterTest { starters ->
         val starter = Starter(StandardTestDispatcher(testScheduler)).also(starters::add)
-        starter.start()
-        delay(1)
+        starter.pause("setup")
+        MutFlow.coUnderTest {
+            starter.start()
+            starter.resume("setup")
+            delay(1)
+        }
         assertTrue(starter.started)
     }
 
-    private fun starterTest(body: suspend TestScope.(MutableList<Starter>) -> Unit) {
-        MutFlow.underTest {
-            runTest(timeout = 500.milliseconds) {
-                val starters = mutableListOf<Starter>()
-                try {
-                    body(starters)
-                } finally {
-                    starters.forEach(Starter::close)
-                }
+    private fun starterTest(body: suspend TestScope.(MutableList<Starter>) -> Unit) =
+        runTest(timeout = 500.milliseconds) {
+            val starters = mutableListOf<Starter>()
+            try {
+                body(starters)
+            } finally {
+                starters.forEach(Starter::close)
             }
         }
-    }
 }
 ```
 
 Register each object as the test creates it, and use the object's public
-close or stop API rather than cancelling its internals. The `runTest` timeout
-then surfaces as an ordinary test failure, which MutFlow records as a kill.
+close or stop API rather than cancelling its internals. Closing runs outside
+`coUnderTest`, so it is not mutated. The `runTest` timeout then surfaces as an
+ordinary test failure, which MutFlow records as a kill.
 Choose a timeout between two bounds. It must exceed the test's slowest normal
 duration, including a cold first test in the JVM; otherwise the baseline run
 fails. It must also stay well below MutFlow's per-test budget, which by default
@@ -195,10 +200,11 @@ is three times the test's baseline duration plus one second; otherwise MutFlow
 may interrupt the test first and record `TimedOut`. For fast tests that budget
 is just over one second, so 500 to 750 milliseconds leaves margin on both sides.
 
-In the example, the `isEmpty()` mutant is killed. The mutant that removes the
-cancellation in `close()` survives until a test checks what closing does. The
-pattern needs the object to expose a cancelling close; if it does not, treat
-the hang as described below.
+In the example, all four mutants are killed, including the `resume` removal.
+Without the `finally`, that mutant hangs the test and MutFlow aborts the test
+JVM. Test what `close()` does in its own test, because the cleanup is not
+mutated here. The pattern needs the object to expose a cancelling close; if it
+does not, treat the hang as described below.
 
 ## Handle hangs and interpret results
 

@@ -14,6 +14,9 @@ and relevant source. Do not modify files or run tests.
 - Keep reviewed equivalent survivors visible and report `equivalentCount`.
   Propose entries with evidence and reasoning; only the user adds or changes
   `.mutation-testing/equivalents.json`. Report `STALE_EQUIVALENT` gaps.
+  Prefer reviewed equivalents over MutFlow `mutflow { ignore; falsePositive }`
+  entries, which remove a mutation from the report, and never list one
+  mutation in both.
 - An entry classifies every result with its display name only when all of them
   survived; an optional `module` Gradle path scopes it to one project. Report
   `unmatchedEquivalents` (entries not verified because their file was
@@ -46,11 +49,12 @@ and relevant source. Do not modify files or run tests.
 - Report `ABORTED` gaps first, including `test`, `mutation`,
   `remainingUntested`, and any `abortedRun` timeout. The score remains null.
   Recommend reviewing `// mutflow:ignore` only when justified, a JVM-only
-  wrapper with a cooperative `withTimeout` inside `MutFlow.underTest`,
+  wrapper with a cooperative `withTimeout` around `MutFlow.coUnderTest`,
   closing test-created objects that run in their own scope in a `finally`
-  inside `runTest`, or a class-level `excludeTargets` rerun. The latter is coarse; per-mutation
-  exclusions and resuming need upstream support. The abort ends the test
-  JVM, so later test classes in that invocation did not run. Report their
+  inside `runTest`, a MutFlow `mutflow { ignore = listOf(...) }` build entry
+  for the single hanging mutation, or a class-level `excludeTargets` rerun.
+  The latter is coarse; resuming needs upstream support. The abort ends the
+  test JVM, so later test classes in that invocation did not run. Report their
   evidence as unavailable, not as zero, and recommend rerunning each
   remaining class in a separate invocation with
   `-PmutationTest.includes=<class>`. `Killed` outcomes recovered from the

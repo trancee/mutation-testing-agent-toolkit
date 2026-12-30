@@ -98,6 +98,9 @@ fun processLoop(items: List<String>) {
 }
 ```
 
+To exclude only one hanging mutation on a line, add its full display name to
+`mutflow { ignore = listOf(...) }` in the build file instead; see
+[MutFlow exclusions](review-equivalent-mutants.md#choose-between-reviewed-equivalents-and-mutflow-exclusions).
 For business logic, prefer tests or appropriate mutation timeout budgets over
 removing it from scope. Rerun and check both recorded timeouts and execution
 gaps. See [upstream configuration](https://github.com/anschnapp/mutflow#configuration)
