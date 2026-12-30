@@ -19,11 +19,13 @@ class GuidanceContractTest(unittest.TestCase):
             ("saboteur", "handles coroutine scheduling and cooperative cancellation", "thread"),
             ("saboteur", "handles coroutine scheduling and cooperative cancellation", "outlives"),
             ("saboteur", "handles coroutine scheduling and cooperative cancellation", "switch"),
+            ("saboteur", "handles coroutine scheduling and cooperative cancellation", "suspending action"),
             ("saboteur", "uses whole-method wrapping only for compatible JUnit 4 suites", "wrapTestMethods = true"),
             ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "StandardTestDispatcher"),
             ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "test thread"),
             ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "outlives"),
             ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "switch"),
+            ("refactor specialist", "preserves coroutine scheduling and uses cooperative timeouts", "migrate"),
             ("refactor specialist", "avoids nested JUnit 4 whole-method wrappers", "wrapTestMethods = true"),
             ("saboteur", "keeps the plugin gated and edits only the gated extension", "do not add or apply"),
             ("saboteur", "keeps the plugin gated and edits only the gated extension", "edit only the gated"),
@@ -67,6 +69,10 @@ class GuidanceContractTest(unittest.TestCase):
                     content = (ROOT / path).read_text(encoding="utf-8")
                     self.assertIsNone(re.search(stale, content, re.IGNORECASE))
                     self.assertIsNotNone(re.search(stale, content + "\nKeep scheduler work on the session thread.", re.IGNORECASE))
+                    self.assertIsNotNone(re.search(
+                        stale, content + "\nWhere compatible, wrap the whole `runTest` in `MutFlow.underTest`.",
+                        re.IGNORECASE,
+                    ))
 
 
 if __name__ == "__main__":

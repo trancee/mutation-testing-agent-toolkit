@@ -83,16 +83,17 @@ KMP uses dedicated `mutflow<Target>Test` JVM tasks, generated JUnit 6
 integration, and plain `kotlin.test` common tests.
 Keep Gradle invocations sharing build/report paths sequential.
 
-For coroutine tests, a compatible JVM wrapper can put the whole `runTest`
-inside `MutFlow.underTest`; setup failures can count as kills. Call
-`MutFlow.underTest` on the test thread; mutated code may switch dispatchers
-inside the block, but all launched work must finish before the block returns,
-so no coroutine outlives `underTest`. Close test-created objects that run work
-in their own scope on the test scheduler in a `finally` inside `runTest`;
-otherwise a mutant that keeps them busy hangs `runTest` cleanup even after its
-timeout. `withTimeout` bounds cooperative work only, not blocking calls or
-non-suspending spins. Whole-method JUnit 4 wrappers
-must not contain nested `underTest` calls.
+For coroutine tests, wrap only the suspending action inside `runTest` in
+`MutFlow.coUnderTest`; a whole `runTest` inside `MutFlow.underTest` runs setup
+mutated, and setup failures can count as kills. Call `MutFlow.coUnderTest` from
+the test body on the test thread; mutated code may switch dispatchers inside
+the block, but all launched work must finish before the block returns, so no
+coroutine outlives `coUnderTest`. Close test-created objects that run work in
+their own scope on the test scheduler in a `finally` inside `runTest`;
+otherwise a mutant that leaves them stuck hangs `runTest` cleanup even after
+its timeout. `withTimeout` bounds cooperative work only, not blocking calls or
+non-suspending spins. Whole-method JUnit 4 wrappers must not contain nested
+`underTest` or `coUnderTest` calls.
 
 Record configured budgets and effective `MUTFLOW_*` overrides. Changing
 environment-based settings requires `--rerun-tasks` to avoid reused XML.
@@ -114,7 +115,9 @@ Report: `<module>/build/reports/mutation-results.json`. Require schema 3:
   scores cover only evaluated outcomes.
 - Score is `killed / (mutationsEvaluated - equivalentCount)`. Only the user
   adds reviewed entries to `.mutation-testing/equivalents.json`; agents may
-  propose entries with evidence. Reviewed survivors remain visible.
+  propose entries with evidence. Reviewed survivors remain visible. MutFlow
+  `mutflow { ignore; falsePositive }` entries remove a mutation before it runs;
+  never list one mutation there and in `equivalents.json`.
 - Any execution gap or zero non-equivalent evaluations makes score/interval unavailable.
   `qualityBand` then still reads `Poor`; report the band as unavailable.
 - `STALE_EQUIVALENT` means an entry for this module matched a killed or

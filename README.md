@@ -146,12 +146,10 @@ accepts an incompatible update automatically.
 
 ## Known limitations
 
-- **Coroutine tests:** `underTest` is non-suspending and must be called on the
-  test thread; mutated code may switch dispatchers inside the block, but no
-  launched coroutine may outlive it.
-  [Whole `runTest` wrappers](docs/how-to/coroutine-tests.md) include setup and
-  cooperative timeouts cannot stop every hang. Tracking: U2 in the
-  [capability matrix](docs/reference/capabilities.md#tracking-labels).
+- **Coroutine tests:** wrap only the suspending action in
+  [`MutFlow.coUnderTest`](docs/how-to/coroutine-tests.md), called from the test
+  body; no launched coroutine may outlive the block, and cooperative timeouts
+  cannot stop blocking or non-suspending hangs.
 - **Generated tests:** Cucumber/Gherkin and KSP-generated classes may lack
   mutation-capable instrumentation; verify reachability separately. Tracking:
   U6 in the [capability matrix](docs/reference/capabilities.md#tracking-labels).

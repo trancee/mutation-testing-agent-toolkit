@@ -52,12 +52,17 @@ STALE_EQUIVALENT_AMBIGUITY = (
     rf"STALE_EQUIVALENT{SENTENCE_TEXT}\bambiguous\b|\bambiguous\b{SENTENCE_TEXT}STALE_EQUIVALENT"
 )
 COROUTINE_SESSION_RULE = (
-    r"`MutFlow\.underTest`\s+on\s+the\s+test\s+thread.*"
+    r"`MutFlow\.coUnderTest`\s+from\s+the\s+test\s+body\s+on\s+the\s+test\s+thread.*"
     r"switch\s+dispatchers\s+inside\s+the\s+block.*"
     r"launched\s+work\s+must\s+finish\s+before\s+the\s+block\s+returns.*"
-    r"no\s+coroutine\s+outlives\s+`underTest`"
+    r"no\s+coroutine\s+outlives\s+`coUnderTest`"
 )
-STALE_COROUTINE_GUIDANCE = r"dispatcher\s+hops?\s+(?:can|may)\s+lose|session\s+thread|thread-keyed\s+session"
+# Pre-1.10.0 advice to wrap the whole runTest is stale now that coUnderTest exists.
+STALE_COROUTINE_GUIDANCE = (
+    r"dispatcher\s+hops?\s+(?:can|may)\s+lose|session\s+thread|thread-keyed\s+session"
+    r"|can\s+put\s+the\s+whole\s+`runTest`|where\s+compatible,\s+wrap\s+the\s+whole\s+`runTest`"
+    r"|wrap\s+the\s+(?:whole|entire)\s+`runTest`(?:\s+in\s+`MutFlow\.underTest`)?,\s+not\s+a\s+suspend"
+)
 COROUTINE_GUIDANCE_SURFACES = {
     "AGENT-USAGE.md": True,
     ".mutation-testing/AGENT-USAGE.md": True,
@@ -151,9 +156,11 @@ ROLES = {
             ),
             Contract(
                 "handles coroutine scheduling and cooperative cancellation",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup.*kill.*"
+                r"runTest.*TestScope.*StandardTestDispatcher.*suspending\s+action\s+in\s+`MutFlow\.coUnderTest"
+                r".*whole\s+`runTest`.*setup.*kill.*"
                 + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup.*kill.*"
+                r"runTest.*TestScope.*StandardTestDispatcher.*suspending\s+action\s+in\s+`MutFlow\.coUnderTest"
+                r".*whole\s+`runTest`.*setup.*kill.*"
                 + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
             ),
             Contract(
@@ -247,8 +254,8 @@ ROLES = {
             ),
             Contract(
                 "recommends closing scope-owning objects for aborted coroutine tests",
-                r"closing test-created objects.*own scope.*`finally`\s+inside `runTest`",
-                r"closing test-created objects.*own scope.*`finally`\s+inside `runTest`",
+                r"closing\s+test-created\s+objects.*own\s+scope.*`finally`\s+inside\s+`runTest`",
+                r"closing\s+test-created\s+objects.*own\s+scope.*`finally`\s+inside\s+`runTest`",
             ),
             Contract(
                 "isolates test classes left unrun by an abort",
@@ -287,9 +294,11 @@ ROLES = {
             ),
             Contract(
                 "preserves coroutine scheduling and uses cooperative timeouts",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup failures.*"
+                r"runTest.*TestScope.*StandardTestDispatcher.*suspending\s+action\s+in\s+`MutFlow\.coUnderTest"
+                r".*migrate.*whole\s+`runTest`.*setup\s+failures.*"
                 + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
-                r"runTest.*TestScope.*StandardTestDispatcher.*whole `runTest`.*setup failures.*"
+                r"runTest.*TestScope.*StandardTestDispatcher.*suspending\s+action\s+in\s+`MutFlow\.coUnderTest"
+                r".*migrate.*whole\s+`runTest`.*setup\s+failures.*"
                 + COROUTINE_SESSION_RULE + r".*withTimeout.*cooperative.*non-suspending",
             ),
             Contract(
