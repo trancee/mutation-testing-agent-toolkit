@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 EDITOR = Path(__file__).resolve().parents[1] / ".mutation-testing" / "edit-build-file.py"
-MUTFLOW = 'id("io.github.anschnapp.mutflow") version "1.9.0"'
+MUTFLOW = 'id("io.github.anschnapp.mutflow") version "1.10.0"'
 RESULTS = 'apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))'
 
 

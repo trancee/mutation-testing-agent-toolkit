@@ -1,9 +1,10 @@
 # Mutation-test coroutine code on the JVM
 
-Use this approach for JVM tests that use `runTest`. MutFlow `1.9.0` uses a
-non-suspending `underTest` block. Only the `underTest` entry looks up the
-session by thread; the active mutation is process-wide, so mutated code reached
-inside the block sees it on any thread. Follow these rules:
+Use this approach for JVM tests that use `runTest`. This guide covers the
+non-suspending `underTest` block; MutFlow `1.10.0` also adds the suspending
+`MutFlow.coUnderTest {}`, which the toolkit does not yet validate. Only the
+`underTest` entry looks up the session by thread; the active mutation is
+process-wide, so mutated code reached inside the block sees it on any thread. Follow these rules:
 
 - Call `MutFlow.underTest` on the test thread.
 - Mutated code may switch dispatchers inside the block, for example with

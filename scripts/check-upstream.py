@@ -47,11 +47,7 @@ TESTED_MUTFLOW_KOTLIN_PAIRS = {
 # Upstream master commits already reviewed after the pinned release, keyed by that
 # release. Drift up to the commit is informational; a newer upstream commit fails
 # again. An entry stops applying once the mutflow pin moves to a newer release.
-REVIEWED_UNRELEASED_MASTER = {
-    # #51 DSL suppression, #52 coUnderTest, #53 abort file, #54 result-file parsing:
-    # .scratch/mutflow-kmp-upstream-review/research/08-v1.9.0-unreleased-drift-review.md
-    "1.9.0": "0512d4fa22aea32166840121b9b8dff4001cea36",
-}
+REVIEWED_UNRELEASED_MASTER: dict[str, str] = {}
 # Delays before each retry of a transient request failure; the last failure is raised.
 FETCH_RETRY_DELAYS = (2, 5)
 DOCUMENTATION_SUFFIXES = {".adoc", ".asciidoc", ".markdown", ".md", ".rst"}

@@ -21,9 +21,9 @@ SURVIVOR_FAILURE = (
     re.compile(r"\| Execution gaps \| 0 \|"),
     re.compile(r"\| Survived \| <code>Core\.kt:\d+</code> \|"),
 )
-# MutFlow 1.9.0 publishes no Apple variants, so gated iOS compilation cannot resolve it.
+# MutFlow 1.10.0 publishes no Apple variants, so gated iOS compilation cannot resolve it.
 IOS_GATED_FAILURE = re.compile(
-    r"No matching variant of io\.github\.anschnapp\.mutflow:mutflow-[a-z]+:1\.9\.0 was found"
+    r"No matching variant of io\.github\.anschnapp\.mutflow:mutflow-[a-z]+:1\.10\.0 was found"
 )
 VOLATILE_FILE_FIELDS = ("size", "sha512", "sha256", "sha1", "md5")
 
@@ -165,7 +165,7 @@ def main() -> None:
             raise AssertionError("Convention module plugins block was edited:\n" + core_build)
 
         assert "mutation-testing: gated-kmp" in core_build, core_build
-        assert 'id("io.github.anschnapp.mutflow") version "1.9.0" apply false' in (
+        assert 'id("io.github.anschnapp.mutflow") version "1.10.0" apply false' in (
             installed_fixture / "build.gradle.kts"
         ).read_text()
         (installed_fixture / "core/build.gradle.kts").write_text(
@@ -241,7 +241,7 @@ class MutationWrapper {
             )
             if not IOS_GATED_FAILURE.search(probe.stdout) or "ios_simulator_arm64" not in probe.stdout:
                 raise AssertionError(f"Gated iOS probe failed for an unexpected reason:\n{probe.stdout}")
-            print("Gated iOS probe failed as recorded: MutFlow 1.9.0 has no iosSimulatorArm64 variant.")
+            print("Gated iOS probe failed as recorded: MutFlow 1.10.0 has no iosSimulatorArm64 variant.")
         if android_enabled:
             run(probe_command + ["-Pfixture.android=true", "-Pmutflow", ":core:compileAndroidMain"])
             print("Gated Android probe compiled :core:compileAndroidMain.")

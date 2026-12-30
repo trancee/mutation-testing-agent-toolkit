@@ -623,7 +623,7 @@ class DecisionTest {
         incompatible = base / "incompatible"
         write(incompatible, "build.gradle.kts", 'plugins {\n    kotlin("jvm") version "2.3.0"\n}\n')
         rejected = run([bootstrap_command, "install", str(incompatible)], success=False)
-        assert "toolkit baseline uses mutflow 1.9.0 with Kotlin 2.5.0" in rejected.stdout, rejected.stdout
+        assert "toolkit baseline uses mutflow 1.10.0 with Kotlin 2.5.0" in rejected.stdout, rejected.stdout
         assert not (incompatible / ".omp").exists()
 
         catalog_kmp = base / "catalog-kmp"

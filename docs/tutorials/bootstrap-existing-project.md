@@ -97,7 +97,7 @@ Open `build.gradle.kts` and check for these entries:
 
 ```kotlin
 plugins {
-    id("io.github.anschnapp.mutflow") version "1.9.0"
+    id("io.github.anschnapp.mutflow") version "1.10.0"
     // ... existing plugins
 }
 ```

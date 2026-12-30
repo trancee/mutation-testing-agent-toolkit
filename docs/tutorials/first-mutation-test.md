@@ -36,7 +36,7 @@ Create `build.gradle.kts`:
 ```kotlin
 plugins {
     kotlin("jvm") version "2.5.0"
-    id("io.github.anschnapp.mutflow") version "1.9.0"
+    id("io.github.anschnapp.mutflow") version "1.10.0"
 }
 
 kotlin { jvmToolchain(26) }

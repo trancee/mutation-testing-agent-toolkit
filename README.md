@@ -31,7 +31,7 @@ cd mutation-testing-agent-toolkit
 ```
 
 The repository's integration checks use Java `26`, Gradle `9.9.3`, Kotlin
-`2.5.0`, and MutFlow `1.9.0`. Kotlin's compatibility table lists Gradle
+`2.5.0`, and MutFlow `1.10.0`. Kotlin's compatibility table lists Gradle
 `9.8.1` as the latest fully supported version for Kotlin `2.5.0`. The
 repository passes on `9.9.3`, but that does not extend Kotlin's support range.
 See [toolchain compatibility](docs/how-to/run-checks.md#toolchain-compatibility).
