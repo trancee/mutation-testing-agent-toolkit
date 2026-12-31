@@ -143,6 +143,11 @@ internal actual object MutationScope {
   to the module's test compilations only when it treats warnings as errors.
 - Wrap calls in shared tests with `MutationScope.underTest`, and suspending
   actions with `MutationScope.coUnderTest`; the coroutine rules above apply.
+- For the aggregate `:mutation` module, keep the `commonTest` declaration and
+  the passthroughs in each aggregated library. Do not write the typealias:
+  `generateAggregateMutationScope` creates it for every aggregated package that
+  declares `expect object MutationScope`. An `actual` you add under
+  `mutation/src/mutflowTest/kotlin` replaces the generated one for its package.
 - Until [anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)
   is fixed, MutFlow does not mark a test class whose file calls only
   `coUnderTest`; its tests fail with `No active MutFlow session on this thread`.

@@ -195,6 +195,9 @@ def main() -> None:
                 # The negative integration fixture intentionally uses an incompatible compiler.
                 if path.name == "test-mutflow-integration.py" and name == "kotlin" and value == "2.3.0":
                     continue
+                # The installer test proves a stale MutFlow plugin pin is refused.
+                if path.name == "test-bootstrap-copilot.sh" and name == "mutflow" and value == "1.9.0":
+                    continue
                 if value != pins.get(name):
                     errors.append(f"{path.relative_to(ROOT)}: {name} {value} != {pins.get(name)}")
     bootstrap = (ROOT / ".mutation-testing/bootstrap-mutation-testing.sh").read_text()

@@ -448,7 +448,7 @@ if module_catalog_mutflow_version="$(resolve_catalog_plugin_version "io.github.a
         exit 1
     fi
 fi
-if grep -q 'io.github.anschnapp.mutflow' "$build_file" &&
+if grep -q '"io\.github\.anschnapp\.mutflow"' "$build_file" &&
     ! grep -q 'mutation-testing: gated-kmp' "$build_file" &&
     ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.10\.0"' "$build_file"; then
     echo "Error: existing mutflow plugin is not pinned to the supported version 1.10.0." >&2
@@ -467,7 +467,7 @@ if [[ "$IS_KMP" == "1" ]]; then
             fi
             MIGRATE_LEGACY_GATE=1
         fi
-    elif [[ "$GATED" == "0" && "$MODULE_CATALOG_MUTFLOW" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
+    elif [[ "$GATED" == "0" && "$MODULE_CATALOG_MUTFLOW" == "0" ]] && ! grep -q '"io\.github\.anschnapp\.mutflow"' "$build_file"; then
         if [[ "$CONVENTION_PLUGIN_KOTLIN" == "1" ]] ||
             { [[ "$KOTLIN_PLUGIN_SOURCE" == "--kotlin-version" ]] && ! grep -q 'kotlin("multiplatform")' <<< "$module_plugins_text"; } ||
             [[ "$(python3 "$SCRIPT_DIR/classify-kmp-targets.py" "$build_file")" != "direct" ]]; then
@@ -746,7 +746,7 @@ upgrade_gated_block() {
 render_module_build() {
     local content="$1"
     if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" && "$MODULE_CATALOG_MUTFLOW" == "0" ]] &&
-        ! contains_line "$content" 'io.github.anschnapp.mutflow'; then
+        ! contains_line "$content" '"io\.github\.anschnapp\.mutflow"'; then
         if [[ "$USE_CATALOG" == "1" ]]; then
             catalog_reference plugin mutflow io.github.anschnapp.mutflow mutflow "$REQUIRED_MUTFLOW_VERSION"
             edit_into content "$content" add-to-plugins "alias($CATALOG_ACCESSOR)"

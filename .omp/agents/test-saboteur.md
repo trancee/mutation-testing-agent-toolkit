@@ -30,6 +30,10 @@ module treats warnings as errors. For a test file whose wrapped calls are all
 (anschnapp/mutflow#55), and never add a placeholder `underTest` call; use copies
 as well when the project rejects Beta `expect`/`actual` classes. List every shim
 file you create so the reviewer can compile the ordinary test compilations.
+For the aggregate `:mutation` module, put the shim's `expect` and passthroughs
+in each aggregated library module and do not write the typealias: the
+aggregate generates it for every package, and an `actual` you add under
+`mutation/src/mutflowTest/kotlin` replaces it.
 
 1. **Identify business logic**: Read `src/main`, `commonMain`, and JVM target source sets as applicable. Distinguish business logic (algorithms, domain rules, decision logic) from framework boilerplate (logging, DI wiring, data classes, getters/setters). In direct mode, file-level targets (`@file:MutationTarget`) cover top-level functions; nested classes need their own targeting.
 2. **Add `@MutationTarget` in direct mode**: Annotate business-logic classes — the classes containing rules, calculations, decision points, and state transitions. Do NOT annotate pure data holders, framework glue, or trivial getters/setters.

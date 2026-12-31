@@ -31,7 +31,10 @@ mode.
    (anschnapp/mutflow#55), and never add a placeholder `underTest` call; use
    copies as well when the project rejects Beta `expect`/`actual` classes. List
    every shim file you create so the reviewer can compile the ordinary test
-   compilations. Skip steps 2 and 4 for common sources.
+   compilations. For the aggregate `:mutation` module, put the shim's `expect`
+   and passthroughs in each aggregated library module and do not write the
+   typealias: the aggregate generates it for every package, and an `actual` you
+   add under `mutation/src/mutflowTest/kotlin` replaces it. Skip steps 2 and 4 for common sources.
 2. Add `@MutationTarget` to meaningful business-logic classes and use the
    selected test integration:
    - Plain JVM/JUnit 6: add `@MutFlowTest` from

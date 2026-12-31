@@ -391,6 +391,10 @@ use `MutationScope.coUnderTest` for suspending actions inside `runTest`, as in
   `io.github.anschnapp.mutflow.junit`. Do not add a placeholder `underTest`
   call. Use copies as well if the project does not accept Beta `expect`/`actual`
   classes.
+- An aggregate `:mutation` module generates the typealias for every
+  aggregated package that declares the shim; see the
+  [aggregate reference](../reference/aggregate-module.md#mutationscope-shim).
+  Keep the `commonTest` declaration and the passthroughs in each library.
 - After adding the shim, run the ordinary test compilations without
   `-Pmutflow`, for example `./gradlew :module:compileTestKotlinJvm`, for every
   target your host can build.
