@@ -571,9 +571,9 @@ contains_line() {
 }
 
 EDIT_NOTES=()
+RESULTS_BUILD_PATH=".mutation-testing/mutation-results-src"
 SETTINGS_FILE="$PROJECT_PATH/settings.gradle.kts"
 SETTINGS_EXISTS=0
-SETTINGS_SKIPPED=0
 SETTINGS_CURRENT=""
 SETTINGS_NEW=""
 MODULE_CURRENT=""
@@ -590,8 +590,11 @@ render_settings() {
     fi
     SETTINGS_NEW="$SETTINGS_CURRENT"
     if [[ "$SETTINGS_EXISTS" == "0" && -f "$PROJECT_PATH/settings.gradle" ]]; then
-        SETTINGS_SKIPPED=1
-        EDIT_NOTES+=("Existing Groovy settings.gradle — skipping Kotlin settings updates")
+        SETTINGS_FILE="$PROJECT_PATH/settings.gradle"
+        SETTINGS_EXISTS=1
+        read_into SETTINGS_CURRENT "$SETTINGS_FILE"
+        SETTINGS_NEW="$SETTINGS_CURRENT"
+        EDIT_NOTES+=("Existing Groovy settings.gradle — only adding the results included build")
     elif [[ "$SETTINGS_EXISTS" == "0" ]]; then
         if [[ "$IS_KMP" == "1" ]]; then
             root_name='rootProject.name = "my-kmp-app"'
@@ -620,6 +623,13 @@ $root_name
 
 $SETTINGS_CURRENT"
         EDIT_NOTES+=("Added pluginManagement block")
+    fi
+    if ! contains_line "$SETTINGS_NEW" "$RESULTS_BUILD_PATH"; then
+        if [[ -n "$SETTINGS_NEW" && "$SETTINGS_NEW" != *$'\n' ]]; then
+            SETTINGS_NEW+=$'\n'
+        fi
+        SETTINGS_NEW+=$'\n'"includeBuild(\"$RESULTS_BUILD_PATH\")"$'\n'
+        EDIT_NOTES+=("Included the typed results build $RESULTS_BUILD_PATH")
     fi
 }
 
@@ -880,9 +890,7 @@ write_edit() {
 }
 
 print_gradle_edits() {
-    if [[ "$SETTINGS_SKIPPED" == "0" ]]; then
-        print_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
-    fi
+    print_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
     if [[ "$GATED" == "1" && ! "$root_build" -ef "$build_file" ]]; then
         print_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
     fi
@@ -928,9 +936,7 @@ python3 "$SCRIPT_DIR/manage-installation.py" "${manager_args[@]}"
 # --- Write the rendered Gradle edits ---
 echo ""
 echo "Configuring Gradle build files..."
-if [[ "$SETTINGS_SKIPPED" == "0" ]]; then
-    write_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
-fi
+write_edit "$SETTINGS_FILE" "$SETTINGS_EXISTS" "$SETTINGS_CURRENT" "$SETTINGS_NEW"
 if [[ "$GATED" == "1" && ! "$root_build" -ef "$build_file" ]]; then
     write_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
 fi
@@ -946,18 +952,17 @@ done
 KOTLIN_VERSION="$REQUIRED_KOTLIN_VERSION"
 echo "  Verified toolkit Kotlin $KOTLIN_VERSION baseline"
 
-# --- Step 3b: The manager synchronized typed results sources into buildSrc ---
+# --- Step 3b: The manager synchronized the typed results included build ---
 echo ""
-echo "Typed mutation-results sources are installed in buildSrc/"
+echo "Typed mutation-results sources are installed as the included build $RESULTS_BUILD_PATH/"
 
 # --- Step 4: Summary ---
 echo ""
 echo "✅ Bootstrap complete!"
 echo "Installed paths:"
-echo "  $PROJECT_PATH/.mutation-testing/ — shared payload and manifest"
+echo "  $PROJECT_PATH/.mutation-testing/ — shared payload, manifest and typed results build"
 echo "  $PROJECT_PATH/.omp/agents/ and .omp/skills/ — OMP-native adapter"
 echo "  $PROJECT_PATH/.github/agents/ and .github/skills/ — Copilot-native adapter"
-echo "  $PROJECT_PATH/buildSrc/ — generated typed results module"
 echo ""
 echo "Next steps:"
 if [[ "$MODULE_PATH" != ":" ]]; then

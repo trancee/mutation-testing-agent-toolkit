@@ -213,11 +213,11 @@ class GeneratedSourceTest {
         "--configuration-cache", "--configuration-cache-problems=fail", "--console=plain",
     ]
     ordinary = run(gradle + ["-q", "projects"])
-    assert "':core'" in ordinary.stdout and ":mutation" not in ordinary.stdout, ordinary.stdout
+    assert "':core'" in ordinary.stdout and "Project ':mutation'" not in ordinary.stdout, ordinary.stdout
     disabled = run(gradle + ["-Pmutflow=false", "-PmutationTest.enabled=no", "-q", "projects"])
-    assert ":mutation" not in disabled.stdout, disabled.stdout
+    assert "Project ':mutation'" not in disabled.stdout, disabled.stdout
     enabled = run(gradle + ["-PmutationTest.enabled=TRUE", "-q", "projects"])
-    assert ":mutation" in enabled.stdout, enabled.stdout
+    assert "Project ':mutation'" in enabled.stdout, enabled.stdout
     repository = parent / "maven"
     run(gradle + [f"-Dmaven.repo.local={repository}", "build", "publishToMavenLocal"])
     published = sorted(path.relative_to(repository).as_posix() for path in repository.rglob("*.pom"))

@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -20,8 +21,15 @@ ROBOLECTRIC_TEMPLATE = ".mutation-testing/templates/MutFlowRobolectricTestRunner
 ROBOLECTRIC_RUNNER = "src/test/kotlin/ch/trancee/mutation/robolectric/MutFlowRobolectricTestRunner.kt"
 RESULTS_MODEL = ".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/MutationResults.kt"
 NEW_POINTER = "For mutation-testing setup, execution, audits, or troubleshooting, read [.mutation-testing/AGENT-USAGE.md](.mutation-testing/AGENT-USAGE.md) first."
-IGNORED_SOURCE_DIRS = {".gradle", "build", "__pycache__"}
+IGNORED_SOURCE_DIRS = {".gradle", ".kotlin", "build", "__pycache__"}
 SKIPPED_TARGET_DIRS = {".git", ".gradle", ".kotlin", "build", "buildSrc", ".mutation-testing", ".omp"}
+# Earlier installs generated the typed results module here; update removes the unmodified copies.
+RETIRED_PREFIX = "buildSrc/"
+GRADLE_OUTPUT_DIRS = {".gradle", ".kotlin", "build"}
+RESULTS_SCRIPT = ".mutation-testing/mutation-results.gradle.kts"
+RESULTS_BUILD_PATH = ".mutation-testing/mutation-results-src"
+RESULTS_INCLUDE = 'includeBuild("{}")'.format(RESULTS_BUILD_PATH)
+RESULTS_INCLUDE_PATTERN = re.compile(r"includeBuild\s*\(?\s*[\"']" + re.escape(RESULTS_BUILD_PATH) + r"/?[\"']")
 
 class ManagerError(Exception):
     pass
@@ -58,6 +66,9 @@ class InstallManager:
         self.conflicts = []
         self.conflict_diffs = []
         self.pointer_write = None
+        self.removals = {}
+        self.settings_write = None
+        self.retired_directory_removal = False
 
     @staticmethod
     def resolve_target(target_path):
@@ -140,17 +151,6 @@ class InstallManager:
             if source.is_symlink() or not source.is_file():
                 raise ManagerError("Refusing non-regular Copilot profile source: {}".format(source))
             assets[PurePosixPath(".github/agents", source.name).as_posix()] = source.read_bytes()
-        generated = {}
-        canonical_prefix = ".mutation-testing/mutation-results-src/"
-        for relative, data in tuple(assets.items()):
-            if not relative.startswith(canonical_prefix):
-                continue
-            suffix = relative[len(canonical_prefix):]
-            if suffix == "build.gradle.kts":
-                generated["buildSrc/build.gradle.kts"] = data
-            elif suffix.startswith("main/") or suffix.startswith("test/"):
-                generated[PurePosixPath("buildSrc/src", suffix).as_posix()] = data
-        assets.update(generated)
         runner_paths = {
             relative for relative in self.previous_hashes
             if relative == ROBOLECTRIC_RUNNER or relative.endswith("/" + ROBOLECTRIC_RUNNER)
@@ -168,7 +168,8 @@ class InstallManager:
     def validate_force_paths(self):
         for relative in self.force_paths:
             self.validate_relative(relative)
-            if relative not in self.asset_sources:
+            retired = relative.startswith(RETIRED_PREFIX) and relative in self.previous_hashes
+            if relative not in self.asset_sources and not retired:
                 raise ManagerError("--force path is not a managed toolkit file: {}".format(relative))
 
     def read_source_revision(self):
@@ -303,31 +304,65 @@ class InstallManager:
         return plan
 
     def plan_assets(self):
-        canonical_status = {}
-        canonical_prefix = ".mutation-testing/mutation-results-src/"
         for relative in self.asset_sources:
-            if relative.startswith("buildSrc/"):
-                continue
             blocked = None
             if (relative == ROBOLECTRIC_RUNNER or relative.endswith("/" + ROBOLECTRIC_RUNNER)) \
                     and self.plans.get(ROBOLECTRIC_TEMPLATE, None) is not None \
                     and self.plans[ROBOLECTRIC_TEMPLATE].status in {"conflict", "blocked"}:
                 blocked = "canonical source {} has a local conflict".format(ROBOLECTRIC_TEMPLATE)
-            plan = self.plan_asset(relative, self.asset_sources[relative], blocked)
-            if relative.startswith(canonical_prefix):
-                canonical_status[relative] = plan.status
-        for relative in self.asset_sources:
-            if not relative.startswith("buildSrc/"):
-                continue
-            matching_source = None
-            if relative == "buildSrc/build.gradle.kts":
-                matching_source = canonical_prefix + "build.gradle.kts"
-            elif relative.startswith("buildSrc/src/"):
-                matching_source = canonical_prefix + relative[len("buildSrc/src/"):]
-            blocked = None
-            if matching_source is not None and canonical_status.get(matching_source) in {"conflict", "blocked"}:
-                blocked = "canonical source {} has a local conflict".format(matching_source)
             self.plan_asset(relative, self.asset_sources[relative], blocked)
+
+    def plan_removals(self):
+        script_blocked = not self.source_is_ready(RESULTS_SCRIPT)
+        for relative, baseline in sorted(self.previous_hashes.items()):
+            if not relative.startswith(RETIRED_PREFIX) or relative in self.asset_sources:
+                continue
+            if script_blocked:
+                self.removals[relative] = "conflict"
+                self.record_conflict(
+                    relative,
+                    "retired file was kept because {} was not updated and may still need it".format(RESULTS_SCRIPT),
+                )
+                continue
+            try:
+                current = self.safe_read(relative)
+            except UnsafePath as error:
+                self.removals[relative] = "conflict"
+                self.record_conflict(relative, "{}; retired file was not removed".format(error))
+                continue
+            if current is None:
+                self.removals[relative] = "absent"
+            elif self.digest(current) == baseline:
+                self.removals[relative] = "remove"
+            elif relative in self.force_paths:
+                self.removals[relative] = "force-remove"
+            else:
+                self.removals[relative] = "conflict"
+                self.record_conflict(
+                    relative,
+                    "retired file diverged from its last installed hash and was preserved; "
+                    "the typed results module now lives in .mutation-testing/mutation-results-src",
+                )
+        if self.removals and not any(status == "conflict" for status in self.removals.values()):
+            self.retired_directory_removal = self.retired_directory_is_disposable()
+
+    def retired_directory_is_disposable(self):
+        directory = self.target_root / RETIRED_PREFIX.rstrip("/")
+        if directory.is_symlink() or not directory.is_dir():
+            return False
+        retired = {relative for relative, status in self.removals.items() if status != "conflict"}
+        for current, directories, files in os.walk(directory, topdown=True, followlinks=False):
+            current_path = Path(current)
+            if current_path == directory:
+                directories[:] = [name for name in directories if name not in GRADLE_OUTPUT_DIRS]
+            for name in directories:
+                if (current_path / name).is_symlink():
+                    return False
+            for name in files:
+                relative = (current_path / name).relative_to(self.target_root).as_posix()
+                if relative not in retired:
+                    return False
+        return True
 
     def source_is_ready(self, relative):
         plan = self.plans.get(relative)
@@ -357,6 +392,35 @@ class InstallManager:
         new_data = updated.encode("utf-8")
         if new_data != current:
             self.pointer_write = FilePlan("AGENTS.md", new_data, current, "update", "discovery pointer")
+
+    def plan_settings_include(self):
+        # Install renders this edit with the other Gradle changes; update migrates older installs.
+        if self.bootstrap or not self.source_is_ready(RESULTS_SCRIPT):
+            return
+        for relative in ("settings.gradle.kts", "settings.gradle"):
+            try:
+                current = self.safe_read(relative)
+            except UnsafePath as error:
+                self.record_conflict(relative, "cannot add {}: {}".format(RESULTS_INCLUDE, error))
+                return
+            if current is not None:
+                break
+        else:
+            self.record_conflict(
+                "settings.gradle.kts",
+                "no root settings file; add {} so the results script can load its classes".format(RESULTS_INCLUDE),
+            )
+            return
+        try:
+            settings = current.decode("utf-8")
+        except UnicodeDecodeError:
+            self.record_conflict(relative, "settings file is not UTF-8; add {} manually".format(RESULTS_INCLUDE))
+            return
+        if RESULTS_INCLUDE_PATTERN.search(settings):
+            return
+        separator = "" if not settings else ("\n" if settings.endswith("\n") else "\n\n")
+        updated = (settings + separator + RESULTS_INCLUDE + "\n").encode("utf-8")
+        self.settings_write = FilePlan(relative, updated, current, "update", "include the typed results build")
 
     @staticmethod
     def sanitize(value):
@@ -400,6 +464,19 @@ class InstallManager:
                 print("CURRENT {}".format(relative))
             if self.dry_run and plan.status in {"create", "update", "force", "force-create"}:
                 self.show_diff(relative, plan.current, plan.source)
+        for relative, status in sorted(self.removals.items()):
+            if status == "remove":
+                print("REMOVE {} (retired)".format(relative))
+            elif status == "force-remove":
+                print("FORCE REMOVE {} (retired)".format(relative))
+            elif status == "absent":
+                print("FORGET {} (retired and already absent)".format(relative))
+        if self.retired_directory_removal:
+            print("REMOVE {} (no files remain besides Gradle outputs)".format(RETIRED_PREFIX))
+        if self.settings_write is not None:
+            print("UPDATE {} ({})".format(self.settings_write.relative, self.settings_write.reason))
+            if self.dry_run:
+                self.show_diff(self.settings_write.relative, self.settings_write.current, self.settings_write.source)
         if self.pointer_write is not None:
             print("{} {} ({})".format("CREATE" if self.pointer_write.current is None else "UPDATE", self.pointer_write.relative, self.pointer_write.reason))
             if self.dry_run:
@@ -442,31 +519,27 @@ class InstallManager:
 
     def apply_asset_writes(self):
         changed = 0
-        failed_assets = set()
-        canonical_prefix = ".mutation-testing/mutation-results-src/"
         for relative, plan in sorted(self.plans.items()):
             if plan.status not in {"create", "update", "force", "force-create"}:
                 continue
-            if relative.startswith("buildSrc/") and relative not in self.force_paths:
-                if relative == "buildSrc/build.gradle.kts":
-                    canonical = canonical_prefix + "build.gradle.kts"
-                else:
-                    canonical = canonical_prefix + relative[len("buildSrc/src/"):]
-                if canonical in failed_assets:
-                    plan.status = "conflict"
-                    failed_assets.add(relative)
-                    self.record_conflict(relative, "canonical source write failed; generated copy was not changed")
-                    continue
             source_path = self.repo_root.joinpath(*self.validate_relative(relative).parts)
             mode = stat.S_IMODE(source_path.stat().st_mode) if source_path.exists() else 0o644
             try:
                 self.write_bytes(relative, plan.source, mode)
             except (OSError, UnsafePath) as error:
                 plan.status = "conflict"
-                failed_assets.add(relative)
                 self.record_conflict(relative, "write failed: {}".format(error))
                 continue
             changed += 1
+        if self.settings_write is not None:
+            try:
+                if self.safe_read(self.settings_write.relative) != self.settings_write.current:
+                    raise UnsafePath("settings file changed during the update")
+                self.write_bytes(self.settings_write.relative, self.settings_write.source)
+            except (OSError, UnsafePath) as error:
+                self.record_conflict(self.settings_write.relative, "results include was not added: {}".format(error))
+            else:
+                changed += 1
         guide_plan = self.plans.get(".mutation-testing/AGENT-USAGE.md")
         if self.pointer_write is not None:
             if guide_plan is None or guide_plan.status == "conflict":
@@ -479,6 +552,41 @@ class InstallManager:
                 else:
                     changed += 1
         return changed
+
+    def apply_removals(self):
+        removed = 0
+        for relative, status in sorted(self.removals.items()):
+            if status not in {"remove", "force-remove"}:
+                continue
+            try:
+                if self.safe_read(relative) is None:
+                    continue
+                self.target_root.joinpath(*self.validate_relative(relative).parts).unlink()
+            except (OSError, UnsafePath) as error:
+                self.removals[relative] = "conflict"
+                self.record_conflict(relative, "retired file removal failed: {}".format(error))
+                continue
+            removed += 1
+        directory = self.target_root / RETIRED_PREFIX.rstrip("/")
+        if self.retired_directory_removal and not any(status == "conflict" for status in self.removals.values()):
+            if self.retired_directory_is_disposable():
+                try:
+                    shutil.rmtree(directory)
+                except OSError as error:
+                    self.record_conflict(RETIRED_PREFIX, "retired directory removal failed: {}".format(error))
+        else:
+            parents = set()
+            for relative, status in self.removals.items():
+                if status in {"remove", "force-remove"}:
+                    parents.update(PurePosixPath(relative).parents)
+            for parent in sorted(parents, key=lambda candidate: len(candidate.parts), reverse=True):
+                if not parent.as_posix().startswith(RETIRED_PREFIX.rstrip("/")):
+                    continue
+                try:
+                    self.target_root.joinpath(*parent.parts).rmdir()
+                except OSError:
+                    pass
+        return removed
 
     def write_manifest(self):
         clean_status = {"create", "update", "current", "force", "force-create"}
@@ -496,12 +604,15 @@ class InstallManager:
                     plan.status = "conflict"
                     self.record_conflict(relative, "post-write verification did not match the proposed hash", installed, plan.source)
         managed = dict(self.previous_hashes)
+        for relative, status in self.removals.items():
+            if status in {"remove", "force-remove", "absent"}:
+                managed.pop(relative, None)
         clean_count = 0
         for relative, plan in self.plans.items():
             if plan.status in clean_status:
                 managed[relative] = self.digest(plan.source)
                 clean_count += 1
-        if clean_count == 0:
+        if clean_count == 0 and managed == self.previous_hashes:
             print("MANIFEST unchanged: no toolkit files had a safe baseline")
             return
         payload = {
@@ -535,17 +646,16 @@ class InstallManager:
         desired = re.search(pattern, self.asset_sources[RESULTS_MODEL])
         if desired is None:
             return True
-        for relative in (RESULTS_MODEL, "buildSrc/src/main/kotlin/ch/trancee/mutation/MutationResults.kt"):
-            try:
-                installed = re.search(pattern, self.safe_read(relative) or b"")
-            except UnsafePath:
-                return True
-            if installed is None or installed.group(1) != desired.group(1):
-                return True
-        return False
+        try:
+            installed = re.search(pattern, self.safe_read(RESULTS_MODEL) or b"")
+        except UnsafePath:
+            return True
+        return installed is None or installed.group(1) != desired.group(1)
 
     def run(self):
         self.plan_assets()
+        self.plan_removals()
+        self.plan_settings_include()
         self.plan_agent_pointer()
         self.report_plan()
         if self.conflicts and self.schema_migration_pending():
@@ -558,6 +668,7 @@ class InstallManager:
                 return 2
             return 0
         changed = self.apply_asset_writes()
+        changed += self.apply_removals()
         self.write_manifest()
         if self.conflicts:
             print("Update applied to safe files; {} conflict(s) were preserved".format(len(self.conflicts)))

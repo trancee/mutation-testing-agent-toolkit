@@ -132,7 +132,7 @@ include `service/build/reports/mutation-results.json`,
 under `service/build/` in the uploaded artifact.
 
 Apply mutflow and the shared results script in that subproject, with the typed
-results module available from root `buildSrc`. There is no built-in
+results build included from the root settings. There is no built-in
 cross-subproject aggregate score. For KMP JVM, the adapter chooses
 `mutflow<Target>Test`; uploading the entire `build/test-results/` directory
 retains its XML as well as ordinary test reports.

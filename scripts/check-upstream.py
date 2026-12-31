@@ -203,25 +203,16 @@ def main() -> None:
         errors.append("Bootstrap mutflow compatibility preflight does not match canonical pin")
     compiler_pin = re.search(r'^REQUIRED_KOTLIN_VERSION="([^"]+)"$', bootstrap, re.MULTILINE)
     if not compiler_pin or compiler_pin.group(1) != pins.get("kotlin"):
-        errors.append("Bootstrap buildSrc compiler pin differs from canonical Kotlin")
+        errors.append("Bootstrap results-build compiler pin differs from canonical Kotlin")
     catalog_mutflow_pin = re.search(r'^REQUIRED_MUTFLOW_VERSION="([^"]+)"$', bootstrap, re.MULTILINE)
     if not catalog_mutflow_pin or catalog_mutflow_pin.group(1) != pins.get("mutflow"):
         errors.append("Bootstrap catalog mutflow pin differs from canonical MutFlow")
 
-    canonical = ROOT / ".mutation-testing/mutation-results-src"
-    for source, destination in [("main/kotlin", "main/kotlin"), ("test/kotlin", "test/kotlin")]:
-        source_root = canonical / source
-        copy_root = ROOT / "sample/buildSrc/src" / destination
-        source_paths = {file.relative_to(source_root) for file in source_root.rglob("*.kt")}
-        copy_paths = {file.relative_to(copy_root) for file in copy_root.rglob("*.kt")}
-        for extra in sorted(copy_paths - source_paths):
-            errors.append(f"Extra stale sample source: {(copy_root / extra).relative_to(ROOT)}")
-        for file in (canonical / source).rglob("*.kt"):
-            copied = ROOT / "sample/buildSrc/src" / destination / file.relative_to(canonical / source)
-            if not copied.exists() or copied.read_bytes() != file.read_bytes():
-                errors.append(f"Sample copy differs from canonical source: {copied.relative_to(ROOT)}")
-    if (ROOT / "sample/buildSrc/build.gradle.kts").read_bytes() != (canonical / "build.gradle.kts").read_bytes():
-        errors.append("Sample buildSrc build differs from its bootstrap template")
+    if (ROOT / "sample/buildSrc").exists():
+        errors.append("Sample must use the canonical results included build, not sample/buildSrc")
+    sample_settings = (ROOT / "sample/settings.gradle.kts").read_text()
+    if 'includeBuild("../.mutation-testing/mutation-results-src")' not in sample_settings.splitlines():
+        errors.append("Sample settings do not include the canonical results build")
 
     if not args.offline:
         new_mutflow_versions = []

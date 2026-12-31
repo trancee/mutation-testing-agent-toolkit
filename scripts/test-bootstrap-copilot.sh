@@ -63,7 +63,7 @@ snapshot_tree() {
   )
 }
 
-managed_paths=(.mutation-testing .omp .github buildSrc AGENTS.md)
+managed_paths=(.mutation-testing .omp .github AGENTS.md)
 
 # Previews an install and proves the preview wrote nothing. Then installs and proves
 # that applying the previewed diff to the original tree reproduces every Gradle edit.
@@ -129,7 +129,12 @@ assert_file "$project/.github/skills/mutation-testing/SKILL.md"
 assert_file "$project/.mutation-testing/AGENT-USAGE.md"
 assert_file "$project/.mutation-testing/mutation-results.gradle.kts"
 assert_file "$project/.mutation-testing/manifest.json"
-assert_file "$project/buildSrc/src/main/kotlin/ch/trancee/mutation/MutationResultsSummary.kt"
+assert_file "$project/.mutation-testing/mutation-results-src/settings.gradle.kts"
+if [[ -e "$project/buildSrc" ]]; then
+  echo "Install generated buildSrc; the typed results module must stay an included build." >&2
+  exit 1
+fi
+[[ "$(grep -Fxc 'includeBuild(".mutation-testing/mutation-results-src")' "$project/settings.gradle.kts")" == "1" ]]
 cmp "$repo_root/.mutation-testing/AGENT-USAGE.md" "$project/.mutation-testing/AGENT-USAGE.md"
 cmp "$repo_root/.omp/skills/mutation-testing/SKILL.md" \
   "$project/.omp/skills/mutation-testing/SKILL.md"
@@ -832,8 +837,11 @@ if grep -Fq 'settings.gradle.kts' "$tmp_root/groovy-settings-preview.diff"; then
   exit 1
 fi
 [[ ! -e "$groovy_settings/settings.gradle.kts" ]]
-grep -Fq 'Existing Groovy settings.gradle — skipping Kotlin settings updates' \
+grep -Fq 'Existing Groovy settings.gradle — only adding the results included build' \
   "$tmp_root/groovy-settings-install.log"
+printf '%s\n' "rootProject.name = 'groovy-settings'" '' 'includeBuild(".mutation-testing/mutation-results-src")' \
+  > "$tmp_root/groovy-settings-expected"
+cmp "$tmp_root/groovy-settings-expected" "$groovy_settings/settings.gradle"
 snapshot_tree "$groovy_settings" > "$tmp_root/groovy-settings-first.tree"
 "$bootstrap_command" install "$groovy_settings" >"$tmp_root/groovy-settings-reinstall.log" 2>&1
 snapshot_tree "$groovy_settings" > "$tmp_root/groovy-settings-second.tree"

@@ -7,7 +7,6 @@ updates:
   - package-ecosystem: gradle
     directories:
       - /sample
-      - /sample/buildSrc
       - /.mutation-testing/mutation-results-src
     schedule:
       interval: weekly

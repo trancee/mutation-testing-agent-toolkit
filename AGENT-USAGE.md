@@ -64,7 +64,7 @@ Preflight: compatible Kotlin plugin pin (direct or through the default
 (one-line or multiline; nested-only blocks need manual setup), matching
 JVM/KMP mode, a conventional module-directory mapping, for plain JVM a Kotlin
 plugin applied in the module rather than by a convention plugin, and no
-conflicting user-owned `buildSrc`, legacy namespace, or managed OMP/Copilot files. Use the
+conflicting legacy namespace or managed OMP/Copilot files. Use the
 installer's actual checked pins; the canonical plugin pins live in
 [sample/build.gradle.kts](sample/build.gradle.kts). With a root
 `gradle/libs.versions.toml` and no custom `versionCatalogs`, the installer adds
@@ -90,7 +90,8 @@ existing block without repairing its repositories.
 Installation places the shared guide, results script, canonical sources, and a
 hash manifest under `.mutation-testing/`; OMP files remain under `.omp/agents/`
 and `.omp/skills/`, while Copilot files remain under `.github/`. The installer
-edits the selected module build and root `buildSrc`, and does not annotate
+edits the selected module build and adds the typed results included build to
+the root settings, and does not annotate
 sources. For custom builds, legacy namespace changes, and schema consumers,
 preserve convention code and use the coordinated migration guide.
 
@@ -224,13 +225,14 @@ same selection and effective settings.
 
 ## 6. Maintain the toolkit
 
-Canonical results sources/tests: `.mutation-testing/mutation-results-src/`.
-Generated copies: `sample/buildSrc/src/`. Preserve byte parity. Contract changes
+Canonical results sources/tests: `.mutation-testing/mutation-results-src/`, a
+standalone included build. The sample includes it directly; there are no
+generated copies. Contract changes
 also affect both client skills/profiles, bootstrap, sample, and documentation.
 Use [CI](.github/workflows/ci.yml) for the exact authoritative gate sequence:
 
 ```bash
-gradle -p sample/buildSrc test --rerun-tasks
+gradle -p .mutation-testing/mutation-results-src test --rerun-tasks
 python3 scripts/test-mutation-testing-command.py
 python3 scripts/test-update-installation.py
 bash scripts/test-bootstrap-copilot.sh

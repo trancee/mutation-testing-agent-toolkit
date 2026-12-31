@@ -37,8 +37,8 @@ dependencies {
 plugins { kotlin("plugin.serialization") version "2.4.21" }
 dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0") }
 """)
-        self.write("sample/buildSrc/build.gradle.kts",
-                   (self.root / ".mutation-testing/mutation-results-src/build.gradle.kts").read_text())
+        self.write("sample/settings.gradle.kts",
+                   'rootProject.name = "sample"\n\nincludeBuild("../.mutation-testing/mutation-results-src")\n')
         self.write("fixtures/robolectric-jvm/build.gradle.kts",
                    'testImplementation("org.robolectric:robolectric:4.18.1")\n')
         self.write(".mutation-testing/bootstrap-mutation-testing.sh",
@@ -379,27 +379,13 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         with self.assertRaises(SystemExit):
             self.check()
 
-    def test_stale_sample_source_is_rejected(self):
-        self.write(".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Example.kt", "source")
+    def test_sample_build_src_copy_is_rejected(self):
         self.write("sample/buildSrc/src/main/kotlin/ch/trancee/mutation/Example.kt", "stale")
         with self.assertRaises(SystemExit):
             self.check()
 
-    def test_extra_legacy_sample_source_is_rejected(self):
-        self.write("sample/buildSrc/src/main/kotlin/io/omp/mutation/Legacy.kt", "legacy")
-        with self.assertRaises(SystemExit):
-            self.check()
-
-    def test_missing_sample_source_is_rejected(self):
-        self.write(".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Example.kt", "source")
-
-        with self.assertRaises(SystemExit) as failure:
-            self.check()
-
-        self.assertEqual(1, failure.exception.code)
-
-    def test_changed_sample_build_configuration_is_rejected(self):
-        self.write("sample/buildSrc/build.gradle.kts", "// changed configuration")
+    def test_sample_without_results_include_is_rejected(self):
+        self.write("sample/settings.gradle.kts", 'rootProject.name = "sample"\n')
 
         with self.assertRaises(SystemExit) as failure:
             self.check()

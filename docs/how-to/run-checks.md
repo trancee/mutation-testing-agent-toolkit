@@ -84,7 +84,7 @@ See [the workflow](../../.github/workflows/ci.yml).
 With the repository's Java 26 and Gradle 9.9.3 baseline installed:
 
 ```bash
-gradle -p sample/buildSrc test --rerun-tasks
+gradle -p .mutation-testing/mutation-results-src test --rerun-tasks
 gradle -p sample mutationResults --rerun-tasks
 python3 scripts/test-mutation-testing-command.py
 python3 scripts/test-update-installation.py

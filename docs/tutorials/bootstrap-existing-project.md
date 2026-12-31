@@ -23,8 +23,8 @@ Commit or save your current work before you run the installer. The installer
 edits Gradle files in place and does not create backups. It preserves existing
 `.bak` files.
 
-If you have a custom catalog, a nonstandard module directory, or user-owned
-`buildSrc`, follow [manual setup](../how-to/manual-setup.md). If the
+If you have a custom catalog or a nonstandard module directory, follow
+[manual setup](../how-to/manual-setup.md). If the
 project already has a toolkit installation, review the
 [update guide](../how-to/update-installation.md) first.
 
@@ -55,7 +55,7 @@ CREATE .mutation-testing/mutation-results.gradle.kts
 CREATE .omp/agents/test-quality-reviewer.md
 CREATE .omp/skills/mutation-testing/SKILL.md
 CREATE .github/skills/mutation-testing/SKILL.md
-CREATE buildSrc/src/main/kotlin/ch/trancee/mutation/MutationResults.kt
+CREATE .mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/MutationResults.kt
 UPDATED .mutation-testing/manifest.json
 Configuring Gradle build files...
   Added pluginManagement block
@@ -65,15 +65,14 @@ Configuring Gradle build files...
   Added mutflow configuration
   Enabled JUnit Platform
   Verified toolkit Kotlin 2.5.0 baseline
-Typed mutation-results sources are installed in buildSrc/
+Typed mutation-results sources are installed as the included build .mutation-testing/mutation-results-src/
 
 ✅ Bootstrap complete!
 ```
 
 The installer modifies Gradle configuration and installs shared assets under
-`.mutation-testing/`, OMP-native files under `.omp/`, Copilot files under
-`.github/`, and generated sources under `buildSrc/`. It does not change
-production or test sources.
+`.mutation-testing/`, OMP-native files under `.omp/`, and Copilot files under
+`.github/`. It does not change production or test sources.
 
 If `pluginManagement` already exists, verify that its repositories include
 `mavenCentral()`. The installer leaves existing blocks unchanged.
@@ -125,7 +124,7 @@ mutflow {
 }
 ```
 
-1. A `buildSrc/` directory with the typed mutation-results module (data classes and pure parser functions).
+1. An `includeBuild(".mutation-testing/mutation-results-src")` line in `settings.gradle.kts` for the typed mutation-results module (data classes and pure parser functions).
 
 ## Step 3: Annotate business logic with @MutationTarget
 
