@@ -27,6 +27,21 @@
 > costs on current MeshLink `main`. Only MeshLink's owner can lift the hold
 > and amend ADR 0022.
 >
+> **Re-evaluation 2026-12-31 (ticket 31): keep the hold.** On MeshLink `main`
+> `15f36e3a`, `ReassemblyTest` ran once in `commonTest` via a test-only
+> `expect object` shim (ticket 33): 44 mutations, 43 killed, 1 equivalent
+> survivor, about 3 s, with Android host and iOS tests still green. The
+> remaining blockers:
+>
+> - MutFlow `1.10.0` needs Kotlin 2.5. MeshLink is on `2.4.21`. On 2.5,
+>   `:meshlink` has 8 unused-return-value errors under `-Werror`.
+> - U9 ([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)): a file that calls only `coUnderTest` is not annotated.
+> - U10 ([anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56)): the plugin disables the default hierarchy template, so `iosMain`
+>   drops out unless `applyDefaultHierarchyTemplate()` is called.
+>
+> `buildSrc` and version-pin costs were not re-measured. They change with
+> tickets 32 and 33.
+>
 > Review findings, checked against MeshLink `main` `88eb82d8`:
 >
 > - **The survivors come from stale copies.** `Reassembly.kt:88` (8192→8193)

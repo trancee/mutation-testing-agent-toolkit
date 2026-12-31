@@ -5,7 +5,7 @@
 The toolkit can install, run and report mutation tests on
 [MeshLink](https://github.com/trancee/MeshLink), a Kotlin Multiplatform BLE
 library with Android and iOS targets. Tickets 01–11 change this toolkit.
-Tickets U1–U8 propose upstream mutflow changes. Ticket 12 checks the result
+Tickets U1–U10 propose upstream mutflow changes. Ticket 12 checks the result
 against MeshLink's revisit triggers. MeshLink then works without:
 
 - hand-edited Gradle files outside one generated, gated module;
@@ -23,6 +23,11 @@ when the ADR 0022 triggers were unmet. Since MutFlow `1.10.0` both triggers
 hold upstream, but the hold stands until MeshLink's owner re-evaluates; see the
 status note in [handoff.md](handoff.md). The handoff is the brief for the agent
 that installs the toolkit in MeshLink and closes the remaining test gaps.
+
+The 2026-12-31 re-evaluation (ticket 31) found that `commonTest` suites can be
+mutation-tested without copies, through a test-only shim. It recommends keeping
+the hold until MeshLink moves to Kotlin 2.5, and U9 and U10 are fixed or worked
+around. Tickets 32 and 33 bring gated KMP mode up to date with those findings.
 
 ## Evidence (read before starting any ticket)
 
@@ -72,7 +77,9 @@ upstream issue or PR needs explicit owner approval.
 09 Robolectric runner template                         after 01
 10 capability matrix + upstream monitor                independent
 11 adapter parity check for new options                after 02 and 06
-U1–U8 upstream discussion drafts                       independent; owner opens them
+U1–U10 upstream drafts                                 independent; owner opens them
+31 re-evaluation on MutFlow 1.10.0 ── 32 gated KMP update ── 33 shared-test shim
+                                      (U10 workaround)      (U9 caveat)
 ```
 
 ## Tickets
@@ -106,6 +113,12 @@ U1–U8 upstream discussion drafts                       independent; owner open
 | 25 | `qualityBand` when the score is unavailable (from 12) | task | resolved |
 | 26 | Abort isolation guidance (from 12) | docs | resolved |
 | 27 | Recover outcomes finished before an abort (from 12 re-run) | bug | resolved |
+| 28 | Adopt MutFlow `1.10.0` (`coUnderTest`, exclusion DSL) | task | resolved |
+| 29 | Read MutFlow's `abort.json` | task | wontfix |
+| 30 | Accumulated suite-wide gate | task | needs-triage |
+| 31 | MeshLink re-evaluation on MutFlow `1.10.0` | research | resolved |
+| 32 | Gated KMP: `commonDependencies = false` and hierarchy template (from 31) | task | needs-triage |
+| 33 | Shared-test mutation shim instead of `mutflowTest` copies (from 31) | task | needs-triage |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | resolved in `1.9.0`: [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43) |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | resolved in `1.10.0`: [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48) |
 | U3 | Upstream: resume after a hang abort | upstream-proposal | wontfix (withdrawn): [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45) |
@@ -114,6 +127,8 @@ U1–U8 upstream discussion drafts                       independent; owner open
 | U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | wontfix (withdrawn): [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47) |
 | U7 | Upstream: Apple simulator artifacts (offer Mac CI) | upstream-proposal | deferred |
 | U8 | Upstream: deliver ABORT diagnostic before JVM exit | upstream-proposal | resolved in `1.8.0`: [anschnapp/mutflow#42](https://github.com/anschnapp/mutflow/issues/42) |
+| U9 | Upstream: annotate test classes that only call `coUnderTest` | upstream-proposal | filed, open: [anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55) |
+| U10 | Upstream: keep Kotlin's default hierarchy template | upstream-proposal | filed, open: [anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56) |
 
 ## Rules for implementers
 
