@@ -156,6 +156,7 @@ class AdapterParityTest(unittest.TestCase):
                 set(CHECKER["PARITY_SURFACES"])
                 | set(CHECKER["COROUTINE_GUIDANCE_SURFACES"])
                 | set(CHECKER["SETUP_SYNOPSIS_SURFACES"])
+                | set(CHECKER["MUTATION_SCOPE_SURFACES"])
                 | {CHECKER["INSTALLER_USAGE"]}
             )
             for role in CHECKER["ROLES"].values():

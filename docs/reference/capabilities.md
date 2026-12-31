@@ -23,7 +23,7 @@ an installer, executor, or results adapter for that path.
 
 | Capability | Toolkit support | Validated baseline | Workaround or limitation | Tracking |
 |------------|-----------------|--------------------|--------------------------|----------|
-| Coroutine `runTest` | Yes via `MutFlow.coUnderTest` | MutFlow `1.10.0`; current checkout | Wrap only the suspending action inside `runTest` and call `coUnderTest` from the test body on the test thread. Mutated code may switch dispatchers inside the block, but launched work that outlives the block runs unmutated or under the next mutant. `withTimeout` stops only cooperative work, and test-created objects that own a scope must be closed in a `finally`; see [coroutine tests](../how-to/coroutine-tests.md) | U2 |
+| Coroutine `runTest` | Yes via `MutFlow.coUnderTest` | MutFlow `1.10.0`; current checkout | Wrap only the suspending action inside `runTest` and call `coUnderTest` from the test body on the test thread. Mutated code may switch dispatchers inside the block, but launched work that outlives the block runs unmutated or under the next mutant. `withTimeout` stops only cooperative work, and test-created objects that own a scope must be closed in a `finally`; see [coroutine tests](../how-to/coroutine-tests.md). A gated KMP test file that calls only `coUnderTest` needs a `@MutFlowTest` copy in `src/mutflowTest/kotlin` | U2, U9 |
 | Hanging mutant / worker abort | Partial recovery | MutFlow `1.10.0`; current checkout | When the abort diagnostic or an unfinished mutation run is captured, the toolkit preserves partial evidence, recovers the outcomes the aborted class finished before the abort, and reports an `ABORTED` gap with no score; it does not resume remaining mutants | [anschnapp/mutflow#23](https://github.com/anschnapp/mutflow/issues/23), U3 |
 | Cucumber and generated tests | Not automatically discovered for mutation runs | MutFlow `1.10.0`; current checkout | Mutation-capable test classes need explicit `underTest` instrumentation; generated classes may require handwritten wrappers | U6 |
 | Per-mutation exclusions | Yes: source comments, build DSL, and reviewed equivalents | MutFlow `1.10.0`; current checkout | `mutflow:ignore` and `mutflow:falsePositive` source comments exclude whole lines; `mutflow { ignore; falsePositive }` build entries remove single named mutations from every target before they run. The toolkit's `.mutation-testing/equivalents.json` instead keeps reviewed survivors visible and excludes them only from the score; do not list one mutation in both. See [review equivalent mutants](../how-to/review-equivalent-mutants.md) | U4 |
@@ -32,7 +32,7 @@ an installer, executor, or results adapter for that path.
 
 ## Tracking labels
 
-U1–U7 and U10 are readiness-plan labels for upstream topics. Most were filed as
+U1–U7, U9, and U10 are readiness-plan labels for upstream topics. Most were filed as
 upstream discussions; a resolved topic keeps its label in the tables above so
 the row history stays traceable.
 
@@ -45,4 +45,5 @@ the row history stays traceable.
 | U5 | Android KMP host-test mutation target | [anschnapp/mutflow#46](https://github.com/anschnapp/mutflow/issues/46), open |
 | U6 | JUnit 6 method wrapping and generated test inclusion | [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47), closed; withdrawn |
 | U7 | Apple simulator and macOS artifacts | Not filed upstream |
+| U9 | Mark test classes whose files call only `coUnderTest` | [anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55), open; gated KMP uses an annotated JVM-only copy as a workaround |
 | U10 | Keep Kotlin's default hierarchy template when the plugin is applied | [anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56), open; the gated block applies the template as a workaround |

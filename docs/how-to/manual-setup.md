@@ -227,8 +227,9 @@ request it explicitly, run:
 
 In the generated `mutation-testing: gated-kmp` block, add production class
 patterns to the `MutflowExtension`, for example `targets.add("example.Decision")`.
-Put wrapper tests in `src/mutflowTest/kotlin`; use `MutFlow.underTest` there,
-not in shared sources. Run `./gradlew -Pmutflow :module:mutationResults`.
+Wrap calls in shared tests through the
+[`MutationScope` shim](#share-tests-through-mutationscope), not `MutFlow`
+directly. Run `./gradlew -Pmutflow :module:mutationResults`.
 The gate is on only when `mutflow` is empty or `true`, or when
 `mutationTest.enabled` is `true`; both comparisons ignore case. Any other
 value, such as `-Pmutflow=false`, leaves MutFlow unapplied and does not fail
@@ -272,7 +273,74 @@ Blocks from earlier installs lack these settings. Rerun the same
 `bootstrap.sh install` command to add them to an unedited block. If you edited
 the block, the installer stops; add `commonDependencies.set(false)` inside
 `MutflowExtension` and `applyDefaultHierarchyTemplate()` inside
-`KotlinMultiplatformExtension` by hand.
+`KotlinMultiplatformExtension` by hand. A block without the `jvmTest` exclude
+described in the next section gets it the same way.
+
+### Share tests through MutationScope
+
+Shared tests in `commonTest` compile for every target, so they cannot name
+`MutFlow`. A test-only `MutationScope` object stands in for it: in a gated run
+it is a typealias to `MutFlow`, and in every other compilation it just runs the
+block. Put these files in the package of the shared tests that use it, and keep
+the file names:
+
+```kotlin
+// src/commonTest/kotlin/example/MutationScope.kt
+package example
+
+internal expect object MutationScope {
+    fun <T> underTest(block: () -> T): T
+
+    suspend fun <T> coUnderTest(block: suspend () -> T): T
+}
+```
+
+```kotlin
+// src/mutflowTest/kotlin/example/MutationScope.mutflow.kt, compiled only with -Pmutflow
+package example
+
+internal actual typealias MutationScope = io.github.anschnapp.mutflow.MutFlow
+```
+
+```kotlin
+// src/jvmTest/kotlin/example/MutationScope.jvm.kt, and one copy per other test source set,
+// such as src/iosTest/kotlin/example/MutationScope.iosTest.kt
+package example
+
+internal actual object MutationScope {
+    actual fun <T> underTest(block: () -> T): T = block()
+
+    actual suspend fun <T> coUnderTest(block: suspend () -> T): T = block()
+}
+```
+
+Then wrap calls in shared tests, for example
+`assertEquals("large", MutationScope.underTest { Decision().classify(11) })`, and
+use `MutationScope.coUnderTest` for suspending actions inside `runTest`, as in
+[coroutine tests](coroutine-tests.md).
+
+- Add a passthrough only when the module has an ordinary `jvm()` target, and in
+  the widest test source sets that together cover the other targets, such as
+  `iosTest`, `appleTest`, or `nativeTest`, plus `androidHostTest` or
+  `androidUnitTest`. Never put one in `commonTest`.
+- The gated block excludes `**/MutationScope.jvm.kt` from `jvmTest`, so a gated
+  run compiles the typealias instead. Without the exclude, the gated JVM test
+  compilation fails with `Redeclaration: actual typealias MutationScope`.
+- `expect`/`actual` classes are Beta
+  ([KT-61573](https://youtrack.jetbrains.com/issue/KT-61573)) and Kotlin warns
+  about them. If the module treats warnings as errors, add
+  `-Xexpect-actual-classes` to its test compilations only.
+- MutFlow `1.10.0` marks a test class only when its file calls `underTest`
+  ([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)). For
+  a file whose wrapped calls are all `coUnderTest`, keep the shared test
+  unwrapped and add a copy under `src/mutflowTest/kotlin` that calls
+  `MutFlow.coUnderTest` and is annotated with `@MutFlowTest` from
+  `io.github.anschnapp.mutflow.junit`. Do not add a placeholder `underTest`
+  call. Use copies as well if the project does not accept Beta `expect`/`actual`
+  classes.
+- After adding the shim, run the ordinary test compilations without
+  `-Pmutflow`, for example `./gradlew :module:compileTestKotlinJvm`, for every
+  target your host can build.
 
 When a module has no JVM target and adding `jvm()` would change its
 publications, generate a separate aggregate module instead:

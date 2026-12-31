@@ -74,6 +74,12 @@ INSTALLER_SCOPE = (
     r"`--kotlin-version` and\s+`--print-snippet`[^.]*installer[^.]*"
     r"not\s+`/mutation-testing`"
 )
+# The gated block excludes the JVM passthrough by file name, so the template must use that name.
+MUTATION_SCOPE_JVM_PASSTHROUGH = "MutationScope.jvm.kt"
+MUTATION_SCOPE_SURFACES = {
+    ".mutation-testing/bootstrap-mutation-testing.sh": rf'kotlin\.exclude\("\*\*/{re.escape(MUTATION_SCOPE_JVM_PASSTHROUGH)}"\)',
+    ".mutation-testing/AGENT-USAGE.md": rf"src/jvmTest/kotlin/<package>/{re.escape(MUTATION_SCOPE_JVM_PASSTHROUGH)}",
+}
 
 
 @dataclass(frozen=True)
@@ -122,6 +128,13 @@ ROLES = {
                 r"Executor phase[^\n]{0,400}?pass `-Pmutflow` to the executor when the selected module is gated",
                 r"mutation-testing-executor`[^\n]{0,200}\n(?:[^\n]*\n){0,3}?[^\n]*"
                 r"pass `-Pmutflow` to the executor when\s+the selected module\s+is gated",
+            ),
+            Contract(
+                "compiles ordinary test compilations after shim changes",
+                r"new\s+`MutationScope`\s+shim\s+files.*without\s+`-Pmutflow`.*ordinary\s+test\s+compilations.*"
+                r"without\s+running\s+tests.*unverified.*instead\s+of\s+starting\s+the\s+executor",
+                r"new\s+`MutationScope`\s+shim\s+files.*without\s+`-Pmutflow`.*ordinary\s+test\s+compilations.*"
+                r"without\s+running\s+tests.*unverified.*instead\s+of\s+starting\s+the\s+executor",
             ),
             Contract(
                 "reports diff and rollback instructions for applied refactors",
@@ -179,6 +192,17 @@ ROLES = {
                 "keeps the plugin gated and edits only the gated extension",
                 r"In gated mode, do not add or apply the plugin; edit only the gated\s+`MutflowExtension`",
                 r"In gated mode, do not add or apply the plugin; edit only the gated\s+`MutflowExtension`",
+            ),
+            Contract(
+                "shares gated KMP tests through the MutationScope shim",
+                r"mutation-testing: gated-kmp`.*`MutationScope`\s+shim.*`\.mutation-testing/AGENT-USAGE\.md`.*"
+                r"never\s+put\s+a\s+passthrough\s+in\s+`commonTest`.*`MutationScope\.coUnderTest`.*"
+                r"`-Xexpect-actual-classes`.*warnings\s+as\s+errors.*`src/mutflowTest/kotlin`.*"
+                r"`MutFlow\.coUnderTest`.*`@MutFlowTest`.*placeholder\s+`underTest`.*shim\s+file",
+                r"mutation-testing: gated-kmp`.*`MutationScope`\s+shim.*`\.mutation-testing/AGENT-USAGE\.md`.*"
+                r"never\s+put\s+a\s+passthrough\s+in\s+`commonTest`.*`MutationScope\.coUnderTest`.*"
+                r"`-Xexpect-actual-classes`.*warnings\s+as\s+errors.*`src/mutflowTest/kotlin`.*"
+                r"`MutFlow\.coUnderTest`.*`@MutFlowTest`.*placeholder\s+`underTest`.*shim\s+file",
             ),
         ),
     ),
@@ -307,6 +331,15 @@ ROLES = {
                 r"JUnit 4.*wrapTestMethods = true.*MutFlowRunner.*do not nest `underTest`.*Preserve custom runners",
             ),
             Contract(
+                "edits gated shared tests in place through MutationScope",
+                r"gated-kmp`\s+module,\s+edit\s+shared\s+tests\s+in\s+place\s+in\s+`commonTest`.*"
+                r"`MutationScope\.underTest`.*`MutationScope\.coUnderTest`.*never\s+import\s+MutFlow.*"
+                r"`src/mutflowTest/kotlin`\s+only\s+for\s+suites\s+that\s+already\s+use\s+them",
+                r"gated-kmp`\s+module,\s+edit\s+shared\s+tests\s+in\s+place\s+in\s+`commonTest`.*"
+                r"`MutationScope\.underTest`.*`MutationScope\.coUnderTest`.*never\s+import\s+MutFlow.*"
+                r"`src/mutflowTest/kotlin`\s+only\s+for\s+suites\s+that\s+already\s+use\s+them",
+            ),
+            Contract(
                 "skips reviewed equivalent survivors",
                 r"Skip survivors classified as `equivalent`",
                 r"Skip survivors classified as `equivalent`",
@@ -406,6 +439,16 @@ def validate_coroutine_guidance(contents: dict[str, str]) -> list[str]:
     return errors
 
 
+def validate_mutation_scope(contents: dict[str, str]) -> list[str]:
+    errors = []
+    for path, pattern in MUTATION_SCOPE_SURFACES.items():
+        if path not in contents:
+            errors.append(f"{path}: unavailable")
+        elif not re.search(pattern, contents[path]):
+            errors.append(f"{path}: missing {MUTATION_SCOPE_JVM_PASSTHROUGH} shim name")
+    return errors
+
+
 def main() -> None:
     errors = 0
     checked = 0
@@ -470,6 +513,17 @@ def main() -> None:
             fail(f"{path}: unavailable: {error}")
             errors += 1
     for error in validate_coroutine_guidance(guidance):
+        fail(error)
+        errors += 1
+
+    shim_surfaces = {}
+    for path in MUTATION_SCOPE_SURFACES:
+        try:
+            shim_surfaces[path] = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+        except OSError as error:
+            fail(f"{path}: unavailable: {error}")
+            errors += 1
+    for error in validate_mutation_scope(shim_surfaces):
         fail(error)
         errors += 1
 

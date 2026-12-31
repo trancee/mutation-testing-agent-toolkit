@@ -31,6 +31,73 @@ MISSING_IOS_ACTUAL = re.compile(r"The 'expect' declaration 'fixture\.platformNam
 GATED_COMMON_DEPENDENCIES = "        commonDependencies.set(false)\n"
 GATED_HIERARCHY_TEMPLATE = "        applyDefaultHierarchyTemplate()\n"
 VOLATILE_FILE_FIELDS = ("size", "sha512", "sha256", "sha1", "md5")
+GATED_JVM_TEST_EXCLUDE = 'kotlin.exclude("**/MutationScope.jvm.kt")'
+# Without the exclude, the gated jvmTest compiles both the passthrough and the typealias.
+MUTATION_SCOPE_REDECLARATION = re.compile(r"Redeclaration:\s+actual (?:typealias|object) MutationScope")
+MUTATION_SCOPE_PASSTHROUGH = """package fixture
+
+internal actual object MutationScope {
+    actual fun <T> underTest(block: () -> T): T = block()
+
+    actual suspend fun <T> coUnderTest(block: suspend () -> T): T = block()
+}
+"""
+# The shim from .mutation-testing/AGENT-USAGE.md, as the saboteur creates it.
+MUTATION_SCOPE_FILES = {
+    "commonTest/kotlin/fixture/MutationScope.kt": """package fixture
+
+internal expect object MutationScope {
+    fun <T> underTest(block: () -> T): T
+
+    suspend fun <T> coUnderTest(block: suspend () -> T): T
+}
+""",
+    "mutflowTest/kotlin/fixture/MutationScope.mutflow.kt": """package fixture
+
+internal actual typealias MutationScope = io.github.anschnapp.mutflow.MutFlow
+""",
+    "jvmTest/kotlin/fixture/MutationScope.jvm.kt": MUTATION_SCOPE_PASSTHROUGH,
+    "iosTest/kotlin/fixture/MutationScope.iosTest.kt": MUTATION_SCOPE_PASSTHROUGH,
+    "androidHostTest/kotlin/fixture/MutationScope.androidHostTest.kt": MUTATION_SCOPE_PASSTHROUGH,
+    # Wrapping only LIMIT + 1 leaves the > to >= boundary mutant surviving.
+    "commonTest/kotlin/fixture/CoreTest.kt": """package fixture
+
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class CoreTest {
+    @Test
+    fun boundary() {
+        assertEquals("small", Core().classify(LIMIT))
+        assertEquals("large", MutationScope.underTest { Core().classify(LIMIT + 1) })
+    }
+
+    @Test
+    fun suspendFunction() = runTest {
+        assertEquals("large", MutationScope.coUnderTest { Core().delayAndRead(LIMIT + 1) })
+    }
+}
+""",
+    # A coroutine-only suite is copied rather than shared: MutFlow 1.10.0 marks a class
+    # only when its file calls underTest (anschnapp/mutflow#55).
+    "mutflowTest/kotlin/fixture/CoreCoroutineMutation.kt": """package fixture
+
+import io.github.anschnapp.mutflow.MutFlow
+import io.github.anschnapp.mutflow.junit.MutFlowTest
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@MutFlowTest
+class CoreCoroutineMutation {
+    @Test
+    fun delayedUpper() = runTest {
+        assertEquals("large", MutFlow.coUnderTest { Core().delayAndRead(LIMIT + 1) })
+    }
+}
+""",
+}
 
 def run(command: list[str], *, expect_success: bool | None = True) -> subprocess.CompletedProcess:
     environment = {key: value for key, value in os.environ.items() if not key.startswith("MUTFLOW_")}
@@ -179,21 +246,10 @@ def main() -> None:
                 'targets.add("fixture.Core")',
             )
         )
-        wrapper = installed_fixture / "core/src/mutflowTest/kotlin/fixture/MutationWrapper.kt"
-        wrapper.parent.mkdir(parents=True)
-        wrapper.write_text("""
-package fixture
-
-import io.github.anschnapp.mutflow.MutFlow
-import kotlin.test.Test
-import kotlin.test.assertEquals
-
-class MutationWrapper {
-    @Test fun upper() {
-        assertEquals("large", MutFlow.underTest { Core().classify(11) })
-    }
-}
-""")
+        for relative, content in MUTATION_SCOPE_FILES.items():
+            path = installed_fixture / "core/src" / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
         gradle_base = [
             str(installed_fixture / "gradlew"), "-p", str(installed_fixture),
             "--configuration-cache", "--configuration-cache-problems=fail", "--console=plain",
@@ -202,6 +258,14 @@ class MutationWrapper {
         gated_repository = Path(temporary) / "gated-maven"
         run(gradle_base + [android_property, f"-Dmaven.repo.local={gated_repository}", "build", "publishToMavenLocal"])
         assert_same_publication(pre_install_publication, publication_metadata(gated_repository), "gated install")
+
+        ordinary_tests = [":core:jvmTest"]
+        if platform.system() == "Darwin":
+            ordinary_tests.append(":core:iosSimulatorArm64Test")
+        if android_enabled:
+            ordinary_tests.append(":core:testAndroidHostTest")
+        run(gradle_base + [android_property] + [argument for task in ordinary_tests for argument in (task, "--rerun")])
+        print(f"Shared tests passed through the MutationScope passthroughs: {', '.join(ordinary_tests)}.")
 
         disabled = gradle_base + [android_property, "-Pmutflow=false", "-PmutationTest.enabled=no"]
         for arguments in (["projects"], [":core:tasks", "--all"]):
@@ -226,6 +290,10 @@ class MutationWrapper {
             and mutation["result"] == "Survived"
             for mutation in first_report["mutations"]
         )
+        assert "No active MutFlow session" not in first_run.stdout, first_run.stdout
+        mutation_results = installed_fixture / "core/build/test-results/mutflowJvmTest"
+        for test_class in ("CoreTest", "CoreCoroutineMutation"):
+            assert (mutation_results / f"TEST-fixture.{test_class}.xml").is_file(), first_run.stdout
         repeated, second_report = mutation_run(mutation_command, report_file)
         assert "Reusing configuration cache." in repeated.stdout, repeated.stdout
         assert ":core:mutflowJvmTest UP-TO-DATE" not in repeated.stdout, repeated.stdout
@@ -241,16 +309,16 @@ class MutationWrapper {
         probe_command = [str(installed_fixture / "gradlew"), "-p", str(installed_fixture), "--console=plain"]
         ios_probe = probe_command + ["-Pfixture.android=false", "-Pmutflow", ":core:compileKotlinIosSimulatorArm64"]
         if platform.system() == "Darwin":
-            run(ios_probe)
-            print("Gated iOS probe compiled :core:compileKotlinIosSimulatorArm64 with the iosMain actual.")
+            run(ios_probe + [":core:compileTestKotlinIosSimulatorArm64"])
+            print("Gated iOS probe compiled iosMain and the iosTest MutationScope passthrough.")
         if android_enabled:
-            run(probe_command + ["-Pfixture.android=true", "-Pmutflow", ":core:compileAndroidMain"])
-            print("Gated Android probe compiled :core:compileAndroidMain.")
+            run(probe_command + ["-Pfixture.android=true", "-Pmutflow", ":core:compileAndroidMain", ":core:compileAndroidHostTest"])
+            print("Gated Android probe compiled :core:compileAndroidMain and :core:compileAndroidHostTest.")
 
         # Each generated setting is load-bearing: removing it brings back the failure it prevents.
         core_build_file = installed_fixture / "core/build.gradle.kts"
         installed_core_build = core_build_file.read_text()
-        for setting in (GATED_HIERARCHY_TEMPLATE, GATED_COMMON_DEPENDENCIES):
+        for setting in (GATED_HIERARCHY_TEMPLATE, GATED_COMMON_DEPENDENCIES, GATED_JVM_TEST_EXCLUDE):
             assert installed_core_build.count(setting) == 1, installed_core_build
         core_build_file.write_text(installed_core_build.replace(GATED_HIERARCHY_TEMPLATE, ""))
         without_template = run(probe_command + ["-Pfixture.android=false", "-Pmutflow", ":core:compileKotlinJvm"])
@@ -264,6 +332,12 @@ class MutationWrapper {
             if not IOS_GATED_FAILURE.search(probe.stdout) or "ios_simulator_arm64" not in probe.stdout:
                 raise AssertionError(f"Gated iOS probe with common dependencies failed unexpectedly:\n{probe.stdout}")
             print("Gated iOS probe fails without either generated setting, as expected.")
+        exclude_line = next(line for line in installed_core_build.splitlines() if GATED_JVM_TEST_EXCLUDE in line)
+        core_build_file.write_text(installed_core_build.replace(exclude_line + "\n", ""))
+        probe = run(probe_command + ["-Pfixture.android=false", "-Pmutflow", ":core:compileTestKotlinJvm"], expect_success=False)
+        if not MUTATION_SCOPE_REDECLARATION.search(probe.stdout):
+            raise AssertionError(f"Gated JVM test compile without the exclude failed unexpectedly:\n{probe.stdout}")
+        print("Gated JVM test compile fails with a MutationScope redeclaration without the exclude, as expected.")
         core_build_file.write_text(installed_core_build)
 
         convention = installed_fixture / "build-logic/src/main/kotlin/fixture.kmp-library.gradle.kts"
@@ -275,6 +349,7 @@ class MutationWrapper {
     print("KMP convention fixture build passed.")
     print("Installer convention-plugin state passed: Kotlin catalog resolved and module plugins preserved.")
     print("Installer-gated fixture: killed and surviving mutants reported; configuration cache reused.")
+    print("Shared tests ran through the MutationScope shim; the coroutine-only copy ran under MutFlow.")
     print("Gated publications match the pre-install publication; -Pmutflow=false leaves MutFlow unapplied.")
 
 

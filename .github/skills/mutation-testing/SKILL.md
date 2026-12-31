@@ -30,7 +30,8 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   plugin alias and a selected module using its default directory mapping.
 - `--gated` is setup-only and requires `--kmp`; mixed or unknown KMP target
   sets also default to gated mode. Gated runs use `-Pmutflow`, FQN targets,
-  and wrappers under `src/mutflowTest/kotlin`; normal builds do not apply MutFlow.
+  and the `MutationScope` shim for shared tests; normal builds do not apply
+  MutFlow.
 - `--junit4` is setup-only and selects MutFlow's JUnit 4 runner for a plain
   Kotlin/JVM module. The default is JUnit 6; KMP JVM uses MutFlow's generated
   JUnit 6 integration. Select one adapter per module.

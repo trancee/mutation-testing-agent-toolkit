@@ -13,7 +13,7 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 - `--module`: Optional Gradle project path to select within a multi-module build
 - `--targets`: Optional comma-separated Gradle test class patterns (default: all tests in the selected mutation task)
 - `--kmp`: (setup only) Configure the toolkit's KMP JVM integration.
-- `--gated`: (setup only, requires `--kmp`) Defer MutFlow application until `-Pmutflow`. Mixed or unknown KMP targets default to gated mode; use FQN targets and JVM-only wrappers.
+- `--gated`: (setup only, requires `--kmp`) Defer MutFlow application until `-Pmutflow`. Mixed or unknown KMP targets default to gated mode; use FQN targets and the `MutationScope` shim for shared tests.
 - `--junit4`: (setup only) Select the plain JVM JUnit 4 runner instead of the default JUnit 6 integration. KMP JVM uses its generated JUnit 6 integration.
 - `--robolectric`: (setup only, requires `--junit4`) Install the runner in a preconfigured Kotlin/JVM companion. Use the JUnit 4 `@MutFlowTest(wrapTestMethods = true)` without nested `underTest` calls and select one SDK variant per test method; Android host-test mutation execution remains unsupported.
 - The root `bootstrap.sh install` also supports `--kotlin-version` and
@@ -39,7 +39,7 @@ sets up the system in the selected project or Gradle module:
 2. **`settings.gradle.kts`**: `pluginManagement` block added with `mavenCentral()` + `gradlePluginPortal()`
 3. **Selected module `build.gradle.kts`**: mutflow plugin, results script, and framework-specific wiring; `--junit4` installs the JUnit 4 runner for plain JVM, while the default and KMP JVM use JUnit 6
 4. **`buildSrc/` generated**: typed `MutationResults` module copied from `.mutation-testing/mutation-results-src/` with Kotlin JVM and serialization plugins
-5. **`test-saboteur`** (via `task`) targets business logic, applies the per-class mode budget, and wraps applicable calls in `MutFlow.underTest { }`; in gated KMP mode it uses FQNs and JVM-only wrappers instead of editing common sources
+5. **`test-saboteur`** (via `task`) targets business logic, applies the per-class mode budget, and wraps applicable calls in `MutFlow.underTest { }`; in gated KMP mode it uses FQNs and wraps shared tests with the `MutationScope` shim instead of importing MutFlow in common sources
 
 Setup and update use the root command in the toolkit checkout. For example,
 run `"/absolute/toolkit/bootstrap.sh" install "/absolute/target"` for an

@@ -13,13 +13,23 @@ You are the **test-saboteur** — a mutation targeting specialist (not a mutatio
 Given a Kotlin project path, selected Gradle module, test-class patterns, and a requested mode, analyze the source code and configure mutflow mutation testing by:
 
 For a module marked `mutation-testing: gated-kmp`, select fully qualified
-production targets in its gated `MutflowExtension` rather than annotating
-common production code. Create wrapper tests under `src/mutflowTest/kotlin`,
-wrap their calls with `MutFlow.underTest`, and preserve existing common tests.
-Do not add MutFlow imports, annotations, wrappers, or suppressions to common
-sources. Configure the KMP budget in the same gated extension. Apply the
-coroutine rules in step 6 to gated JVM-only wrappers as well; do not change the
-preserved common tests or nest `underTest` sessions.
+production targets in its gated `MutflowExtension` rather than annotating common
+production code, and configure the KMP budget in the same extension. Do not add
+MutFlow imports, annotations, or suppressions to common sources. Mutation-test
+shared `commonTest` suites in place through the test-only `MutationScope` shim:
+if the module lacks it, create it from the template in
+`.mutation-testing/AGENT-USAGE.md`, keeping its file names, and never put a
+passthrough in `commonTest`. Wrap calls under test with
+`MutationScope.underTest` and suspending actions with
+`MutationScope.coUnderTest`, following the coroutine rules in step 6; do not
+nest sessions. Add `-Xexpect-actual-classes` to test compilations only when the
+module treats warnings as errors. For a test file whose wrapped calls are all
+`coUnderTest`, create a copy under `src/mutflowTest/kotlin` that calls
+`MutFlow.coUnderTest`, annotated with `@MutFlowTest` from
+`io.github.anschnapp.mutflow.junit` because MutFlow does not mark it
+(anschnapp/mutflow#55), and never add a placeholder `underTest` call; use copies
+as well when the project rejects Beta `expect`/`actual` classes. List every shim
+file you create so the reviewer can compile the ordinary test compilations.
 
 1. **Identify business logic**: Read `src/main`, `commonMain`, and JVM target source sets as applicable. Distinguish business logic (algorithms, domain rules, decision logic) from framework boilerplate (logging, DI wiring, data classes, getters/setters). In direct mode, file-level targets (`@file:MutationTarget`) cover top-level functions; nested classes need their own targeting.
 2. **Add `@MutationTarget` in direct mode**: Annotate business-logic classes — the classes containing rules, calculations, decision points, and state transitions. Do NOT annotate pure data holders, framework glue, or trivial getters/setters.

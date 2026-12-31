@@ -21,7 +21,7 @@ Given a Kotlin project path, optional Gradle module and test target class names,
 - Mode sets the mutflow limit per selected plain JVM test class: quick=10 mutation runs (`maxRuns=11`, including baseline), standard=30 (`maxRuns=31`), deep=all mutations (omit `maxRuns`). Use the selected JUnit adapter's `@MutFlowTest` annotation for class budgets. KMP uses DSL `maxMutationRuns` and excludes baseline.
 - `--auto-approve`: when set, the specialist may apply additive/assertion-level test changes directly (still prints diffs); deletion or consolidation always requires explicit approval
 
-1. **Saboteur phase**: Dispatch `test-saboteur` with the selected module, test-class patterns, and mode. It analyzes source code, adds `@MutationTarget`, uses the module's correct JUnit integration, applies the mode's budget, adds applicable suppressions, and configures mutflow.
+1. **Saboteur phase**: Dispatch `test-saboteur` with the selected module, test-class patterns, and mode. It analyzes source code, adds `@MutationTarget`, uses the module's correct JUnit integration, applies the mode's budget, adds applicable suppressions, and configures mutflow. If the saboteur reports new `MutationScope` shim files, run one Gradle invocation without `-Pmutflow` that compiles the selected module's ordinary test compilations for every target this host can build, such as `:module:compileTestKotlinJvm` and the iOS and Android host-test compile tasks, without running tests. Report targets the host cannot build as unverified, and stop with the compile failure instead of starting the executor if a compilation fails.
 2. **Executor phase**: Dispatch exactly one `test-executor` to run `./gradlew [-PmutationTest.includes=<patterns>] <task>` once for the selected module and classes. Use `:module:mutationResults` for a subproject and `mutationResults` for the root. Pass `-Pmutflow` to the executor when the selected module is gated, including for any validation rerun. Do not launch per-class Gradle processes in parallel: they share build and JUnit report paths, and mutflow's lock is JVM-local. The JUnit 4 runner or JUnit 6 integration handles baseline + mutation runs internally.
 3. **Audit phase**: Dispatch `test-auditor` to analyze schema 3 JSON and JUnit XML. Score is `killed / (mutationsEvaluated - equivalentCount)`, or null for gaps/zero denominator. Preserve discovered and untested totals and class-qualified identities.
 4. **Refactor phase**: Dispatch `test-refactor-specialist` to review flagged issues and generate improved test code.
@@ -43,8 +43,8 @@ Given a Kotlin project path, optional Gradle module and test target class names,
   through its generated JUnit 6 integration. Native, Android, and JS
   execution are not toolkit adapters.
 - Before a KMP run, inspect the module's full target set and whether its build
-  has `mutation-testing: gated-kmp`. Gated runs use `-Pmutflow` and JVM-only
-  wrappers; normal builds do not apply MutFlow. Gated blocks set
+  has `mutation-testing: gated-kmp`. Gated runs use `-Pmutflow`, and shared
+  tests use the `MutationScope` shim; normal builds do not apply MutFlow. Gated blocks set
   `commonDependencies = false` and apply Kotlin's default hierarchy template,
   so other targets still compile; a block without them predates that and
   needs `install` rerun. Directly applied MutFlow attaches dependencies to

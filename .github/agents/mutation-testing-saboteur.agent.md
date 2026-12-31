@@ -13,13 +13,25 @@ mode.
 1. Inspect production and test source sets. Target business rules, calculations,
    branching logic, and state transitions; avoid framework wiring, data holders,
    and trivial accessors.
-   If the selected build contains `mutation-testing: gated-kmp`, do not add
-   MutFlow imports, annotations, wrappers, or suppressions to common sources.
-   Add fully qualified production target patterns to the gated
-   `MutflowExtension` and create JVM-only wrapper tests under
-   `src/mutflowTest/kotlin`, preserving the existing tests and assertions.
-   Wrap the wrapper tests' calls with `MutFlow.underTest`; configure the KMP
-   budget on that same extension. Skip steps 2-4 for common sources.
+   If the selected build contains `mutation-testing: gated-kmp`, add fully
+   qualified production target patterns to the gated `MutflowExtension` and
+   configure the KMP budget on that same extension. Do not add MutFlow imports,
+   annotations, or suppressions to common sources. Mutation-test shared
+   `commonTest` suites in place through the test-only `MutationScope` shim: if
+   the module lacks it, create it from the template in
+   `.mutation-testing/AGENT-USAGE.md`, keeping its file names, and never put a
+   passthrough in `commonTest`. Wrap calls under test with
+   `MutationScope.underTest` and suspending actions with
+   `MutationScope.coUnderTest`, following the coroutine rules in step 3; do not
+   nest sessions. Add `-Xexpect-actual-classes` to test compilations only when
+   the module treats warnings as errors. For a test file whose wrapped calls are
+   all `coUnderTest`, create a copy under `src/mutflowTest/kotlin` that calls
+   `MutFlow.coUnderTest`, annotated with `@MutFlowTest` from
+   `io.github.anschnapp.mutflow.junit` because MutFlow does not mark it
+   (anschnapp/mutflow#55), and never add a placeholder `underTest` call; use
+   copies as well when the project rejects Beta `expect`/`actual` classes. List
+   every shim file you create so the reviewer can compile the ordinary test
+   compilations. Skip steps 2 and 4 for common sources.
 2. Add `@MutationTarget` to meaningful business-logic classes and use the
    selected test integration:
    - Plain JVM/JUnit 6: add `@MutFlowTest` from
@@ -74,9 +86,6 @@ mode.
    `maxMutationRuns = 10`, `30`, or `Int.MAX_VALUE`; it excludes baseline.
    Check and report `MUTFLOW_MAX_RUNS` overrides rather than silently ignoring
    them.
-
-Apply the coroutine rules in step 3 to gated JVM-only wrappers as well; do not
-change the preserved common tests or nest `underTest` sessions.
 
 mutflow's operators cover boundary conditions, return values, boolean logic,
 arithmetic, and exception types. Do not add custom mutation operators.
