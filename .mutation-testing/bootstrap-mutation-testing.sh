@@ -896,7 +896,8 @@ else
     echo "  1. Run: /mutation-testing $PROJECT_PATH"
 fi
 if [[ "$GATED" == "1" ]]; then
-    echo "     The saboteur agent will configure FQN targets and JVM-only wrapper tests"
+    echo "     The saboteur agent will configure FQN targets and share commonTest suites"
+    echo "     through the MutationScope shim, or write mutflowTest copies when it cannot"
     echo "     Enable mutation testing with -Pmutflow"
 else
     echo "     The saboteur agent will annotate @MutationTarget and configure the selected test integration"
