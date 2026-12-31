@@ -686,8 +686,16 @@ class DecisionTest {
 }
 """)
         root_build_before = (catalog_kmp / "build.gradle.kts").read_bytes()
+        catalog_gated = base / "catalog-kmp-gated"
+        shutil.copytree(catalog_kmp, catalog_gated)
         run([bootstrap_command, "install", str(catalog_kmp), "--kmp", "--module", ":kompact"])
         assert (catalog_kmp / "build.gradle.kts").read_bytes() == root_build_before
+        catalog_text = (catalog_kmp / "gradle/libs.versions.toml").read_text()
+        assert 'mutflow = "1.10.0"' in catalog_text, catalog_text
+        assert 'mutflow = { id = "io.github.anschnapp.mutflow", version.ref = "mutflow" }' in catalog_text, catalog_text
+        module_text = (catalog_kmp / "kompact/build.gradle.kts").read_text()
+        assert "    alias(libs.plugins.mutflow)\n" in module_text, module_text
+        assert "1.10.0" not in module_text, module_text
         catalog_gradle = [args.gradle, "-p", str(catalog_kmp), "--console=plain"]
         catalog_result = run(catalog_gradle + [
             "-PmutationTest.includes=fixture.DecisionTest", ":kompact:mutationResults",
@@ -697,6 +705,18 @@ class DecisionTest {
         catalog_report = report(catalog_kmp / "kompact")
         assert catalog_report["totalMutations"] == catalog_report["killed"] == 4, catalog_report
         assert catalog_report["gaps"] == 0, catalog_report
+
+        run([bootstrap_command, "install", str(catalog_gated), "--kmp", "--gated", "--module", ":kompact"])
+        gated_root_text = (catalog_gated / "build.gradle.kts").read_text()
+        assert "    alias(libs.plugins.mutflow) apply false\n" in gated_root_text, gated_root_text
+        assert "    alias(libs.plugins.kmp) apply false\n" in gated_root_text, gated_root_text
+        assert "1.10.0" not in gated_root_text, gated_root_text
+        gated_catalog_tasks = run([args.gradle, "-p", str(catalog_gated), "--console=plain",
+                                   "-Pmutflow", ":kompact:tasks", "--all"])
+        assert "mutflowJvmTest" in gated_catalog_tasks.stdout, gated_catalog_tasks.stdout
+        ordinary_catalog_tasks = run([args.gradle, "-p", str(catalog_gated), "--console=plain",
+                                      ":kompact:tasks", "--all"])
+        assert "mutflowJvmTest" not in ordinary_catalog_tasks.stdout, ordinary_catalog_tasks.stdout
 
     print("Real mutflow JVM/KMP integration scenarios passed.")
 

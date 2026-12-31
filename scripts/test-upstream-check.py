@@ -42,7 +42,8 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         self.write("fixtures/robolectric-jvm/build.gradle.kts",
                    'testImplementation("org.robolectric:robolectric:4.18.1")\n')
         self.write(".mutation-testing/bootstrap-mutation-testing.sh",
-                   'REQUIRED_KOTLIN_VERSION="2.4.21"\n# mutflow preflight pin: 1\\.7\\.1\n')
+                   'REQUIRED_KOTLIN_VERSION="2.4.21"\nREQUIRED_MUTFLOW_VERSION="1.7.1"\n'
+                   '# mutflow preflight pin: 1\\.7\\.1\n')
         for path in [".github/workflows/ci.yml", "scripts/test-bootstrap-copilot.sh",
                      "scripts/test-mutflow-integration.py"]:
             self.write(path, "")
@@ -125,7 +126,7 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
         bootstrap = (self.root / ".mutation-testing/bootstrap-mutation-testing.sh").read_text()
         self.write(
             ".mutation-testing/bootstrap-mutation-testing.sh",
-            bootstrap.replace(r"1\.7\.1", r"1\.7\.0"),
+            bootstrap.replace(r"1\.7\.1", r"1\.7\.0").replace('"1.7.1"', '"1.7.0"'),
         )
         self.check()
 
@@ -287,6 +288,13 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
     def test_stale_bootstrap_compiler_pin_is_rejected(self):
         self.write(".mutation-testing/bootstrap-mutation-testing.sh",
                    'REQUIRED_KOTLIN_VERSION="2.3.0"\n# mutflow preflight pin: 1\\.6\\.1\n')
+        with self.assertRaises(SystemExit):
+            self.check()
+
+    def test_stale_bootstrap_catalog_mutflow_pin_is_rejected(self):
+        bootstrap = (self.root / ".mutation-testing/bootstrap-mutation-testing.sh").read_text()
+        self.write(".mutation-testing/bootstrap-mutation-testing.sh",
+                   bootstrap.replace('REQUIRED_MUTFLOW_VERSION="1.7.1"', 'REQUIRED_MUTFLOW_VERSION="1.6.1"'))
         with self.assertRaises(SystemExit):
             self.check()
 

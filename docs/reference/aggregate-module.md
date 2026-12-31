@@ -58,5 +58,6 @@ aggregated sources need to compile on the JVM.
 - The KMP plugin is declared without a version, so it must already be on the
   root build classpath. The gated installer adds it with `apply false` when no
   root pin exists. A root catalog alias for `org.jetbrains.kotlin.multiplatform`
-  is used when present.
+  is used when present; otherwise the installer adds one to the root catalog
+  (see [version catalog pins](../how-to/manual-setup.md#version-catalog-pins)).
 - Common sources compile a second time during mutation runs.

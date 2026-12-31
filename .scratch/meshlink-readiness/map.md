@@ -122,7 +122,7 @@ U1–U10 upstream drafts                                 independent; owner open
 | 34 | Aggregate modules: `MutationScope` shim support (from 33) | task | needs-triage |
 | 35 | Refresh the MeshLink handoff and re-measure install costs | research | resolved |
 | 36 | Results plugin without a separate `buildSrc` (from 35) | task | needs-triage |
-| 37 | Plugin pins in the version catalog (from 35) | task | needs-triage |
+| 37 | Plugin pins in the version catalog (from 35) | task | resolved |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | resolved in `1.9.0`: [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43) |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | resolved in `1.10.0`: [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48) |
 | U3 | Upstream: resume after a hang abort | upstream-proposal | wontfix (withdrawn): [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45) |

@@ -151,6 +151,7 @@ if ! module_plugins_text="$(plugins_block_text "$build_file")"; then
     exit 1
 fi
 REQUIRED_KOTLIN_VERSION="2.5.0"
+REQUIRED_MUTFLOW_VERSION="1.10.0"
 version_catalog="$PROJECT_PATH/gradle/libs.versions.toml"
 
 catalog_plugin_records() {
@@ -439,6 +440,14 @@ if [[ "$KOTLIN_PLUGIN_VERSION" != "$REQUIRED_KOTLIN_VERSION" ]]; then
     echo "Error: toolkit baseline uses mutflow 1.10.0 with Kotlin $REQUIRED_KOTLIN_VERSION; module '$MODULE_PATH' resolves '${KOTLIN_PLUGIN_VERSION:-an unpinned version}'." >&2
     exit 1
 fi
+MODULE_CATALOG_MUTFLOW=0
+if module_catalog_mutflow_version="$(resolve_catalog_plugin_version "io.github.anschnapp.mutflow")"; then
+    MODULE_CATALOG_MUTFLOW=1
+    if [[ "$module_catalog_mutflow_version" != "$REQUIRED_MUTFLOW_VERSION" ]]; then
+        echo "Error: the catalog mutflow plugin applied in '$build_file' resolves '${module_catalog_mutflow_version:-no version}', not the supported version $REQUIRED_MUTFLOW_VERSION." >&2
+        exit 1
+    fi
+fi
 if grep -q 'io.github.anschnapp.mutflow' "$build_file" &&
     ! grep -q 'mutation-testing: gated-kmp' "$build_file" &&
     ! grep -Eq 'id\("io.github.anschnapp.mutflow"\) version "1\.10\.0"' "$build_file"; then
@@ -458,7 +467,7 @@ if [[ "$IS_KMP" == "1" ]]; then
             fi
             MIGRATE_LEGACY_GATE=1
         fi
-    elif [[ "$GATED" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
+    elif [[ "$GATED" == "0" && "$MODULE_CATALOG_MUTFLOW" == "0" ]] && ! grep -q 'io.github.anschnapp.mutflow' "$build_file"; then
         if [[ "$CONVENTION_PLUGIN_KOTLIN" == "1" ]] ||
             { [[ "$KOTLIN_PLUGIN_SOURCE" == "--kotlin-version" ]] && ! grep -q 'kotlin("multiplatform")' <<< "$module_plugins_text"; } ||
             [[ "$(python3 "$SCRIPT_DIR/classify-kmp-targets.py" "$build_file")" != "direct" ]]; then
@@ -469,8 +478,9 @@ fi
 
 root_build="$PROJECT_PATH/build.gradle.kts"
 root_catalog_kotlin=""
+root_catalog_mutflow=""
 if [[ "$GATED" == "1" ]]; then
-    if grep -q 'id("io.github.anschnapp.mutflow")' "$build_file" &&
+    if { grep -q 'id("io.github.anschnapp.mutflow")' "$build_file" || [[ "$MODULE_CATALOG_MUTFLOW" == "1" ]]; } &&
         ! grep -q 'mutation-testing: gated-kmp' "$build_file"; then
         echo "Error: migrate the existing directly applied mutflow plugin manually before enabling gated mode." >&2
         exit 1
@@ -503,8 +513,8 @@ if [[ "$GATED" == "1" ]]; then
         root_catalog_kotlin="$(resolve_catalog_plugin_version "org.jetbrains.kotlin.multiplatform" || true)"
         root_catalog_mutflow="$(resolve_catalog_plugin_version "io.github.anschnapp.mutflow" || true)"
         build_file="$original_build_file"
-        if [[ -n "$root_catalog_mutflow" ]]; then
-            echo "Error: gated mode requires manual setup for a catalog-declared root mutflow plugin." >&2
+        if [[ -n "$root_catalog_mutflow" && "$root_catalog_mutflow" != "$REQUIRED_MUTFLOW_VERSION" ]]; then
+            echo "Error: root catalog mutflow pin '$root_catalog_mutflow' conflicts with $REQUIRED_MUTFLOW_VERSION." >&2
             exit 1
         fi
         if [[ -n "$root_catalog_kotlin" && "$root_catalog_kotlin" != "$REQUIRED_KOTLIN_VERSION" ]]; then
@@ -613,6 +623,31 @@ $SETTINGS_CURRENT"
     fi
 }
 
+# The root catalog is used when it is the project's only catalog source; custom
+# versionCatalogs declarations keep the literal pins.
+CATALOG_EDITOR="$SCRIPT_DIR/edit-version-catalog.py"
+USE_CATALOG=0
+CATALOG_CURRENT=""
+CATALOG_NEW=""
+if [[ -f "$version_catalog" && ! -L "$version_catalog" ]] &&
+    { [[ ! -f "$SETTINGS_FILE" ]] || ! strip_kotlin_comments "$SETTINGS_FILE" | grep -q 'versionCatalogs'; }; then
+    USE_CATALOG=1
+    read_into CATALOG_CURRENT "$version_catalog"
+    CATALOG_NEW="$CATALOG_CURRENT"
+fi
+
+# Adds a catalog entry to CATALOG_NEW (see edit-version-catalog.py ensure-*) and prints its accessor.
+catalog_reference() {
+    local kind="$1" alias_name="$2" coordinate="$3" version_key="$4" version="$5" edited
+    if ! edited="$(printf '%s' "$CATALOG_NEW" | python3 "$CATALOG_EDITOR" "ensure-$kind" \
+        "$alias_name" "$coordinate" "$version_key" "$version" && printf x)"; then
+        echo "Error: could not add $coordinate to gradle/libs.versions.toml; use manual setup. No files were changed." >&2
+        exit 1
+    fi
+    CATALOG_NEW="${edited%x}"
+    CATALOG_ACCESSOR="$(printf '%s' "$CATALOG_NEW" | python3 "$CATALOG_EDITOR" accessor "$kind" "$coordinate")"
+}
+
 render_root_build() {
     if [[ -f "$root_build" ]]; then
         ROOT_EXISTS=1
@@ -620,12 +655,22 @@ render_root_build() {
     fi
     ROOT_NEW="$ROOT_CURRENT"
     [[ "$ROOT_EXISTS" == "1" ]] || ROOT_NEW=$'plugins {\n}\n'
-    if ! contains_line "$ROOT_NEW" 'io.github.anschnapp.mutflow'; then
-        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.10.0" apply false'
+    if [[ -z "$root_catalog_mutflow" ]] && ! contains_line "$ROOT_NEW" 'io.github.anschnapp.mutflow'; then
+        if [[ "$USE_CATALOG" == "1" ]]; then
+            catalog_reference plugin mutflow io.github.anschnapp.mutflow mutflow "$REQUIRED_MUTFLOW_VERSION"
+            edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins "alias($CATALOG_ACCESSOR) apply false"
+        else
+            edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.10.0" apply false'
+        fi
     fi
     if [[ -z "$root_catalog_kotlin" ]] &&
         ! grep -Eq 'kotlin\("multiplatform"\)|org\.jetbrains\.kotlin\.multiplatform' <<< "$ROOT_NEW"; then
-        edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'kotlin("multiplatform") version "2.5.0" apply false'
+        if [[ "$USE_CATALOG" == "1" ]]; then
+            catalog_reference plugin kotlin-multiplatform org.jetbrains.kotlin.multiplatform kotlin "$REQUIRED_KOTLIN_VERSION"
+            edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins "alias($CATALOG_ACCESSOR) apply false"
+        else
+            edit_into ROOT_NEW "$ROOT_NEW" add-to-plugins 'kotlin("multiplatform") version "2.5.0" apply false'
+        fi
     fi
 }
 
@@ -690,8 +735,14 @@ upgrade_gated_block() {
 
 render_module_build() {
     local content="$1"
-    if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" 'io.github.anschnapp.mutflow'; then
-        edit_into content "$content" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.10.0"'
+    if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" && "$MODULE_CATALOG_MUTFLOW" == "0" ]] &&
+        ! contains_line "$content" 'io.github.anschnapp.mutflow'; then
+        if [[ "$USE_CATALOG" == "1" ]]; then
+            catalog_reference plugin mutflow io.github.anschnapp.mutflow mutflow "$REQUIRED_MUTFLOW_VERSION"
+            edit_into content "$content" add-to-plugins "alias($CATALOG_ACCESSOR)"
+        else
+            edit_into content "$content" add-to-plugins 'id("io.github.anschnapp.mutflow") version "1.10.0"'
+        fi
         EDIT_NOTES+=("Added mutflow plugin")
     fi
     if [[ "$GATED" == "0" ]] && ! contains_line "$content" 'mutation-results.gradle.kts'; then
@@ -741,9 +792,21 @@ mutflow {
         fi
     else
         if [[ "$JUNIT4_MODE" == "1" ]]; then
-            if ! contains_line "$content" 'mutflow-junit4'; then
-                edit_into content "$content" add-to-dependencies \
-                    'testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.10.0")'
+            junit4_accessor=""
+            if [[ "$USE_CATALOG" == "1" ]]; then
+                junit4_accessor="$(printf '%s' "$CATALOG_NEW" | python3 "$CATALOG_EDITOR" accessor library \
+                    io.github.anschnapp.mutflow:mutflow-junit4 2>/dev/null || true)"
+            fi
+            if ! contains_line "$content" 'mutflow-junit4' &&
+                { [[ -z "$junit4_accessor" ]] || ! grep -Fq "($junit4_accessor)" <<< "$content"; }; then
+                if [[ "$USE_CATALOG" == "1" ]]; then
+                    catalog_reference library mutflow-junit4 io.github.anschnapp.mutflow:mutflow-junit4 mutflow \
+                        "$REQUIRED_MUTFLOW_VERSION"
+                    edit_into content "$content" add-to-dependencies "testImplementation($CATALOG_ACCESSOR)"
+                else
+                    edit_into content "$content" add-to-dependencies \
+                        'testImplementation("io.github.anschnapp.mutflow:mutflow-junit4:1.10.0")'
+                fi
                 EDIT_NOTES+=("Added MutFlow JUnit 4 runner")
             fi
             if ! contains_line "$content" 'mutationTest.junitFramework'; then
@@ -824,6 +887,9 @@ print_gradle_edits() {
         print_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
     fi
     print_edit "$build_file" 1 "$MODULE_CURRENT" "$MODULE_NEW"
+    if [[ "$USE_CATALOG" == "1" ]]; then
+        print_edit "$version_catalog" 1 "$CATALOG_CURRENT" "$CATALOG_NEW"
+    fi
 }
 
 manager_args=(--bootstrap "$PROJECT_PATH")
@@ -869,6 +935,10 @@ if [[ "$GATED" == "1" && ! "$root_build" -ef "$build_file" ]]; then
     write_edit "$root_build" "$ROOT_EXISTS" "$ROOT_CURRENT" "$ROOT_NEW"
 fi
 write_edit "$build_file" 1 "$MODULE_CURRENT" "$MODULE_NEW"
+if [[ "$USE_CATALOG" == "1" ]]; then
+    write_edit "$version_catalog" 1 "$CATALOG_CURRENT" "$CATALOG_NEW"
+    [[ "$CATALOG_CURRENT" == "$CATALOG_NEW" ]] || EDIT_NOTES+=("Added MutFlow entries to gradle/libs.versions.toml")
+fi
 for note in ${EDIT_NOTES[@]+"${EDIT_NOTES[@]}"}; do
     echo "  $note"
 done

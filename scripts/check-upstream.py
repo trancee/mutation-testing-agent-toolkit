@@ -204,6 +204,9 @@ def main() -> None:
     compiler_pin = re.search(r'^REQUIRED_KOTLIN_VERSION="([^"]+)"$', bootstrap, re.MULTILINE)
     if not compiler_pin or compiler_pin.group(1) != pins.get("kotlin"):
         errors.append("Bootstrap buildSrc compiler pin differs from canonical Kotlin")
+    catalog_mutflow_pin = re.search(r'^REQUIRED_MUTFLOW_VERSION="([^"]+)"$', bootstrap, re.MULTILINE)
+    if not catalog_mutflow_pin or catalog_mutflow_pin.group(1) != pins.get("mutflow"):
+        errors.append("Bootstrap catalog mutflow pin differs from canonical MutFlow")
 
     canonical = ROOT / ".mutation-testing/mutation-results-src"
     for source, destination in [("main/kotlin", "main/kotlin"), ("test/kotlin", "test/kotlin")]:

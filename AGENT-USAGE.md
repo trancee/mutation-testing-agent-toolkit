@@ -66,7 +66,11 @@ JVM/KMP mode, a conventional module-directory mapping, for plain JVM a Kotlin
 plugin applied in the module rather than by a convention plugin, and no
 conflicting user-owned `buildSrc`, legacy namespace, or managed OMP/Copilot files. Use the
 installer's actual checked pins; the canonical plugin pins live in
-[sample/build.gradle.kts](sample/build.gradle.kts). `--junit4` is for plain
+[sample/build.gradle.kts](sample/build.gradle.kts). With a root
+`gradle/libs.versions.toml` and no custom `versionCatalogs`, the installer adds
+its MutFlow (and gated Kotlin Multiplatform) pins to that catalog and applies
+them by alias; a conflicting catalog entry stops it before any write.
+`--junit4` is for plain
 JVM only; KMP JVM uses the generated JUnit 6 integration.
 `--robolectric` requires `--junit4`, installs the managed runner in a
 preconfigured JVM companion, and does not instrument Android host tests. Use

@@ -163,7 +163,7 @@ Gradle report.
 | Kotlin Multiplatform | Uses dedicated `mutflow<Target>Test` JVM tasks. Gated runs use `-Pmutflow`, FQN targets, and `commonTest` suites shared through the `MutationScope` shim, or `mutflowTest` copies; unsupported target dependencies can still produce diagnostics. |
 | Robolectric | A preconfigured JVM companion with JUnit 4, one SDK variant per test method and the installed runner. See [the companion guide](../how-to/robolectric-jvm-companion.md). |
 | Unsupported toolkit adapters | Native, Android, and JS. Upstream support does not imply a toolkit adapter. |
-| Bootstrap module support | Supports standard `gradle/libs.versions.toml` Kotlin plugin aliases and default module directories. Custom catalogs or `projectDir` mappings require manual setup. |
+| Bootstrap module support | Supports standard `gradle/libs.versions.toml` Kotlin plugin aliases and default module directories, and writes its MutFlow and Kotlin Multiplatform pins to that catalog ([version catalog pins](../how-to/manual-setup.md#version-catalog-pins)). Custom catalogs or `projectDir` mappings require manual setup. |
 | Mutation execution | A per-JVM overlap guard rejects overlapping sessions. It does not queue them or coordinate separate Gradle processes. |
 | Configuration cache | Reuse is tested for JVM and KMP JVM mutation runs. Compatibility of other target build plugins is separate. |
 

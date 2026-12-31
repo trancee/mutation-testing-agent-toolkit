@@ -49,6 +49,52 @@ mutflow plugin there. Apply `id("io.github.anschnapp.mutflow") version "1.10.0"`
 and `mutflow { enabled = true }` in the convention plugin, or follow the steps
 below.
 
+## Version catalog pins
+
+The installer writes the plugin and runner versions it adds to the root
+`gradle/libs.versions.toml` when that file exists and the root
+`settings.gradle.kts` declares no `versionCatalogs {}`. It appends any of these
+entries the catalog does not already have:
+
+```toml
+[versions]
+mutflow = "1.10.0"
+
+[libraries]
+mutflow-junit4 = { module = "io.github.anschnapp.mutflow:mutflow-junit4", version.ref = "mutflow" }
+
+[plugins]
+mutflow = { id = "io.github.anschnapp.mutflow", version.ref = "mutflow" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+```
+
+The build files then use aliases:
+
+- In gated mode, the root build applies `alias(libs.plugins.mutflow) apply false`
+  and `alias(libs.plugins.kotlin.multiplatform) apply false`.
+- In a direct module, the module applies `alias(libs.plugins.mutflow)`.
+- In JUnit 4 mode, the module depends on `testImplementation(libs.mutflow.junit4)`.
+
+The `mutflow-junit4` library entry is added only in JUnit 4 mode, and the
+`kotlin-multiplatform` plugin entry only when a gated root has no Kotlin
+Multiplatform pin yet. Existing entries are reused when they resolve to the
+supported versions:
+
+- An existing plugin or library entry for the same ID or module keeps its own
+  alias.
+- An existing `kotlin` version key is reused for the Kotlin Multiplatform entry.
+
+The installer stops without writing when any of these holds:
+
+- an existing entry or version key resolves to another version;
+- an existing entry has no resolvable version;
+- the alias `mutflow`, `mutflow-junit4` or `kotlin-multiplatform` already names
+  another entry.
+
+Projects without that catalog, or with custom `versionCatalogs`, get literal
+pins such as `id("io.github.anschnapp.mutflow") version "1.10.0" apply false`.
+Pins written by an earlier install are left as they are.
+
 ## Prerequisites
 
 - Java 26
@@ -149,7 +195,8 @@ overwrite the build. The toolkit validates MutFlow `1.10.0` with Kotlin
 `2.5.0`; keep the compiler pinned to this tested version unless you update
 and revalidate the pair. The setup command resolves direct Kotlin
 plugin pins and aliases in the default `gradle/libs.versions.toml` catalog,
-including version references. Custom catalog names, nonstandard plugin blocks,
+including version references, and adds its own pins there as described in
+[version catalog pins](#version-catalog-pins). Custom catalog names, nonstandard plugin blocks,
 custom `projectDir` mappings, and user-owned `buildSrc` builds require manual
 setup.
 
