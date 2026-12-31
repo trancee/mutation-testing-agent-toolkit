@@ -119,7 +119,7 @@ U1–U10 upstream drafts                                 independent; owner open
 | 31 | MeshLink re-evaluation on MutFlow `1.10.0` | research | resolved |
 | 32 | Gated KMP: `commonDependencies = false` and hierarchy template (from 31) | task | resolved |
 | 33 | Shared-test mutation shim instead of `mutflowTest` copies (from 31) | task | resolved |
-| 34 | Aggregate modules: `MutationScope` shim support (from 33) | task | needs-triage |
+| 34 | Aggregate modules: `MutationScope` shim support (from 33) | task | resolved |
 | 35 | Refresh the MeshLink handoff and re-measure install costs | research | resolved |
 | 36 | Results plugin without a separate `buildSrc` (from 35) | task | resolved |
 | 37 | Plugin pins in the version catalog (from 35) | task | resolved |

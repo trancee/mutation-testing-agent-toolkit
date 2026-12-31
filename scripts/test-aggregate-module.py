@@ -30,6 +30,42 @@ CURRENT_SETTINGS_GATE = """    providers.gradleProperty("mutflow").map { it.isEm
 """
 CURRENT_MODULE_GATE = "val mutationTestingEnabled =\n" + CURRENT_SETTINGS_GATE
 LEGACY_MODULE_GATE = "val mutationTestingEnabled =\n" + LEGACY_GATE
+MUTATION_SCOPE_PASSTHROUGH = """package fixture
+
+internal actual object MutationScope {
+    actual fun <T> underTest(block: () -> T): T = block()
+
+    actual suspend fun <T> coUnderTest(block: suspend () -> T): T = block()
+}
+"""
+# The library side of the shim from .mutation-testing/AGENT-USAGE.md; :core has no gated block here.
+MUTATION_SCOPE_FILES = {
+    "commonTest/kotlin/fixture/MutationScope.kt": """package fixture
+
+internal expect object MutationScope {
+    fun <T> underTest(block: () -> T): T
+
+    suspend fun <T> coUnderTest(block: suspend () -> T): T
+}
+""",
+    "jvmTest/kotlin/fixture/MutationScope.jvm.kt": MUTATION_SCOPE_PASSTHROUGH,
+    "iosTest/kotlin/fixture/MutationScope.iosTest.kt": MUTATION_SCOPE_PASSTHROUGH,
+    # Wrapping only LIMIT + 1 leaves the > to >= boundary mutant surviving.
+    "commonTest/kotlin/fixture/CoreTest.kt": """package fixture
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class CoreTest {
+    @Test
+    fun boundary() {
+        assertEquals("small", Core().classify(LIMIT))
+        assertEquals("large", MutationScope.underTest { Core().classify(LIMIT + 1) })
+    }
+}
+""",
+}
+GENERATED_SCOPE = "mutation/build/generated/mutationScope/kotlin/fixture/MutationScope.mutflow.kt"
 
 
 def tutorial_wrapper() -> str:
@@ -131,6 +167,10 @@ def test_gradle(parent: Path) -> None:
     project = copy_fixture(parent, "aggregate")
     actual = project / "core/src/androidMain/kotlin/fixture/Platform.android.kt"
     actual.write_text("package fixture\n\nimport android.os.Build\n\nactual fun platformName(): String = Build.MODEL\n")
+    for relative, content in MUTATION_SCOPE_FILES.items():
+        target = project / "core/src" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
     core_build = project / "core/build.gradle.kts"
     core_build.write_text(core_build.read_text() + """
 val generateBuildConfig by tasks.registering {
@@ -240,8 +280,30 @@ class GeneratedSourceTest {
     assert "> Task :core:buildNativeStub" in first.stdout, "the --native-lib-path producer did not run"
     assert (results / "TEST-fixture.GeneratedSourceTest.xml").is_file(), first.stdout
     assert 'name="upper()"' in (results / "TEST-fixture.MutationWrapper.xml").read_text(), first.stdout
+    assert "No active MutFlow session" not in first.stdout, first.stdout
+    assert any(
+        mutation["originalOperator"] == ">" and mutation["variantOperator"] == ">="
+        and mutation["result"] == "Survived"
+        for mutation in report["mutations"]
+    ), report
+    generated_scope = project / GENERATED_SCOPE
+    assert generated_scope.read_text().endswith(
+        "package fixture\n\ninternal actual typealias MutationScope = io.github.anschnapp.mutflow.MutFlow\n"
+    ), generated_scope.read_text()
     repeated = run(mutation_command, expect_success=False)
     assert "Reusing configuration cache." in repeated.stdout, repeated.stdout
+
+    generate_scope = gradle + ["-Pmutflow", ":mutation:generateAggregateMutationScope"]
+    duplicate = project / "core/src/commonTest/kotlin/fixture/MutationScopeCopy.kt"
+    duplicate.write_text(MUTATION_SCOPE_FILES["commonTest/kotlin/fixture/MutationScope.kt"])
+    rejected = run(generate_scope, expect_success=False)
+    assert "declare MutationScope more than once" in rejected.stdout and "--test-modules" in rejected.stdout, rejected.stdout
+    assert "MutationScopeCopy.kt" in rejected.stdout, rejected.stdout
+    duplicate.unlink()
+    user_scope = tests / "MutationScope.user.kt"
+    user_scope.write_text("package fixture\n\ninternal actual typealias MutationScope = io.github.anschnapp.mutflow.MutFlow\n")
+    run(gradle + ["-Pmutflow", ":mutation:compileTestKotlinJvm"])
+    assert not generated_scope.exists(), "the generated typealias duplicates the user's actual"
 
 
 def main() -> None:

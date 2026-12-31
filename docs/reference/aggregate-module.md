@@ -34,7 +34,8 @@ aggregated sources need to compile on the JVM.
 |------|-----------|
 | `mutation/build.gradle.kts`, from the `aggregate-module begin` line to the `aggregate-module end` line | Generator. A checksum detects edits; rerunning the command replaces the region. |
 | `mutation/build.gradle.kts`, after the end marker | User. Preserved on reruns. Holds the gated MutFlow block, `targets`, and other customizations. |
-| `mutation/src/mutflowTest/kotlin/` | User. JVM-only wrapper tests. |
+| `mutation/src/mutflowTest/kotlin/` | User. JVM-only wrapper tests, and an optional `actual` for `MutationScope` that replaces the generated one for its package. |
+| `mutation/build/generated/mutationScope/kotlin/` | Generator task `generateAggregateMutationScope`. Rewritten on every build; never edit. |
 | `settings.gradle.kts`, the `aggregate-include` block | Generator. Includes `:mutation` only when `mutflow` is empty or `true`, or `mutationTest.enabled` is `true` (case-insensitive); `-Pmutflow=false` leaves it out. Rerunning the command rewrites the block, including older `isPresent` gates. |
 | Root `build.gradle.kts`, `.mutation-testing/`, the settings results include, client adapters | Gated installer, as for `bootstrap.sh install --kmp --gated --module :mutation`. |
 
@@ -50,6 +51,24 @@ aggregated sources need to compile on the JVM.
 | Managed region edited | Stops without writing; move edits below the end marker. |
 | Existing unmanaged `mutation/` directory or `:mutation` reference in settings | Stops without writing. |
 | Gated installer preflight fails | Restores the module and settings and stops. |
+| An aggregated `commonTest` package declares `expect object MutationScope` | `generateAggregateMutationScope` adds `actual typealias MutationScope = io.github.anschnapp.mutflow.MutFlow` to `jvmTest`, with the declared visibility. |
+| Two aggregated `commonTest` files declare `MutationScope` in one package | `generateAggregateMutationScope` fails and names both files; aggregate the tests of only one module with `--test-modules`. |
+
+## MutationScope shim
+
+Shared tests that use the [`MutationScope` shim](../how-to/manual-setup.md#share-tests-through-mutationscope)
+compile in the aggregate module without a hand-written typealias. The managed
+region registers `generateAggregateMutationScope`, which scans the aggregated
+`commonTest` directories for `expect object MutationScope` and writes one
+`MutationScope.mutflow.kt` per package to `mutation/build/generated/mutationScope/kotlin`,
+a `jvmTest` source directory. It skips a package whose `actual typealias` or
+`actual object MutationScope` is already declared under
+`mutation/src/mutflowTest/kotlin`.
+
+Keep the `commonTest` declaration and the platform passthroughs in each
+library module. The aggregate compiles only the libraries' `commonTest`
+directories, so their `MutationScope.jvm.kt` and other passthroughs never reach
+it.
 
 ## Requirements and limitations
 

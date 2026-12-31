@@ -32,7 +32,8 @@ hierarchy template, so other targets still compile during `-Pmutflow` runs;
 rerun `install` to upgrade a gated block from an earlier install. Gated shared tests
 use the test-only `MutationScope` shim in
 [.mutation-testing/AGENT-USAGE.md](.mutation-testing/AGENT-USAGE.md#share-kmp-tests-in-gated-mode)
-instead of copies. The toolkit does not prune
+instead of copies; an aggregate `:mutation` module generates the shim's
+typealias itself. The toolkit does not prune
 unsupported targets or provide Native, Android, or JS execution adapters.
 
 **Ready:** request, client, target module, setup authority, and supported

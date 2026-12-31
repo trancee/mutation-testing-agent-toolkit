@@ -763,6 +763,19 @@ grep -Fq 'id("io.github.anschnapp.mutflow") version "1.10.0"' "$id_override/buil
 expect_refusal "$id_override" id-override-kmp --kmp --kotlin-version 2.5.0
 grep -Fq -- '--kmp requires a Kotlin Multiplatform plugin' "$tmp_root/id-override-kmp.log"
 
+stale_mutflow="$tmp_root/stale-mutflow"
+write_minimal_project "$stale_mutflow"
+perl -0pi -e 's/(kotlin\("jvm"\) version "2\.5\.0")/$1\n    id("io.github.anschnapp.mutflow") version "1.9.0"/' "$stale_mutflow/build.gradle.kts"
+expect_refusal "$stale_mutflow" stale-mutflow
+grep -Fq 'existing mutflow plugin is not pinned to the supported version 1.10.0' "$tmp_root/stale-mutflow.log"
+
+# A MutFlow class reference, such as the aggregate MutationScope typealias generator, is not a plugin declaration.
+mutflow_reference="$tmp_root/mutflow-reference"
+write_minimal_project "$mutflow_reference"
+printf '\nval mutationScopeTarget = "io.github.anschnapp.mutflow.MutFlow"\n' >> "$mutflow_reference/build.gradle.kts"
+preview_then_install "$mutflow_reference" mutflow-reference
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.10.0"' "$mutflow_reference/build.gradle.kts"
+
 commented_include="$tmp_root/commented-include"
 write_id_jvm_module "$commented_include"
 mkdir -p "$commented_include/legacy/gradle" "$commented_include/conventions/gradle"

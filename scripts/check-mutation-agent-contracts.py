@@ -204,6 +204,13 @@ ROLES = {
                 r"`-Xexpect-actual-classes`.*warnings\s+as\s+errors.*`src/mutflowTest/kotlin`.*"
                 r"`MutFlow\.coUnderTest`.*`@MutFlowTest`.*placeholder\s+`underTest`.*shim\s+file",
             ),
+            Contract(
+                "leaves the aggregate MutationScope typealias to the generator",
+                r"aggregate\s+`:mutation`\s+module.*`expect`\s+and\s+passthroughs.*aggregated\s+library\s+module.*"
+                r"do\s+not\s+write\s+the\s+typealias.*`mutation/src/mutflowTest/kotlin`\s+replaces\s+it",
+                r"aggregate\s+`:mutation`\s+module.*`expect`\s+and\s+passthroughs.*aggregated\s+library\s+module.*"
+                r"do\s+not\s+write\s+the\s+typealias.*`mutation/src/mutflowTest/kotlin`\s+replaces\s+it",
+            ),
         ),
     ),
     "executor": Role(

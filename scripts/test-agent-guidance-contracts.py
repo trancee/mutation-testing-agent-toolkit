@@ -35,6 +35,7 @@ class GuidanceContractTest(unittest.TestCase):
             ("saboteur", "shares gated KMP tests through the MutationScope shim", "-Xexpect-actual-classes"),
             ("saboteur", "shares gated KMP tests through the MutationScope shim", "placeholder"),
             ("saboteur", "shares gated KMP tests through the MutationScope shim", "`@MutFlowTest` from"),
+            ("saboteur", "leaves the aggregate MutationScope typealias to the generator", "do not write the"),
             ("reviewer", "compiles ordinary test compilations after shim changes", "unverified"),
             ("refactor specialist", "edits gated shared tests in place through MutationScope", "never import MutFlow"),
         )

@@ -35,3 +35,8 @@ names the selected source set when it imports Android, Dalvik, Apple
 `platform`, or `cinterop` APIs. Other incompatibilities surface as compiler
 errors, which may not name a source set. Modules with a custom `projectDir`
 are not supported.
+
+Shared tests that use the ADR 0005 `MutationScope` shim need a MutFlow
+typealias per package. The managed region generates it at build time from the
+aggregated `commonTest` declarations instead of asking the owner to copy it, so
+it follows new shim packages without rerunning the command.
