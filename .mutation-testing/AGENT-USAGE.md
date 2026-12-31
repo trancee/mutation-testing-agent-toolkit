@@ -37,7 +37,8 @@ limitation to report, not a reason to substitute another client's dispatch.
 Supported paths are plain JVM/JUnit 4, plain JVM/JUnit 6, and KMP JVM mutation
 tasks through MutFlow's generated JUnit 6 integration. Mixed or unknown KMP
 targets default to gated mode: normal builds do not apply MutFlow and mutation
-runs use `-Pmutflow` with FQN targets and JVM-only wrappers. In the validated
+runs use `-Pmutflow` with FQN targets, and shared tests use the
+`MutationScope` shim described below. In the validated
 MutFlow `1.10.0` baseline, artifacts publish JVM, `linuxX64`, and `mingwX64`, but
 not iOS or Android Native variants; gated blocks set `commonDependencies = false` and apply Kotlin's default
 hierarchy template, so other targets still compile during `-Pmutflow` runs;
@@ -104,6 +105,55 @@ Capture command, exit status, current JUnit XML, JSON, and the readable
 summary through `GITHUB_STEP_SUMMARY`.
 The results adapter's configuration-cache reuse is tested for JVM and KMP JVM
 runs. Other target build plugins may have their own cache limitations.
+
+## Share KMP tests in gated mode
+
+In a `mutation-testing: gated-kmp` module, `commonTest` cannot name `MutFlow`.
+Mutation-test shared tests in place through a test-only `MutationScope` shim
+instead of copying them. Create it once per module, in the package of the
+shared tests that use it; each file also needs that package line:
+
+```kotlin
+// src/commonTest/kotlin/<package>/MutationScope.kt
+internal expect object MutationScope {
+    fun <T> underTest(block: () -> T): T
+
+    suspend fun <T> coUnderTest(block: suspend () -> T): T
+}
+
+// src/mutflowTest/kotlin/<package>/MutationScope.mutflow.kt, compiled only in gated runs
+internal actual typealias MutationScope = io.github.anschnapp.mutflow.MutFlow
+
+// src/jvmTest/kotlin/<package>/MutationScope.jvm.kt, only for an ordinary JVM target, and
+// src/<sourceSet>/kotlin/<package>/MutationScope.<sourceSet>.kt for the other targets
+internal actual object MutationScope {
+    actual fun <T> underTest(block: () -> T): T = block()
+
+    actual suspend fun <T> coUnderTest(block: suspend () -> T): T = block()
+}
+```
+
+- The gated block excludes `**/MutationScope.jvm.kt` from `jvmTest`, so gated
+  runs compile the typealias instead; keep that exact file name. If the block
+  lacks the exclude, rerun the toolkit's `install`.
+- Put one passthrough in each of the widest test source sets that together
+  cover every non-JVM target, such as `iosTest`, `appleTest`, or `nativeTest`
+  plus `androidHostTest` or `androidUnitTest`; never put one in `commonTest`.
+- `expect`/`actual` classes are Beta (KT-61573). Add `-Xexpect-actual-classes`
+  to the module's test compilations only when it treats warnings as errors.
+- Wrap calls in shared tests with `MutationScope.underTest`, and suspending
+  actions with `MutationScope.coUnderTest`; the coroutine rules above apply.
+- Until [anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)
+  is fixed, MutFlow does not mark a test class whose file calls only
+  `coUnderTest`; its tests fail with `No active MutFlow session on this thread`.
+  Mutation-test such a suite through a copy in `src/mutflowTest/kotlin` that
+  calls `MutFlow.coUnderTest` and is annotated with `@MutFlowTest` from
+  `io.github.anschnapp.mutflow.junit`; never add a placeholder `underTest` call.
+  Use copies as well when the project does not accept Beta `expect`/`actual`
+  classes.
+- After adding the shim, compile the module's test compilations without
+  `-Pmutflow` for every target the host can build; report the others as
+  unverified.
 
 ## Audit
 

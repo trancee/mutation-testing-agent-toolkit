@@ -14,6 +14,13 @@ applying it. An explicit Gradle property enables the plugin for a mutation
 run. Production targets are selected by fully qualified name, and wrapper
 tests live in a JVM-only source directory.
 
+Shared tests in `commonTest` call a test-only `MutationScope` shim instead of
+copies: a typealias to `MutFlow` in the gated JVM-only directory and a
+passthrough everywhere else. The gated block excludes the JVM passthrough from
+`jvmTest`. Copies remain for suites that call only `coUnderTest`, which MutFlow
+`1.10.0` does not mark
+([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)).
+
 ## Consequences
 
 Normal builds and publications do not acquire MutFlow dependencies. Gating does

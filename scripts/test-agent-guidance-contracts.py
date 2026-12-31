@@ -31,6 +31,12 @@ class GuidanceContractTest(unittest.TestCase):
             ("saboteur", "keeps the plugin gated and edits only the gated extension", "edit only the gated"),
             ("refactor specialist", "skips reviewed equivalent survivors", "Skip survivors classified as `equivalent`"),
             ("auditor", "distinguishes generated-test instrumentation from assertion gaps", "independent evidence"),
+            ("saboteur", "shares gated KMP tests through the MutationScope shim", "never put a"),
+            ("saboteur", "shares gated KMP tests through the MutationScope shim", "-Xexpect-actual-classes"),
+            ("saboteur", "shares gated KMP tests through the MutationScope shim", "placeholder"),
+            ("saboteur", "shares gated KMP tests through the MutationScope shim", "`@MutFlowTest` from"),
+            ("reviewer", "compiles ordinary test compilations after shim changes", "unverified"),
+            ("refactor specialist", "edits gated shared tests in place through MutationScope", "never import MutFlow"),
         )
         for role_name, contract_name, missing in cases:
             role = ROLES[role_name]
@@ -59,6 +65,16 @@ class GuidanceContractTest(unittest.TestCase):
             with self.subTest(path=path, change="stale rule"):
                 changed = dict(contents, **{path: contents[path] + "\nDispatcher hops can lose the session.\n"})
                 self.assertIn(f"{path}: repeats stale coroutine session guidance", validate(changed))
+
+    def test_mutation_scope_passthrough_name_is_pinned(self):
+        surfaces = CHECKER["MUTATION_SCOPE_SURFACES"]
+        validate = CHECKER["validate_mutation_scope"]
+        contents = {path: (ROOT / path).read_text(encoding="utf-8") for path in surfaces}
+        self.assertEqual(validate(contents), [])
+        for path in surfaces:
+            with self.subTest(path=path):
+                changed = dict(contents, **{path: contents[path].replace("MutationScope.jvm.kt", "MutationScope.kt")})
+                self.assertEqual(validate(changed), [f"{path}: missing MutationScope.jvm.kt shim name"])
 
     def test_stale_coroutine_guidance_is_rejected_in_profiles(self):
         stale = CHECKER["STALE_COROUTINE_GUIDANCE"]

@@ -636,6 +636,10 @@ GATED_COMMON_DEPENDENCIES='        // Keep MutFlow out of commonMain, commonTest
 GATED_HIERARCHY_TEMPLATE='        // MutFlow 1.10.0 adds dependsOn edges that turn off the implicit default hierarchy
         // (anschnapp/mutflow#56). Delete the next line if this module configures its own hierarchy.
         applyDefaultHierarchyTemplate()'
+GATED_JVM_TEST_EXCLUDE='        // The gated run compiles the MutationScope typealias from src/mutflowTest/kotlin instead.
+        sourceSets.matching { it.name == "jvmTest" }.configureEach {
+            kotlin.exclude("**/MutationScope.jvm.kt")
+        }'
 
 # Inserts $3 after the first line of $2 (the anchor) that follows the gated-kmp marker.
 insert_after_gated_anchor() {
@@ -674,6 +678,13 @@ upgrade_gated_block() {
         fi
         EDIT_NOTES+=("Applied the default Kotlin hierarchy template in the gated KMP block")
     fi
+    if ! contains_line "$__content" 'MutationScope.jvm.kt'; then
+        if ! insert_after_gated_anchor __content "$__content" "$GATED_KOTLIN_ANCHOR" "$GATED_JVM_TEST_EXCLUDE"; then
+            echo "Error: the gated-kmp block in '$build_file' was edited; exclude **/MutationScope.jvm.kt from jvmTest manually as described in docs/how-to/manual-setup.md. No files were changed." >&2
+            exit 1
+        fi
+        EDIT_NOTES+=("Excluded the MutationScope JVM passthrough from gated jvmTest compilations")
+    fi
     printf -v "$__target" '%s' "$__content"
 }
 
@@ -703,6 +714,7 @@ render_module_build() {
         // Add fully qualified production targets here.
     }
     '"$GATED_KOTLIN_ANCHOR"'
+'"$GATED_JVM_TEST_EXCLUDE"'
 '"$GATED_HIERARCHY_TEMPLATE"'
         if (targets.withType<org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget>().isEmpty()) {
             jvm()

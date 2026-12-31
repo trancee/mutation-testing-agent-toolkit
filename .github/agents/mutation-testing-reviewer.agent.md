@@ -42,8 +42,8 @@ The supported paths are plain JVM/JUnit 4 or JUnit 6 and KMP JVM mutation
 tasks. KMP uses DSL `maxMutationRuns` (10/30/unlimited), not annotations in
 common tests. The JUnit 4 runner is not the KMP JVM adapter.
 Before a KMP run, inspect the module's full target set and whether it uses
-`mutation-testing: gated-kmp`. Gated runs use `-Pmutflow` and JVM-only wrappers;
-normal builds do not apply MutFlow. Gated blocks set `commonDependencies = false`
+`mutation-testing: gated-kmp`. Gated runs use `-Pmutflow`, and shared tests use the
+`MutationScope` shim; normal builds do not apply MutFlow. Gated blocks set `commonDependencies = false`
 and apply Kotlin's default hierarchy template, so other targets still compile; a
 block without them predates that and needs `install` rerun. Directly applied MutFlow
 attaches dependencies to common source sets, and the validated MutFlow `1.10.0`
@@ -57,6 +57,13 @@ when execution gaps exist. Never trust old JSON after compilation failure.
    `mutation-testing-saboteur`, passing the requested test-class patterns and
    mode and selected module so it can apply the correct framework and budget.
    Wait for its summary before starting tests.
+   If the saboteur reports new `MutationScope` shim files, run one Gradle
+   invocation without `-Pmutflow` that compiles the selected module's ordinary
+   test compilations for every target this host can build, such as
+   `:module:compileTestKotlinJvm` and the iOS and Android host-test compile
+   tasks, without running tests. Report targets the host cannot build as
+   unverified, and stop with the compile failure instead of starting the
+   executor if a compilation fails.
 2. Use the test classes reported by the saboteur. If none are eligible, stop and
    report why. Delegate exactly one `mutation-testing-executor` to run the
    aggregate `mutationResults` task for the selected module and classes. Pass

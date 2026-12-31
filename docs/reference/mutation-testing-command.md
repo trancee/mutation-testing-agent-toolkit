@@ -101,7 +101,7 @@ The `setup` subcommand installs and configures the mutation-testing system.
 | Selected module build | Configures MutFlow and the results script. Gated KMP applies both only when opted in. JUnit 6 is the default; `--junit4` selects `mutflow-junit4` for plain JVM. |
 | `buildSrc/` | Installs generated copies of the typed mutation-results module and tracks their hashes for safe synchronization. |
 | Production sources | In direct mode the setup agent adds `@MutationTarget` and applicable suppressions. In gated KMP mode it configures FQN targets without editing common sources. The shell installer does not annotate source. |
-| Test sources | The agent wraps calls in `MutFlow.underTest`. Gated KMP uses wrappers in `src/mutflowTest/kotlin`; direct KMP common tests retain `kotlin.test`. With `--robolectric`, the managed runner wraps whole tests, without nested `underTest`. |
+| Test sources | The agent wraps calls in `MutFlow.underTest`. Gated KMP wraps shared tests through the [`MutationScope` shim](../how-to/manual-setup.md#share-tests-through-mutationscope); direct KMP common tests retain `kotlin.test`. With `--robolectric`, the managed runner wraps whole tests, without nested `underTest`. |
 
 For an executable setup walkthrough, see [Tutorial: Bootstrap mutation testing into an existing Kotlin project](../tutorials/bootstrap-existing-project.md).
 

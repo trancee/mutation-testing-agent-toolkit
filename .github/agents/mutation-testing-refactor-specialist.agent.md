@@ -33,6 +33,11 @@ mutations, credible zombie candidates, and over-mocked behavior.
   before the block returns, so no coroutine outlives `coUnderTest`. A
   `withTimeout` only bounds cooperative work; it cannot stop blocking or
   non-suspending spins. Prefer testing a non-suspending seam when appropriate.
+- In a `mutation-testing: gated-kmp` module, edit shared tests in place in
+  `commonTest` and wrap calls with `MutationScope.underTest` or
+  `MutationScope.coUnderTest`; never import MutFlow in common sources. Edit
+  copies under `src/mutflowTest/kotlin` only for suites that already use them,
+  such as coroutine-only files (anschnapp/mutflow#55).
 - For compatible plain JVM JUnit 4 tests, prefer `@MutFlowTest(wrapTestMethods = true)`
   with `MutFlowRunner` over wrapping each call; do not nest `underTest`.
   Preserve custom runners and existing whole-method wrappers.

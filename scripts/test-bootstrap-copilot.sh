@@ -415,7 +415,7 @@ grep -Fq 'gated-kmp predicate' "$tmp_root/gated-edited-legacy.log"
 cmp "$tmp_root/gated-edited-legacy" "$gated_root/build.gradle.kts"
 cp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
 
-# Blocks from installs before commonDependencies and the hierarchy template are upgraded in place.
+# Blocks from installs before commonDependencies, the hierarchy template, or the MutationScope exclude are upgraded in place.
 python3 - "$gated_root/build.gradle.kts" "$tmp_root" <<'PY'
 import sys
 from pathlib import Path
@@ -431,10 +431,24 @@ hierarchy_template = (
     "        // (anschnapp/mutflow#56). Delete the next line if this module configures its own hierarchy.\n"
     "        applyDefaultHierarchyTemplate()\n"
 )
-for snippet in (common_dependencies, hierarchy_template):
+jvm_test_exclude = (
+    "        // The gated run compiles the MutationScope typealias from src/mutflowTest/kotlin instead.\n"
+    "        sourceSets.matching { it.name == \"jvmTest\" }.configureEach {\n"
+    "            kotlin.exclude(\"**/MutationScope.jvm.kt\")\n"
+    "        }\n"
+)
+for snippet in (common_dependencies, hierarchy_template, jvm_test_exclude):
     assert installed.count(snippet) == 1, installed
-earlier = installed.replace(common_dependencies, "").replace(hierarchy_template, "")
+without_exclude = installed.replace(jvm_test_exclude, "")
+earlier = without_exclude.replace(common_dependencies, "").replace(hierarchy_template, "")
 (temporary / "gated-earlier-block").write_text(earlier)
+(temporary / "gated-without-exclude").write_text(without_exclude)
+(temporary / "gated-edited-kotlin-anchor").write_text(
+    without_exclude.replace(
+        "extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {",
+        "configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {",
+    )
+)
 (temporary / "gated-template-deleted").write_text(installed.replace("        applyDefaultHierarchyTemplate()\n", ""))
 (temporary / "gated-edited-block").write_text(
     earlier.replace("extensions.configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {", "configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {")
@@ -444,10 +458,20 @@ cp "$tmp_root/gated-earlier-block" "$gated_root/build.gradle.kts"
 "$bootstrap_command" install "$gated_root" --kmp --gated --print-snippet >"$tmp_root/gated-upgrade-preview.log" 2>&1
 grep -Fxq '+        commonDependencies.set(false)' "$tmp_root/gated-upgrade-preview.log"
 grep -Fxq '+        applyDefaultHierarchyTemplate()' "$tmp_root/gated-upgrade-preview.log"
+grep -Fxq '+            kotlin.exclude("**/MutationScope.jvm.kt")' "$tmp_root/gated-upgrade-preview.log"
 cmp "$tmp_root/gated-earlier-block" "$gated_root/build.gradle.kts"
 "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-upgrade.log" 2>&1
 grep -Fq 'Set commonDependencies = false in the gated KMP block' "$tmp_root/gated-upgrade.log"
 grep -Fq 'Applied the default Kotlin hierarchy template in the gated KMP block' "$tmp_root/gated-upgrade.log"
+grep -Fq 'Excluded the MutationScope JVM passthrough from gated jvmTest compilations' "$tmp_root/gated-upgrade.log"
+cmp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
+cp "$tmp_root/gated-without-exclude" "$gated_root/build.gradle.kts"
+"$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-exclude-upgrade.log" 2>&1
+grep -Fq 'Excluded the MutationScope JVM passthrough from gated jvmTest compilations' "$tmp_root/gated-exclude-upgrade.log"
+if grep -Fq 'Applied the default Kotlin hierarchy template' "$tmp_root/gated-exclude-upgrade.log"; then
+    echo "Expected the exclude upgrade to leave the existing hierarchy template alone." >&2
+    exit 1
+fi
 cmp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
 cp "$tmp_root/gated-template-deleted" "$gated_root/build.gradle.kts"
 "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-template-deleted.log" 2>&1
@@ -459,6 +483,13 @@ if "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-ed
 fi
 grep -Fq 'add commonDependencies.set(false) manually' "$tmp_root/gated-edited-block.log"
 cmp "$tmp_root/gated-edited-block" "$gated_root/build.gradle.kts"
+cp "$tmp_root/gated-edited-kotlin-anchor" "$gated_root/build.gradle.kts"
+if "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-edited-kotlin-anchor.log" 2>&1; then
+    echo "Expected an edited gated-kmp block without the MutationScope exclude to stop the installer." >&2
+    exit 1
+fi
+grep -Fq 'exclude **/MutationScope.jvm.kt from jvmTest manually' "$tmp_root/gated-edited-kotlin-anchor.log"
+cmp "$tmp_root/gated-edited-kotlin-anchor" "$gated_root/build.gradle.kts"
 cp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
 
 unknown_targets="$tmp_root/unknown-targets"

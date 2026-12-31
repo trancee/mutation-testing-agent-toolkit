@@ -81,8 +81,12 @@ test budget, accounting for virtual versus wall-clock time; the example value
 is not a universal budget. `coUnderTest` and `underTest` share one lock, so do
 not nest them, and do not call either inside JUnit 4 whole-method wrapping.
 
-For gated KMP, preserve common tests and place JVM-only wrappers under
-`src/mutflowTest/kotlin`; use the project's source sets and available dependencies.
+For gated KMP, wrap the suspending action in shared tests with
+`MutationScope.coUnderTest` from the
+[`MutationScope` shim](manual-setup.md#share-tests-through-mutationscope). A
+test file whose wrapped calls are all `coUnderTest` needs a copy under
+`src/mutflowTest/kotlin` instead, because MutFlow `1.10.0` does not mark it
+([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)).
 Keep dispatcher injection and test-scheduler ownership consistent with the
 original tests. Do not claim coverage for work that can outlive the block.
 
