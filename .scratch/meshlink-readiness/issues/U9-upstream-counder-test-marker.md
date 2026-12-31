@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: draft
+Status: filed
 Blocked by:
 ---
 
@@ -9,7 +9,7 @@ Blocked by:
 `anschnapp/mutflow`, bug issue. Title: "KMP: a commonTest class that only
 calls `coUnderTest` is not annotated on the jvm() target".
 
-## Issue body (draft)
+## Issue body (as filed)
 
 In a Kotlin Multiplatform project, a `commonTest` class whose file calls
 `MutFlow.coUnderTest {}` but never `MutFlow.underTest {}` fails on
@@ -49,11 +49,21 @@ kotlin {
 mutflow { targets = listOf("example.Calculator") }
 
 // src/commonMain/kotlin/example/Calculator.kt
+package example
+
 class Calculator {
     suspend fun isPositive(value: Int): Boolean = value > 0
 }
 
 // src/commonTest/kotlin/example/CalculatorTest.kt
+package example
+
+import io.github.anschnapp.mutflow.MutFlow
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
 class CalculatorTest {
     private val calculator = Calculator()
 
@@ -71,9 +81,13 @@ run pass: 4 mutations discovered, 4 killed.
 
 **Suggested fix.** Treat `coUnderTest` as a marker too (a set of marker
 names instead of one), with a `TestClassAnnotator` test for a
-`coUnderTest`-only file.
+`coUnderTest`-only file. I'm happy to send a PR if this direction works for
+you.
 
 ## Comments
 
 - 2026-12-31: drafted from ticket 31; reproduced on a clean project. Not
   filed; filing needs owner approval.
+- 2026-12-31: filed with owner approval as [anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55) after
+  checking `CONTRIBUTING.md`: bug report, no duplicates, fix left open for
+  discussion. Body unwrapped for GitHub; package lines and imports added.

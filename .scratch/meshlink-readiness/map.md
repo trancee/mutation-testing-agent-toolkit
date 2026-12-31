@@ -127,8 +127,8 @@ U1–U10 upstream drafts                                 independent; owner open
 | U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | wontfix (withdrawn): [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47) |
 | U7 | Upstream: Apple simulator artifacts (offer Mac CI) | upstream-proposal | deferred |
 | U8 | Upstream: deliver ABORT diagnostic before JVM exit | upstream-proposal | resolved in `1.8.0`: [anschnapp/mutflow#42](https://github.com/anschnapp/mutflow/issues/42) |
-| U9 | Upstream: annotate test classes that only call `coUnderTest` | upstream-proposal | draft |
-| U10 | Upstream: keep Kotlin's default hierarchy template | upstream-proposal | draft |
+| U9 | Upstream: annotate test classes that only call `coUnderTest` | upstream-proposal | filed, open: [anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55) |
+| U10 | Upstream: keep Kotlin's default hierarchy template | upstream-proposal | filed, open: [anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56) |
 
 ## Rules for implementers
 

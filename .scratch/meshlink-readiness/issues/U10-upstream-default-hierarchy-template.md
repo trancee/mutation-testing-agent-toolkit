@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: draft
+Status: filed
 Blocked by:
 ---
 
@@ -9,7 +9,7 @@ Blocked by:
 `anschnapp/mutflow`, bug issue. Title: "KMP: applying the plugin disables
 Kotlin's default hierarchy template (nativeMain, iosMain, ... drop out)".
 
-## Issue body (draft)
+## Issue body (as filed)
 
 Applying the mutflow plugin to a Kotlin Multiplatform project stops KGP from
 applying the default hierarchy template. Intermediate source sets such as
@@ -49,13 +49,19 @@ kotlin {
 mutflow { targets = listOf("example.Greeting") }
 
 // src/commonMain/kotlin/example/Greeting.kt
+package example
+
 expect fun platformName(): String
 class Greeting { fun greet(): String = "Hello, ${platformName()}" }
 
 // src/jvmMain/kotlin/example/Platform.jvm.kt
+package example
+
 actual fun platformName(): String = "JVM"
 
 // src/nativeMain/kotlin/example/Platform.native.kt
+package example
+
 actual fun platformName(): String = "Native"
 ```
 
@@ -69,13 +75,22 @@ declaration". Without the plugin it compiles. The same happens with
 block. The template then applies, and `compileKotlinLinuxX64` and
 `mutflowJvmTest` both pass.
 
-**Suggested fix.** Keep the template applied, for example by having the
-plugin call `applyDefaultHierarchyTemplate()` when the user hasn't configured
-a hierarchy, or by documenting the workaround in the KMP setup section. Add
-an intermediate source set to `example-native` as a regression test.
+**Possible fixes, open for discussion.** Since this would change what the
+plugin does to a user's source-set hierarchy, I'd like your view before any
+code:
+
+1. The plugin calls `applyDefaultHierarchyTemplate()` when the user hasn't
+   configured a hierarchy.
+2. Document the workaround in the KMP setup section.
+
+Either way, an intermediate source set in `example-native` would guard
+against regressions. I'm happy to send a PR for whichever you prefer.
 
 ## Comments
 
 - 2026-12-31: drafted from ticket 31; reproduced on a clean project (both the
   `linuxX64`/`nativeMain` and the gated `iosSimulatorArm64`/`iosMain` shapes),
   and the workaround checked on both. Not filed; filing needs owner approval.
+- 2026-12-31: filed with owner approval as [anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56) after
+  checking `CONTRIBUTING.md`: bug report, no duplicates, fix left open for
+  discussion. Body unwrapped for GitHub; package lines and imports added.

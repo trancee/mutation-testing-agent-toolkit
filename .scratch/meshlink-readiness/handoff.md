@@ -35,8 +35,8 @@
 >
 > - MutFlow `1.10.0` needs Kotlin 2.5. MeshLink is on `2.4.21`. On 2.5,
 >   `:meshlink` has 8 unused-return-value errors under `-Werror`.
-> - U9: a file that calls only `coUnderTest` is not annotated.
-> - U10: the plugin disables the default hierarchy template, so `iosMain`
+> - U9 ([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)): a file that calls only `coUnderTest` is not annotated.
+> - U10 ([anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56)): the plugin disables the default hierarchy template, so `iosMain`
 >   drops out unless `applyDefaultHierarchyTemplate()` is called.
 >
 > `buildSrc` and version-pin costs were not re-measured. They change with
