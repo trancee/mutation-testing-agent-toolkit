@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: filed
+Status: resolved
 Blocked by:
 ---
 
@@ -30,3 +30,4 @@ test name and the budget details.
 
 ## Comments
 - 2026-11-30: filed as [anschnapp/mutflow#42](https://github.com/anschnapp/mutflow/issues/42). The final body is self-contained and checked against `v1.7.1`.
+- 2026-12-31: resolved upstream in MutFlow `1.8.0` (ABORT line delivered before exit). `1.10.0` adds `<TestClass>.abort.json` in `ACCUMULATE` mode only; the toolkit does not read it (ticket 29).

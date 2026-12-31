@@ -18,8 +18,11 @@ MeshLink rejected mutflow and this toolkit on 2026-11-28
 The ADR lists the revisit triggers. Every ticket below removes one stated
 reason for that decision or makes it measurable.
 
-The toolkit tickets are done. **MeshLink put the install on hold on 2026-11-30:** the ADR 0022 triggers are still unmet. See the status note in [handoff.md](handoff.md). The handoff is the brief for the
-agent that installs the toolkit in MeshLink and closes the remaining test gaps.
+The toolkit tickets are done. **MeshLink put the install on hold on 2026-11-30**,
+when the ADR 0022 triggers were unmet. Since MutFlow `1.10.0` both triggers
+hold upstream, but the hold stands until MeshLink's owner re-evaluates; see the
+status note in [handoff.md](handoff.md). The handoff is the brief for the agent
+that installs the toolkit in MeshLink and closes the remaining test gaps.
 
 ## Evidence (read before starting any ticket)
 
@@ -103,14 +106,14 @@ U1–U8 upstream discussion drafts                       independent; owner open
 | 25 | `qualityBand` when the score is unavailable (from 12) | task | resolved |
 | 26 | Abort isolation guidance (from 12) | docs | resolved |
 | 27 | Recover outcomes finished before an abort (from 12 re-run) | bug | resolved |
-| U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | filed: [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43) |
-| U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | filed: [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48) |
-| U3 | Upstream: resume after a hang abort | upstream-proposal | filed: [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45) |
-| U4 | Upstream: exclusions in build config | upstream-proposal | filed: [anschnapp/mutflow#44](https://github.com/anschnapp/mutflow/issues/44) |
-| U5 | Upstream: Android KMP library host-test target | upstream-proposal | filed: [anschnapp/mutflow#46](https://github.com/anschnapp/mutflow/issues/46) |
-| U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | filed: [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47) |
+| U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | resolved in `1.9.0`: [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43) |
+| U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | resolved in `1.10.0`: [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48) |
+| U3 | Upstream: resume after a hang abort | upstream-proposal | wontfix (withdrawn): [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45) |
+| U4 | Upstream: exclusions in build config | upstream-proposal | resolved in `1.10.0`: [anschnapp/mutflow#44](https://github.com/anschnapp/mutflow/issues/44) |
+| U5 | Upstream: Android KMP library host-test target | upstream-proposal | filed, open: [anschnapp/mutflow#46](https://github.com/anschnapp/mutflow/issues/46) |
+| U6 | Upstream: `wrapTestMethods` on JUnit 6 and test-class include patterns | upstream-proposal | wontfix (withdrawn): [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47) |
 | U7 | Upstream: Apple simulator artifacts (offer Mac CI) | upstream-proposal | deferred |
-| U8 | Upstream: deliver ABORT diagnostic before JVM exit | upstream-proposal | filed: [anschnapp/mutflow#42](https://github.com/anschnapp/mutflow/issues/42) |
+| U8 | Upstream: deliver ABORT diagnostic before JVM exit | upstream-proposal | resolved in `1.8.0`: [anschnapp/mutflow#42](https://github.com/anschnapp/mutflow/issues/42) |
 
 ## Rules for implementers
 

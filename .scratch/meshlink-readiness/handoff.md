@@ -8,6 +8,25 @@
 > or annotations kept out of `commonMain` ([#43](https://github.com/anschnapp/mutflow/issues/43)).
 > On 2026-11-30 mutflow was still `1.7.1` and all three issues were unanswered.
 >
+> **Update 2026-12-31: both triggers now hold upstream; re-evaluation is
+> pending, not approved.** MutFlow `1.10.0` is the toolkit pin (toolkit #68).
+>
+> - **`suspend` support:** `MutFlow.coUnderTest {}` shipped in `1.10.0` (#48).
+>   The toolkit recommends it around only the suspending action (toolkit #69).
+> - **Annotations out of `commonMain`:** `mutflow { commonDependencies = false }`
+>   shipped in `1.9.0` (#43). Gated mode already names targets in the build file
+>   instead of `@MutationTarget`, and the `1.10.0` `mutflow { ignore; falsePositive }`
+>   DSL (#44) replaces production `// mutflow:ignore` comments for single
+>   mutations.
+> - **Android host-test mutation (#46):** still open; not needed, because the
+>   trigger accepts either branch.
+>
+> Triggers met do not answer the review findings below. A re-evaluation must
+> first show whether `commonTest` suites can call `underTest`/`coUnderTest`
+> without wrapped `jvmTest` copies, and measure `buildSrc` and version-pin
+> costs on current MeshLink `main`. Only MeshLink's owner can lift the hold
+> and amend ADR 0022.
+>
 > Review findings, checked against MeshLink `main` `88eb82d8`:
 >
 > - **The survivors come from stale copies.** `Reassembly.kt:88` (8192→8193)
@@ -29,6 +48,9 @@
 > was deleted. Before any future attempt, start from MeshLink `main` and
 > answer three things: how mutation tests avoid copying suites, how to avoid
 > `buildSrc`, and how mutflow fits the version catalog.
+>
+> The sections below describe that deleted prototype. They are kept as history;
+> update them before reusing any step.
 
 ## Goal
 
@@ -206,8 +228,9 @@ What the survivors suggest about missing tests:
 - Apply the same node-closing `finally` to the original
   `meshlink-testing` `MeshLinkLifecycleTest`. Its nodes are never closed,
   which does no harm without mutations.
-- Upstream mutflow proposals U1–U8 are drafted in the toolkit repo under
-  `.scratch/meshlink-readiness/issues/U*.md`. The user files them.
+- Upstream mutflow proposals U1–U8 live in the toolkit repo under
+  `.scratch/meshlink-readiness/issues/U*.md`. All but U7 were filed; see the
+  map for their upstream status.
 
 ## Definition of done
 

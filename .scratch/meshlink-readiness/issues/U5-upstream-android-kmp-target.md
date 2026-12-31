@@ -50,3 +50,4 @@ MeshLink worked around this with a separate gated `jvm()`-only aggregate module 
   --configuration androidHostTestRuntimeClasspath --dependency mutflow-runtime` after
   `./bootstrap.sh install <copy> --kmp --module :core`.
 - 2026-11-30: filed as [anschnapp/mutflow#46](https://github.com/anschnapp/mutflow/issues/46). The final body is self-contained and checked against `v1.7.1`.
+- 2026-12-31: still open upstream. No longer blocks MeshLink's ADR 0022 triggers, which now hold through #43; revisit only if the JVM-only mutation target proves insufficient.

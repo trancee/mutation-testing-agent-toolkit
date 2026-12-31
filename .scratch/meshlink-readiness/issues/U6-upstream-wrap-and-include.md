@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: filed
+Status: wontfix
 Blocked by:
 ---
 
@@ -29,3 +29,4 @@ Blocked by:
 
 ## Comments
 - 2026-11-30: filed as [anschnapp/mutflow#47](https://github.com/anschnapp/mutflow/issues/47). The final body is self-contained and checked against `v1.7.1`.
+- 2026-12-03: withdrawn by us and closed upstream. Wrapping whole tests weakens mutflow's action-only guarantee; dedicated tests wrap only the action.
