@@ -46,7 +46,8 @@ Owners can [review equivalent survivors](docs/how-to/review-equivalent-mutants.m
 without adding mutation markers to production code.
 Mixed-target KMP projects and projects with unknown targets default to gated
 mode; use `--kmp --gated` to select it explicitly. Gated mutation runs use
-`-Pmutflow` and JVM-only wrappers, leaving ordinary builds free of MutFlow.
+`-Pmutflow` and share `commonTest` suites through a test-only `MutationScope`
+shim, leaving ordinary builds free of MutFlow.
 If Kotlin is supplied by an included build convention plugin, use
 `--kotlin-version 2.5.0` or preview the exact edits with `--print-snippet`.
 Plain JVM modules whose Kotlin comes from a convention plugin need

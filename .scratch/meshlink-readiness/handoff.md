@@ -36,11 +36,55 @@
 > - MutFlow `1.10.0` needs Kotlin 2.5. MeshLink is on `2.4.21`. On 2.5,
 >   `:meshlink` has 8 unused-return-value errors under `-Werror`.
 > - U9 ([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)): a file that calls only `coUnderTest` is not annotated.
+>   Worked around since toolkit #74: shared tests run through the
+>   `MutationScope` shim, and a coroutine-only `mutflowTest` copy carries an
+>   explicit `@MutFlowTest`. Still open upstream.
 > - U10 ([anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56)): the plugin disables the default hierarchy template, so `iosMain`
 >   drops out unless `applyDefaultHierarchyTemplate()` is called.
+>   Worked around since toolkit #73: the gated block calls it. Still open
+>   upstream.
 >
-> `buildSrc` and version-pin costs were not re-measured. They change with
-> tickets 32 and 33.
+> **Re-measurement 2026-12-31 (ticket 35): only the Kotlin 2.5 move still
+> blocks MeshLink.** Before installing, the measurement bumped `kotlin` to
+> `2.5.0` and `skie` to `0.10.17` in `gradle/libs.versions.toml`, on a
+> throwaway detached worktree of MeshLink `main` `ea9e61ee`. The toolkit was
+> then installed from toolkit `main` `a0fe669` with
+> `bootstrap.sh install <path> --kmp --gated --module :meshlink-core`. The
+> results, and the three questions below:
+>
+> - **Copying suites:** answered. `commonTest` suites call `MutationScope`,
+>   which is `MutFlow` in `mutflowTest` and a passthrough elsewhere, so no
+>   wrapped copies drift (ticket 33, toolkit #74). The 2026-12-31 experiment
+>   ran `ReassemblyTest` this way.
+> - **Tracked changes:** 39 lines in 3 files, not counting the Kotlin bump:
+>   - `AGENTS.md` +2;
+>   - root `build.gradle.kts` +2;
+>   - `meshlink-core/build.gradle.kts` +33, the gated block.
+>
+>   `settings.gradle.kts` is untouched, because no aggregate module is needed.
+> - **Added files:** about 7,000 lines:
+>   - `buildSrc/` 2,717;
+>   - `.mutation-testing/` 3,313;
+>   - `.omp/` 500;
+>   - `.github/` 462.
+>
+>   That is close to the earlier 7,400 estimate.
+> - **`buildSrc`:** still required and still beside MeshLink's `build-logic`
+>   convention. Open question.
+> - **Build time:** no longer a cost. After the one-time `buildSrc` compile,
+>   `./gradlew help` takes about 3.4–3.8 s cold and 0.7 s warm with the
+>   toolkit installed, against about 3.3–4.0 s cold and 0.7 s warm without it.
+>   `-Pmutflow help` takes 13.7 s the first time, while the configuration
+>   cache is populated, then about 3.5–3.7 s cold and 0.7 s warm. The earlier
+>   15.6 s most likely included the `buildSrc` compile.
+> - **Version pins:** the root build still pins
+>   `kotlin("multiplatform") version "2.5.0"` and
+>   `id("io.github.anschnapp.mutflow") version "1.10.0"` outside the version
+>   catalog. Open question.
+> - **Spelling gate:** `typos` still fails on `Recognises` in
+>   `buildSrc/.../MutationResultsParser.kt:52`.
+>
+> Only MeshLink's owner can lift the hold and amend ADR 0022.
 >
 > Review findings, checked against MeshLink `main` `88eb82d8`:
 >

@@ -160,7 +160,7 @@ Gradle report.
 | Java | 26 (validated baseline). Kotlin 2.5.0 supports this bytecode target. |
 | Gradle | `9.9.3` (repository test baseline). Kotlin `2.5.0` lists `9.8.1` as the latest fully supported version. See the [compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html#check-for-compatibility). |
 | Kotlin | 2.5.0 (validated baseline with MutFlow 1.10.0). |
-| Kotlin Multiplatform | Uses dedicated `mutflow<Target>Test` JVM tasks. Gated runs use `-Pmutflow`, FQN targets, and JVM-only wrappers; unsupported target dependencies can still produce diagnostics. |
+| Kotlin Multiplatform | Uses dedicated `mutflow<Target>Test` JVM tasks. Gated runs use `-Pmutflow`, FQN targets, and `commonTest` suites shared through the `MutationScope` shim, or `mutflowTest` copies; unsupported target dependencies can still produce diagnostics. |
 | Robolectric | A preconfigured JVM companion with JUnit 4, one SDK variant per test method and the installed runner. See [the companion guide](../how-to/robolectric-jvm-companion.md). |
 | Unsupported toolkit adapters | Native, Android, and JS. Upstream support does not imply a toolkit adapter. |
 | Bootstrap module support | Supports standard `gradle/libs.versions.toml` Kotlin plugin aliases and default module directories. Custom catalogs or `projectDir` mappings require manual setup. |

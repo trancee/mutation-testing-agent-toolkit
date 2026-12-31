@@ -49,7 +49,7 @@ object MutationResultsParser {
     }
 
     /**
-     * Recognises a session whose worker JVM ended during a mutation run without a captured ABORT line.
+     * Recognizes a session whose worker JVM ended during a mutation run without a captured ABORT line.
      * MutFlow prints the ABORT line and exits at once, so Gradle can lose that last output event; the
      * session then stops after its final `Activated mutation:` line, before the class summary that
      * every completed session prints. Only complete per-class logs may use this; JUnit XML output is
