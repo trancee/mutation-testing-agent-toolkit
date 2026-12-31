@@ -33,7 +33,7 @@ invocation, even when they still exist after an early configuration failure.
 | Bootstrap rejects compiler or plugin layout | Explicit Kotlin pin, module type, catalog aliases | Use the compatible pair and [manual setup](manual-setup.md); do not bypass the preflight |
 | Bootstrap cannot add an entry to `gradle/libs.versions.toml` | The named catalog entry, version key or alias | Align it with the supported version or rename the clashing alias; see [version catalog pins](manual-setup.md#version-catalog-pins) |
 | Plugin cannot resolve | Existing `pluginManagement.repositories` | Include Maven Central; bootstrap leaves an existing plugin-management block unchanged |
-| Bootstrap rejects `buildSrc` or differing Copilot files | User-owned conventions or installed customizations | Follow [upgrade/merge instructions](manual-setup.md#upgrade-an-existing-installation), preserving unrelated files |
+| Bootstrap rejects differing Copilot or toolkit files | Installed customizations | Follow [upgrade/merge instructions](manual-setup.md#upgrade-an-existing-installation), preserving unrelated files |
 | No tests match the filter | Fully qualified class name and selected task | Correct `mutationTest.includes`; remove method-only filtering for complete sessions |
 | KMP runs ordinary `jvmTest` only | Applied results script, mutflow enabled, JVM target | Invoke `mutationResults`; it must select `mutflow<Target>Test` |
 | Common tests fail to compile | JUnit imports or `@MutFlowTest` in common sources | Use `kotlin.test`; follow [KMP setup](manual-setup.md#configure-kmp-jvm-projects) |

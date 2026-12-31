@@ -32,36 +32,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6.5.0
         with:
           gradle-version: '9.9.3'
-      - name: Set up Kotlin test harness
+      - name: Test the typed results included build
         run: |
-          mkdir -p /tmp/ci-test/src/main/kotlin/ch/trancee/mutation
-          mkdir -p /tmp/ci-test/src/test/kotlin/ch/trancee/mutation
-          cp .mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/*.kt /tmp/ci-test/src/main/kotlin/ch/trancee/mutation/
-          cp .mutation-testing/mutation-results-src/test/kotlin/ch/trancee/mutation/*.kt /tmp/ci-test/src/test/kotlin/ch/trancee/mutation/
-      - name: Write build.gradle.kts (standalone, non-kotlin-dsl)
-        run: |
-          cat > /tmp/ci-test/build.gradle.kts << 'EOF'
-          plugins {
-              kotlin("jvm") version "2.5.0"
-              kotlin("plugin.serialization") version "2.5.0"
-          }
-          repositories { mavenCentral() }
-          dependencies {
-              implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-              testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")
-              testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
-              testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
-          }
-          kotlin { jvmToolchain(26) }
-          tasks.test { useJUnitPlatform() }
-          EOF
-      - name: Write settings.gradle.kts
-        run: echo "rootProject.name = \"mutation-toolkit-ci-test\"" > /tmp/ci-test/settings.gradle.kts
-      - name: Run tests
-        run: |
-          cd /tmp/ci-test
           for i in 1 2 3; do
-            if gradle test --console=plain --no-daemon; then
+            if gradle -p .mutation-testing/mutation-results-src test --console=plain --no-daemon; then
               exit 0
             fi
             echo "Gradle attempt $i failed."
@@ -93,7 +67,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results
-          path: /tmp/ci-test/build/test-results/
+          path: .mutation-testing/mutation-results-src/build/test-results/
 
   lint:
     name: Markdown / YAML lint

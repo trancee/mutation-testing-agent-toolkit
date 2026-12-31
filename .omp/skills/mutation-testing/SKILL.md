@@ -36,10 +36,9 @@ Runs a mutation-testing analysis on a Kotlin (JVM-first) project using mutflow a
 sets up the system in the selected project or Gradle module:
 
 1. **Shared toolkit payload**: guide, Gradle results script, canonical typed sources, and manifest installed under `project-path/.mutation-testing/`; OMP agents and skills remain under `.omp/`
-2. **`settings.gradle.kts`**: `pluginManagement` block added with `mavenCentral()` + `gradlePluginPortal()`
+2. **`settings.gradle.kts`**: `pluginManagement` block added with `mavenCentral()` + `gradlePluginPortal()`, plus `includeBuild(".mutation-testing/mutation-results-src")` for the typed `MutationResults` module
 3. **Selected module `build.gradle.kts`**: mutflow plugin, results script, and framework-specific wiring; `--junit4` installs the JUnit 4 runner for plain JVM, while the default and KMP JVM use JUnit 6
-4. **`buildSrc/` generated**: typed `MutationResults` module copied from `.mutation-testing/mutation-results-src/` with Kotlin JVM and serialization plugins
-5. **`test-saboteur`** (via `task`) targets business logic, applies the per-class mode budget, and wraps applicable calls in `MutFlow.underTest { }`; in gated KMP mode it uses FQNs and wraps shared tests with the `MutationScope` shim instead of importing MutFlow in common sources
+4. **`test-saboteur`** (via `task`) targets business logic, applies the per-class mode budget, and wraps applicable calls in `MutFlow.underTest { }`; in gated KMP mode it uses FQNs and wraps shared tests with the `MutationScope` shim instead of importing MutFlow in common sources
 
 Setup and update use the root command in the toolkit checkout. For example,
 run `"/absolute/toolkit/bootstrap.sh" install "/absolute/target"` for an

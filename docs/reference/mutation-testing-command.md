@@ -97,9 +97,9 @@ The `setup` subcommand installs and configures the mutation-testing system.
 | `.omp/` | Installs OMP-native agents and skills only. Their native discovery paths stay unchanged. |
 | `AGENTS.md` | Adds the current toolkit discovery pointer while preserving project policy. Symlinked destinations stop setup. |
 | `.github/` | Installs the Copilot skill and five custom agent profiles. Manifest-backed updates preserve local edits and report conflicts. |
-| `settings.gradle.kts` | Adds plugin repositories through `pluginManagement` when a Kotlin settings file is used. |
+| `settings.gradle.kts` | Adds plugin repositories through `pluginManagement` and includes the typed results build. A Groovy `settings.gradle` receives only the include. |
 | Selected module build | Configures MutFlow and the results script. Gated KMP applies both only when opted in. JUnit 6 is the default; `--junit4` selects `mutflow-junit4` for plain JVM. |
-| `buildSrc/` | Installs generated copies of the typed mutation-results module and tracks their hashes for safe synchronization. |
+| `buildSrc/` | Not created or edited. `update` retires generated copies left by older installations. |
 | Production sources | In direct mode the setup agent adds `@MutationTarget` and applicable suppressions. In gated KMP mode it configures FQN targets without editing common sources. The shell installer does not annotate source. |
 | Test sources | The agent wraps calls in `MutFlow.underTest`. Gated KMP wraps shared tests through the [`MutationScope` shim](../how-to/manual-setup.md#share-tests-through-mutationscope); direct KMP common tests retain `kotlin.test`. With `--robolectric`, the managed runner wraps whole tests, without nested `underTest`. |
 

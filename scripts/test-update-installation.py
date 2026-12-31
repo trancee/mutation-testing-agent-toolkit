@@ -26,6 +26,8 @@ class InstallManagerTest(unittest.TestCase):
         self.source = self.root / "toolkit"
         self.target = self.root / "target"
         self.target.mkdir()
+        self.settings = self.write(self.target, "settings.gradle.kts",
+                                   'rootProject.name = "target"\n\n' + MANAGER.RESULTS_INCLUDE + "\n")
         self.write_source("1")
 
     def write(self, base, relative, content):
@@ -74,16 +76,36 @@ class InstallManagerTest(unittest.TestCase):
         self.assertEqual(0, status, output)
         return output
 
-    def test_clean_update_syncs_canonical_sources_to_build_src(self):
+    def install_legacy_build_src(self):
+        self.install_initial()
+        legacy = {
+            "buildSrc/build.gradle.kts": "// build-1\n",
+            "buildSrc/src/main/kotlin/ch/trancee/mutation/Results.kt": "// source-1\n",
+            "buildSrc/src/test/kotlin/ch/trancee/mutation/ResultsTest.kt": "// test-1\n",
+        }
+        manifest_path = self.target / MANAGER.MANIFEST_PATH
+        manifest = json.loads(manifest_path.read_text())
+        for relative, content in legacy.items():
+            self.write(self.target, relative, content)
+            manifest["managedFiles"][relative] = MANAGER.InstallManager.digest(content.encode())
+        self.write(self.target, "buildSrc/build/classes/Results.class", "compiled\n")
+        self.write(self.target, "buildSrc/.gradle/9.9.4/fileHashes.bin", "cache\n")
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        return legacy
+
+    def managed_files(self):
+        return json.loads((self.target / MANAGER.MANIFEST_PATH).read_text())["managedFiles"]
+
+    def test_clean_update_syncs_canonical_sources_without_build_src(self):
         self.install_initial()
         self.write_source("2")
         status, output = self.run_manager()
         self.assertEqual(0, status, output)
         self.assertEqual("guide-2\n", (self.target / ".mutation-testing/AGENT-USAGE.md").read_text())
-        self.assertEqual("// source-2\n", (self.target / "buildSrc/src/main/kotlin/ch/trancee/mutation/Results.kt").read_text())
-        self.assertEqual("// test-2\n", (self.target / "buildSrc/src/test/kotlin/ch/trancee/mutation/ResultsTest.kt").read_text())
+        self.assertEqual("// source-2\n", (self.target / ".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Results.kt").read_text())
+        self.assertFalse((self.target / "buildSrc").exists())
         manifest = json.loads((self.target / ".mutation-testing/manifest.json").read_text())
-        self.assertIn("buildSrc/src/main/kotlin/ch/trancee/mutation/Results.kt", manifest["managedFiles"])
+        self.assertFalse(any(relative.startswith("buildSrc/") for relative in manifest["managedFiles"]))
         self.assertEqual(64, len(manifest["managedFiles"][".mutation-testing/AGENT-USAGE.md"]))
         self.assertIn("UPDATE .mutation-testing/AGENT-USAGE.md", output)
 
@@ -101,22 +123,113 @@ class InstallManagerTest(unittest.TestCase):
         self.assertEqual(guide_before, guide.read_bytes())
         self.assertEqual(manifest_before, manifest.read_bytes())
 
-    def test_canonical_source_conflict_blocks_generated_copy_until_canonical_is_approved(self):
-        self.install_initial()
-        canonical = self.target / ".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Results.kt"
-        generated = self.target / "buildSrc/src/main/kotlin/ch/trancee/mutation/Results.kt"
-        canonical.write_text("local canonical edit\n")
-        self.write_source("2")
-        original_generated = generated.read_bytes()
-        status, output = self.run_manager(force_paths=["buildSrc/src/main/kotlin/ch/trancee/mutation/Results.kt"])
-        self.assertEqual(2, status, output)
-        self.assertIn("canonical source .mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Results.kt has a local conflict", output)
-        self.assertEqual("local canonical edit\n", canonical.read_text())
-        self.assertEqual(original_generated, generated.read_bytes())
-        status, output = self.run_manager(force_paths=[".mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/Results.kt"])
+    def test_update_removes_unmodified_legacy_build_src_with_gradle_outputs(self):
+        legacy = self.install_legacy_build_src()
+        status, output = self.run_manager()
         self.assertEqual(0, status, output)
-        self.assertEqual("// source-2\n", canonical.read_text())
-        self.assertEqual(canonical.read_bytes(), generated.read_bytes())
+        for relative in legacy:
+            self.assertIn("REMOVE {} (retired)".format(relative), output)
+            self.assertNotIn(relative, self.managed_files())
+        self.assertIn("REMOVE buildSrc/ (no files remain besides Gradle outputs)", output)
+        self.assertFalse((self.target / "buildSrc").exists())
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        self.assertNotIn("REMOVE", output)
+
+    def test_dry_run_reports_legacy_build_src_removal_without_writing(self):
+        legacy = self.install_legacy_build_src()
+        manifest_before = (self.target / MANAGER.MANIFEST_PATH).read_bytes()
+        status, output = self.run_manager(dry_run=True)
+        self.assertEqual(0, status, output)
+        self.assertIn("REMOVE buildSrc/build.gradle.kts (retired)", output)
+        for relative in legacy:
+            self.assertTrue((self.target / relative).exists())
+        self.assertEqual(manifest_before, (self.target / MANAGER.MANIFEST_PATH).read_bytes())
+
+    def test_modified_legacy_build_src_file_is_preserved_until_forced(self):
+        legacy = self.install_legacy_build_src()
+        modified = "buildSrc/src/main/kotlin/ch/trancee/mutation/Results.kt"
+        (self.target / modified).write_text("local edit\n")
+        status, output = self.run_manager()
+        self.assertEqual(2, status, output)
+        self.assertIn("CONFLICT {}: retired file diverged".format(modified), output)
+        self.assertEqual("local edit\n", (self.target / modified).read_text())
+        self.assertIn(modified, self.managed_files())
+        self.assertFalse((self.target / "buildSrc/build.gradle.kts").exists())
+        self.assertTrue((self.target / "buildSrc/build/classes/Results.class").exists())
+
+        status, output = self.run_manager(force_paths=[modified])
+        self.assertEqual(0, status, output)
+        self.assertIn("FORCE REMOVE {} (retired)".format(modified), output)
+        self.assertFalse((self.target / "buildSrc").exists())
+        self.assertFalse(any(relative in self.managed_files() for relative in legacy))
+
+    def test_user_owned_build_src_files_are_kept(self):
+        legacy = self.install_legacy_build_src()
+        user_file = self.write(self.target, "buildSrc/src/main/kotlin/Conventions.kt", "// user\n")
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        for relative in legacy:
+            self.assertFalse((self.target / relative).exists())
+        self.assertEqual("// user\n", user_file.read_text())
+        self.assertTrue((self.target / "buildSrc/build/classes/Results.class").exists())
+        self.assertFalse((self.target / "buildSrc/src/test").exists())
+        self.assertNotIn("REMOVE buildSrc/ ", output)
+
+    def test_legacy_build_src_is_kept_while_results_script_conflicts(self):
+        legacy = self.install_legacy_build_src()
+        (self.target / MANAGER.RESULTS_SCRIPT).write_text("// local script edit\n")
+        self.write_source("2")
+        status, output = self.run_manager()
+        self.assertEqual(2, status, output)
+        self.assertIn("retired file was kept because {} was not updated".format(MANAGER.RESULTS_SCRIPT), output)
+        for relative in legacy:
+            self.assertTrue((self.target / relative).exists())
+            self.assertIn(relative, self.managed_files())
+
+    def test_update_adds_results_include_to_older_settings(self):
+        self.install_initial()
+        self.settings.write_text('rootProject.name = "target"')
+        status, output = self.run_manager(dry_run=True)
+        self.assertEqual(0, status, output)
+        self.assertIn("UPDATE settings.gradle.kts (include the typed results build)", output)
+        self.assertIn("+" + MANAGER.RESULTS_INCLUDE, output)
+        self.assertEqual('rootProject.name = "target"', self.settings.read_text())
+
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        self.assertEqual('rootProject.name = "target"\n\n' + MANAGER.RESULTS_INCLUDE + "\n", self.settings.read_text())
+        self.assertNotIn("settings.gradle.kts", self.managed_files())
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        self.assertNotIn("UPDATE settings.gradle.kts", output)
+
+    def test_update_adds_results_include_to_groovy_settings(self):
+        self.install_initial()
+        self.settings.unlink()
+        groovy = self.write(self.target, "settings.gradle", "rootProject.name = 'target'\n")
+        status, output = self.run_manager()
+        self.assertEqual(0, status, output)
+        self.assertEqual("rootProject.name = 'target'\n\n" + MANAGER.RESULTS_INCLUDE + "\n", groovy.read_text())
+        self.assertFalse(self.settings.exists())
+
+    def test_missing_settings_is_reported_without_creating_one(self):
+        self.install_initial()
+        self.settings.unlink()
+        status, output = self.run_manager()
+        self.assertEqual(2, status, output)
+        self.assertIn("CONFLICT settings.gradle.kts: no root settings file", output)
+        self.assertFalse(self.settings.exists())
+
+    def test_install_leaves_settings_to_the_bootstrap_script(self):
+        self.settings.write_text('rootProject.name = "target"\n')
+        self.install_initial()
+        self.assertEqual('rootProject.name = "target"\n', self.settings.read_text())
+
+    def test_force_rejects_build_src_paths_the_manifest_never_owned(self):
+        self.install_initial()
+        with self.assertRaises(MANAGER.ManagerError):
+            self.run_manager(force_paths=["buildSrc/build.gradle.kts"])
 
     def test_absent_manifest_is_rejected_without_writing(self):
         marker = self.write(self.target, "keep.txt", "user data\n")
@@ -128,7 +241,7 @@ class InstallManagerTest(unittest.TestCase):
         self.assertIn("Missing .mutation-testing/manifest.json", errors.getvalue())
         self.assertIn("No files were changed", errors.getvalue())
         self.assertEqual(original, marker.read_bytes())
-        self.assertEqual([marker], list(self.target.iterdir()))
+        self.assertEqual([marker, self.settings], sorted(self.target.iterdir()))
         self.assertFalse((self.target / ".mutation-testing").exists())
         public_update = subprocess.run(
             [str(ROOT / "bootstrap.sh"), "update", str(self.target), "--dry-run"],
@@ -138,7 +251,7 @@ class InstallManagerTest(unittest.TestCase):
         self.assertIn("Missing .mutation-testing/manifest.json", public_update.stderr)
         self.assertIn("No files were changed", public_update.stderr)
         self.assertEqual(original, marker.read_bytes())
-        self.assertEqual([marker], list(self.target.iterdir()))
+        self.assertEqual([marker, self.settings], sorted(self.target.iterdir()))
 
     def test_managed_local_edit_is_preserved_and_force_is_per_file(self):
         self.install_initial()
@@ -219,13 +332,6 @@ class InstallManagerTest(unittest.TestCase):
         self.assertEqual(original_manifest, manifest.read_bytes())
         self.assertEqual("custom auditor\n", conflict.read_text())
         self.assertEqual("val schemaVersion: Int = 2\n", (self.target / MANAGER.RESULTS_MODEL).read_text())
-
-        (self.target / MANAGER.RESULTS_MODEL).write_text("val schemaVersion: Int = 3\n")
-        status, output = self.run_manager()
-        self.assertEqual(2, status, output)
-        self.assertIn("Schema migration blocked by conflicts; no files were changed", output)
-        self.assertEqual(original_guide, guide.read_bytes())
-        (self.target / MANAGER.RESULTS_MODEL).write_text("val schemaVersion: Int = 2\n")
 
         status, output = self.run_manager(force_paths=[".github/agents/mutation-testing-auditor.agent.md"])
         self.assertEqual(0, status, output)

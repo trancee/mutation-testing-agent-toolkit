@@ -114,6 +114,9 @@ It qualifies tests as `testClass::displayName` and sets the score to null when
 execution gaps exist. Existing `io.omp.mutation` installations need a
 coordinated source and consumer migration.
 
+The module is built from `.mutation-testing/mutation-results-src/` as a Gradle
+included build, not a generated `buildSrc`.
+
 ## References
 
 - [mutflow](https://github.com/anschnapp/mutflow)
@@ -121,4 +124,5 @@ coordinated source and consumer migration.
 - [ADR-002: Agent structure and orchestration](docs/adr/0002-agent-structure-and-orchestration-model.md)
 - [ADR-003: Native GitHub Copilot CLI adapter](docs/adr/0003-copilot-cli-adapter.md)
 - [ADR-006: Reviewed equivalent mutants and schema 3](docs/adr/0006-reviewed-equivalent-mutants.md)
+- [ADR-009: Typed results module as an included build](docs/adr/0009-typed-results-included-build.md)
 - `.scratch/omp-mutation-testing/map.md`, the Wayfinder map

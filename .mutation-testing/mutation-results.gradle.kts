@@ -25,6 +25,16 @@ import org.gradle.api.tasks.testing.TestOutputEvent
 import org.gradle.api.tasks.testing.TestOutputListener
 import org.gradle.api.tasks.testing.TestResult
 
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        // Substituted by includeBuild(".mutation-testing/mutation-results-src") in the root settings.
+        classpath("ch.trancee.mutation:mutation-testing-results")
+    }
+}
+
 val includesProperty = providers.gradleProperty("mutationTest.includes").orNull
 val mutationTestIncludes = includesProperty?.split(',')?.map(String::trim).orEmpty()
 require(includesProperty == null || mutationTestIncludes.all { it.isNotEmpty() }) {

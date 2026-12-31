@@ -23,7 +23,7 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
 - `--mode deep` runs all available mutations per selected class and includes detailed killer data.
 - `--auto-approve` permits applying proposed test refactors; it never permits deleting
   zombie tests or redundant groups without explicit user approval.
-- `setup` invokes the toolkit checkout root command, `bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]`, and changes Gradle files, `.mutation-testing/`, `buildSrc/`, and both native client adapters.
+- `setup` invokes the toolkit checkout root command, `bootstrap.sh install [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]`, and changes Gradle files, `.mutation-testing/`, and both native client adapters.
   Run it only when the user explicitly asks for setup.
 - `--kmp` is setup-only; this toolkit validates the KMP JVM mutation task.
   The `bootstrap.sh install` command supports a conventional `gradle/libs.versions.toml` Kotlin

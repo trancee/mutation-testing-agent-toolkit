@@ -547,11 +547,14 @@ class DecisionTest {
         preserved.mkdir()
         shutil.copy(kmp / "build.gradle.kts", preserved / "build.gradle.kts")
         write(preserved, "buildSrc/build.gradle.kts", "// user-owned convention build\n")
-        original = (preserved / "build.gradle.kts").read_bytes()
-        run([bootstrap_command, "install", str(preserved), "--kmp"], success=False)
-        assert (preserved / "build.gradle.kts").read_bytes() == original
-        assert not (preserved / ".omp").exists()
+        run([bootstrap_command, "install", str(preserved), "--kmp"])
         assert (preserved / "buildSrc/build.gradle.kts").read_text() == "// user-owned convention build\n"
+        assert [path.relative_to(preserved).as_posix() for path in (preserved / "buildSrc").rglob("*")] == [
+            "buildSrc/build.gradle.kts"
+        ]
+        assert 'includeBuild(".mutation-testing/mutation-results-src")' in (
+            preserved / "settings.gradle.kts"
+        ).read_text().splitlines()
         with build_file.open("a") as build:
             build.write("""
 afterEvaluate {

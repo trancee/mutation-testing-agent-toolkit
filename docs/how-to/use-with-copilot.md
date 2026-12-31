@@ -94,8 +94,8 @@ To configure a new target project, explicitly request:
 /mutation-testing setup [project-path] [--kmp] [--gated] [--junit4] [--robolectric] [--module :path]
 ```
 
-Setup changes Gradle files, `.mutation-testing/`, generated `buildSrc/`, and
-both native client adapters in `.omp/` and `.github/`. If setup adds
+Setup changes Gradle files, `.mutation-testing/`, and both native client
+adapters in `.omp/` and `.github/`. If setup adds
 the skill while Copilot CLI is already running, reload skills with
 `/skills reload` or start a new CLI session.
 

@@ -36,7 +36,7 @@ aggregated sources need to compile on the JVM.
 | `mutation/build.gradle.kts`, after the end marker | User. Preserved on reruns. Holds the gated MutFlow block, `targets`, and other customizations. |
 | `mutation/src/mutflowTest/kotlin/` | User. JVM-only wrapper tests. |
 | `settings.gradle.kts`, the `aggregate-include` block | Generator. Includes `:mutation` only when `mutflow` is empty or `true`, or `mutationTest.enabled` is `true` (case-insensitive); `-Pmutflow=false` leaves it out. Rerunning the command rewrites the block, including older `isPresent` gates. |
-| Root `build.gradle.kts`, `.mutation-testing/`, `buildSrc/`, client adapters | Gated installer, as for `bootstrap.sh install --kmp --gated --module :mutation`. |
+| Root `build.gradle.kts`, `.mutation-testing/`, the settings results include, client adapters | Gated installer, as for `bootstrap.sh install --kmp --gated --module :mutation`. |
 
 ## Behavior
 

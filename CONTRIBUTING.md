@@ -19,12 +19,11 @@ adapters and their native skills or profiles current when a shared contract
 changes.
 
 The canonical typed results sources live in
-`.mutation-testing/mutation-results-src/`. The sample contains generated copies
-under `sample/buildSrc/`. After changing the canonical sources, regenerate the
-sample copies from the repository root:
+`.mutation-testing/mutation-results-src/`, a standalone Gradle build that the
+sample and installed projects include through `includeBuild`. Test it directly:
 
 ```bash
-./bootstrap.sh install sample
+gradle -p .mutation-testing/mutation-results-src test
 ```
 
 Keep the `mutation-results.json` field names, types, and meanings stable.

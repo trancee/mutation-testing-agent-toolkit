@@ -35,8 +35,9 @@ the current layout, not as an implicit migration.
 
 The manifest records a format version, source revision, source working-tree
 state, and a SHA-256 hash for each toolkit-managed target file. Managed targets
-include the neutral payload, both native client adapters, and generated results
-files under `buildSrc/`.
+include the neutral payload and both native client adapters. Manifests from
+older installations may also list generated results copies under `buildSrc/`;
+the updater retires those as described below.
 
 If a file still matches its last installed hash, the updater can replace it with
 the current source. If it differs, is missing, is a symlink, or has an
@@ -60,10 +61,21 @@ symlink and does not approve deletion of unrelated files. Do not use it as a
 blanket overwrite switch. A dry run with the same force options previews those
 exact writes without changing the target.
 
-The updater synchronizes canonical typed sources under
-`.mutation-testing/mutation-results-src/` to generated `buildSrc/` files. If a
-canonical source conflicts, the corresponding generated copy is not refreshed.
-The updater does not rewrite Gradle build wiring or validate a mutation report.
+The typed results module under `.mutation-testing/mutation-results-src/` is
+a Gradle included build. When the results script is current, the updater:
+
+- removes generated `buildSrc/` copies that still match their recorded hashes,
+  and deletes `buildSrc/` when only Gradle outputs (`build/`, `.gradle/`,
+  `.kotlin/`) remain;
+- reports edited copies as conflicts and keeps them until you approve each
+  removal with `--force <path>`; unowned files in `buildSrc/` are never removed;
+- appends `includeBuild(".mutation-testing/mutation-results-src")` to the root
+  `settings.gradle.kts`, or `settings.gradle`, when it is missing. A missing,
+  symlinked, or non-UTF-8 settings file is a conflict.
+
+If the results script conflicts, `buildSrc/` and the settings stay unchanged.
+The updater does not otherwise rewrite Gradle build wiring or validate a
+mutation report.
 For older `io.omp.mutation` namespace installations, follow the separate
 [manual upgrade guide](manual-setup.md#upgrade-an-existing-installation); this
 results-contract migration is distinct from file updates.

@@ -117,7 +117,7 @@ Copy these shared assets from the toolkit checkout into your project root:
 
 - `.mutation-testing/AGENT-USAGE.md`, the client-neutral installed agent guide
 - `.mutation-testing/mutation-results.gradle.kts`
-- `.mutation-testing/mutation-results-src/`, the typed module source copied to `buildSrc/`
+- `.mutation-testing/mutation-results-src/`, the typed results module, built as a Gradle included build
 
 The root installer creates `.mutation-testing/manifest.json`. Do not copy or
 edit that metadata file by hand. A manual installation without a manifest
@@ -157,6 +157,17 @@ pluginManagement {
 
 mutflow is published to Maven Central only, not the Gradle Plugin Portal. `mavenCentral()` is required.
 
+In the same file, include the typed results build after the `plugins` or
+`dependencyResolutionManagement` blocks:
+
+```kotlin
+includeBuild(".mutation-testing/mutation-results-src")
+```
+
+For Groovy `settings.gradle`, use `includeBuild '.mutation-testing/mutation-results-src'`.
+The include is unconditional; Gradle compiles the results build only when the
+results script resolves it.
+
 ## Add the mutflow plugin
 
 Edit `build.gradle.kts` to apply the plugin:
@@ -176,29 +187,24 @@ Apply the custom Gradle task that captures mutation results:
 apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))
 ```
 
-## Set up the typed results module (buildSrc)
+## Typed results module
 
-The mutation-results task delegates to `ch.trancee.mutation` in `buildSrc/`.
-For a new `buildSrc`, copy the source and build template:
+The mutation-results task delegates to `ch.trancee.mutation` classes built from
+`.mutation-testing/mutation-results-src/`. That directory is a standalone
+Gradle build named `mutation-testing-results`, with group
+`ch.trancee.mutation`. The results script adds it to its own `buildscript`
+classpath, and the settings `includeBuild` substitutes the local build for
+that coordinate, so no version or publication is needed.
 
-```bash
-mkdir -p buildSrc/src/main/kotlin/ch/trancee/mutation
-mkdir -p buildSrc/src/test/kotlin/ch/trancee/mutation
-cp .mutation-testing/mutation-results-src/main/kotlin/ch/trancee/mutation/*.kt buildSrc/src/main/kotlin/ch/trancee/mutation/
-cp .mutation-testing/mutation-results-src/test/kotlin/ch/trancee/mutation/*.kt buildSrc/src/test/kotlin/ch/trancee/mutation/
-cp .mutation-testing/mutation-results-src/build.gradle.kts buildSrc/build.gradle.kts
-```
-
-The template applies Kotlin JVM and serialization plugins, not `kotlin-dsl`.
-For an existing `buildSrc`, merge its dependencies and source files. Do not
-overwrite the build. The toolkit validates MutFlow `1.10.0` with Kotlin
+The build applies Kotlin JVM and serialization plugins, not `kotlin-dsl`.
+The toolkit does not create or edit `buildSrc/`; an existing user-owned
+`buildSrc` stays independent. The toolkit validates MutFlow `1.10.0` with Kotlin
 `2.5.0`; keep the compiler pinned to this tested version unless you update
 and revalidate the pair. The setup command resolves direct Kotlin
 plugin pins and aliases in the default `gradle/libs.versions.toml` catalog,
 including version references, and adds its own pins there as described in
 [version catalog pins](#version-catalog-pins). Custom catalog names, nonstandard plugin blocks,
-custom `projectDir` mappings, and user-owned `buildSrc` builds require manual
-setup.
+and custom `projectDir` mappings require manual setup.
 
 ## Add test dependencies
 
@@ -397,7 +403,7 @@ publications, generate a separate aggregate module instead:
 ## Configure KMP JVM projects
 
 For KMP, replace the plain JVM plugin and test-dependency instructions above
-with this module build (keep the shared results module in `buildSrc`):
+with this module build (keep the settings include for the typed results build):
 
 ```kotlin
 plugins {
@@ -448,24 +454,25 @@ module directory mapping, install from the build root and select the module:
 ./gradlew -Pmutflow :module:mutationResults
 ```
 
-The toolkit files and `buildSrc` are installed at the root. Only the selected
+The toolkit files and the settings include are installed at the root. Only the selected
 module build file receives the gated mutflow and results wiring when the
 target set is mixed or unknown. For a recognized JVM-only module, omit
 `-Pmutflow` unless you requested `--gated`.
 
-The gate keeps MutFlow out of ordinary builds, but not `buildSrc`: Gradle
-compiles and loads it for every build. Published artifacts are unaffected.
+The gate keeps MutFlow and the typed results build out of ordinary builds.
+Gradle reads the included build's settings, but compiles it only when an
+opted-in run applies the results script. Published artifacts are unaffected.
 Measured on `fixtures/kmp-convention` (Gradle 9.9.3, macOS arm64, warm daemon,
-`help` task):
+`help` task, `-Pfixture.android=false`, median of five runs):
 
 | Build | Without install | With gated install |
 |-------|-----------------|--------------------|
-| First build of a fresh checkout (compiles `buildSrc`) | 9.7 s | 12.6 s |
-| Later builds, configuration cache off | 2.8 s | 3.8–3.9 s |
-| Later builds, configuration cache reused | 1.6 s | 1.6 s |
+| First build of a fresh checkout | 6.5 s | 7.2 s |
+| Later builds, configuration cache off | 1.2 s | 1.3 s |
+| Later builds, configuration cache reused | 0.7 s | 1.0 s |
 
-Changing `buildSrc`, for example by updating the toolkit, invalidates the
-configuration cache and rebuilds dependent build scripts once.
+Before the included build, the toolkit generated a `buildSrc` that Gradle
+compiled for every build, and edits to it invalidated every build script.
 
 ## Verify setup
 
@@ -501,37 +508,44 @@ git -C "/absolute/toolkit" pull --ff-only
 The updater requires a valid `.mutation-testing/manifest.json`. If it is absent
 or invalid, the updater stops before writing. It does not adopt an untracked
 installation. The manifest records the source revision and SHA-256 hashes for
-managed toolkit files, including generated `buildSrc` copies. Files matching
+managed toolkit files. Files matching
 their last installed hash can be updated. Local edits, missing managed files,
 symlinks, and incompatible file types are preserved and reported. After
 reviewing a specific diff, approve only that exact project-relative file with a
 repeated `--force <path>` option. Do not use `--force` as a blanket merge
 strategy.
 
-The dry run previews creates, updates, conflicts, and diffs. If a canonical
-results source conflicts, its generated `buildSrc` copy is not refreshed. The
-updater does not rewrite Gradle build wiring or change dependency pins. The
+The dry run previews creates, updates, removals, conflicts, and diffs.
+Installations from before the included build carry generated copies under
+`buildSrc/`. When the results script is current, the updater removes those
+copies if they still match their recorded hashes, and deletes `buildSrc/` when
+only Gradle outputs remain. Edited copies are preserved and reported as
+conflicts until you approve each removal with `--force <path>`. The updater
+also appends `includeBuild(".mutation-testing/mutation-results-src")` to the
+root `settings.gradle.kts` or `settings.gradle` when it is missing; a missing
+settings file is a conflict. It does not otherwise rewrite Gradle build wiring
+or change dependency pins. The
 results module may migrate the report schema; update external consumers and
 CI gates together. OMP-native agents and skills remain under
 `.omp/agents/` and `.omp/skills/`.
 
 For older `io.omp.mutation` namespace installations, namespace changes are not a
-path-only migration. Manually compare the `buildSrc` sources and tests, preserve
+path-only migration. Manually compare the legacy sources and tests, preserve
 unrelated convention code, update imports and the results script together, and
 validate schema 3 consumers. Never delete legacy code merely to clear an
 installer conflict. See the
 [results contract](../reference/mutation-results-format.md).
 
-After updating, inspect the selected module build, verify `buildSrc` source
-parity, and run the configured `mutationResults` task. Compilation or discovery
+After updating, inspect the selected module build and settings include, and
+run the configured `mutationResults` task. Compilation or discovery
 failure invalidates retained JSON. Use current JUnit XML and reports as
 described in the [results contract](../reference/mutation-results-format.md).
 
 ## Configure a multi-module project
 
 The root `bootstrap.sh install` command can configure one conventional Gradle
-module at a time with `--module :path`. Keep the shared typed module in root
-`buildSrc`. Module-local results go under the selected module's build
+module at a time with `--module :path`. The typed results build is included
+once from the root settings. Module-local results go under the selected module's build
 directory:
 
 ```bash
