@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: resolved
 Blocked by:
 ---
 
@@ -35,3 +35,5 @@ the wrapped tests never reach.
 - Arrange code outside `underTestSuspend` is not mutated: a mutant only reachable from setup is reported "not reached", not killed.
 
 ## Comments
+- 2026-11-30: filed as [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48). The final body is self-contained and checked against `v1.7.1`.
+- 2026-12-31: resolved upstream in MutFlow `1.10.0` as `MutFlow.coUnderTest {}`, with our abandoned-session fix `de505aa`. The toolkit adopted it in #69 (ticket 28): wrap only the suspending action inside `runTest`.

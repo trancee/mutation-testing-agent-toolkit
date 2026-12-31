@@ -1,6 +1,6 @@
 ---
 Type: upstream-proposal
-Status: ready-for-human
+Status: wontfix
 Blocked by:
 ---
 
@@ -33,3 +33,5 @@ Alternative for the maintainer: `forkEvery`-style process-per-mutation mode. Sim
 - A class with 3 mutations where mutation 2 spins ignoring interrupts: the final summary shows 1 and 3 tested and 2 as timed out (aborted), and the build result follows `verificationMode`.
 
 ## Comments
+- 2026-11-30: filed as [anschnapp/mutflow#45](https://github.com/anschnapp/mutflow/issues/45). The final body is self-contained and checked against `v1.7.1`.
+- 2026-12-03: closed upstream as won't do at our request. Closing scope-owning objects and giving `runTest` an explicit timeout turns the hang into a kill, and #42 makes the ABORT line reliable.
