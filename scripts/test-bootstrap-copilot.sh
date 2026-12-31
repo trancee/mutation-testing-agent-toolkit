@@ -349,6 +349,168 @@ cp "$convention_project/build.gradle.kts" "$tmp_root/convention-installed-root"
 cmp "$tmp_root/convention-installed-core" "$convention_project/core/build.gradle.kts"
 cmp "$tmp_root/convention-installed-root" "$convention_project/build.gradle.kts"
 
+# A root catalog shared with build-logic receives the MutFlow and Kotlin plugin pins.
+write_catalog_convention_project() {
+  local project="$1"
+  mkdir -p "$project/core" "$project/build-logic" "$project/gradle"
+  cat > "$project/settings.gradle.kts" <<'EOF'
+pluginManagement {
+    includeBuild("build-logic")
+    repositories { gradlePluginPortal(); mavenCentral() }
+}
+rootProject.name = "catalog-convention"
+include(":core")
+EOF
+  cat > "$project/build-logic/settings.gradle.kts" <<'EOF'
+dependencyResolutionManagement {
+    versionCatalogs {
+        create("libs") { from(files("../gradle/libs.versions.toml")) }
+    }
+}
+EOF
+  cat > "$project/build.gradle.kts" <<'EOF'
+plugins {
+    id("fixture.root")
+}
+EOF
+  cat > "$project/core/build.gradle.kts" <<'EOF'
+plugins {
+    id("fixture.kmp-library")
+}
+EOF
+}
+catalog_convention="$tmp_root/catalog-convention"
+write_catalog_convention_project "$catalog_convention"
+cat > "$catalog_convention/gradle/libs.versions.toml" <<'EOF'
+# Shared with build-logic.
+[versions]
+kotlin = "2.5.0" # compiler
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+[plugins]
+cucumber = { id = "fixture.cucumber", version = "1.0.0" }
+EOF
+preview_then_install "$catalog_convention" catalog-convention --kmp --module :core
+cat > "$tmp_root/catalog-convention-expected.toml" <<'EOF'
+# Shared with build-logic.
+[versions]
+kotlin = "2.5.0" # compiler
+mutflow = "1.10.0"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+[plugins]
+cucumber = { id = "fixture.cucumber", version = "1.0.0" }
+mutflow = { id = "io.github.anschnapp.mutflow", version.ref = "mutflow" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+EOF
+cmp "$tmp_root/catalog-convention-expected.toml" "$catalog_convention/gradle/libs.versions.toml"
+cat > "$tmp_root/catalog-convention-expected-root" <<'EOF'
+plugins {
+    alias(libs.plugins.kotlin.multiplatform) apply false
+    alias(libs.plugins.mutflow) apply false
+    id("fixture.root")
+}
+EOF
+cmp "$tmp_root/catalog-convention-expected-root" "$catalog_convention/build.gradle.kts"
+grep -Fq 'Added MutFlow entries to gradle/libs.versions.toml' "$tmp_root/catalog-convention-install.log"
+cp "$catalog_convention/core/build.gradle.kts" "$tmp_root/catalog-convention-installed-core"
+"$bootstrap_command" install "$catalog_convention" --kmp --module :core \
+    >"$tmp_root/catalog-convention-reinstall.log" 2>&1
+cmp "$tmp_root/catalog-convention-expected.toml" "$catalog_convention/gradle/libs.versions.toml"
+cmp "$tmp_root/catalog-convention-expected-root" "$catalog_convention/build.gradle.kts"
+cmp "$tmp_root/catalog-convention-installed-core" "$catalog_convention/core/build.gradle.kts"
+
+catalog_reuse="$tmp_root/catalog-reuse"
+write_catalog_convention_project "$catalog_reuse"
+cat > "$catalog_reuse/gradle/libs.versions.toml" <<'EOF'
+[versions]
+kotlin = "2.5.0"
+
+[plugins]
+mutation = { id = "io.github.anschnapp.mutflow", version = "1.10.0" }
+kmp = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+EOF
+cp "$catalog_reuse/gradle/libs.versions.toml" "$tmp_root/catalog-reuse.toml"
+preview_then_install "$catalog_reuse" catalog-reuse --kmp --module :core
+cmp "$tmp_root/catalog-reuse.toml" "$catalog_reuse/gradle/libs.versions.toml"
+grep -Fxq '    alias(libs.plugins.mutation) apply false' "$catalog_reuse/build.gradle.kts"
+grep -Fxq '    alias(libs.plugins.kmp) apply false' "$catalog_reuse/build.gradle.kts"
+
+for conflict in 'mutflow = "1.9.0"' 'kotlin = "2.4.21"'; do
+  catalog_conflict="$tmp_root/catalog-conflict"
+  rm -rf "$catalog_conflict"
+  write_catalog_convention_project "$catalog_conflict"
+  printf '%s\n' '[versions]' "$conflict" > "$catalog_conflict/gradle/libs.versions.toml"
+  # The included-build catalog resolves Kotlin, so pass the override to reach the catalog edit.
+  expect_refusal "$catalog_conflict" catalog-conflict --kmp --module :core --kotlin-version 2.5.0
+  grep -Fq "Unsupported version catalog: catalog version '${conflict%% *}'" "$tmp_root/catalog-conflict.log"
+  grep -Fq 'to gradle/libs.versions.toml; use manual setup. No files were changed.' "$tmp_root/catalog-conflict.log"
+done
+
+custom_catalogs="$tmp_root/custom-catalogs"
+write_catalog_convention_project "$custom_catalogs"
+printf '%s\n' '[versions]' 'kotlin = "2.5.0"' > "$custom_catalogs/gradle/libs.versions.toml"
+cat >> "$custom_catalogs/settings.gradle.kts" <<'EOF'
+dependencyResolutionManagement {
+    versionCatalogs { create("tools") { from(files("gradle/tools.versions.toml")) } }
+}
+EOF
+cp "$custom_catalogs/gradle/libs.versions.toml" "$tmp_root/custom-catalogs.toml"
+preview_then_install "$custom_catalogs" custom-catalogs --kmp --module :core
+cmp "$tmp_root/custom-catalogs.toml" "$custom_catalogs/gradle/libs.versions.toml"
+grep -Fq 'id("io.github.anschnapp.mutflow") version "1.10.0" apply false' "$custom_catalogs/build.gradle.kts"
+
+catalog_junit4="$tmp_root/catalog-junit4"
+mkdir -p "$catalog_junit4/gradle"
+cat > "$catalog_junit4/build.gradle.kts" <<'EOF'
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+}
+
+dependencies {
+    testImplementation(libs.junit)
+}
+EOF
+cat > "$catalog_junit4/gradle/libs.versions.toml" <<'EOF'
+[versions]
+kotlin = "2.5.0"
+
+[libraries]
+junit = "junit:junit:4.13.2"
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+EOF
+preview_then_install "$catalog_junit4" catalog-junit4 --junit4
+cat > "$tmp_root/catalog-junit4-expected.toml" <<'EOF'
+[versions]
+kotlin = "2.5.0"
+mutflow = "1.10.0"
+
+[libraries]
+junit = "junit:junit:4.13.2"
+mutflow-junit4 = { module = "io.github.anschnapp.mutflow:mutflow-junit4", version.ref = "mutflow" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+mutflow = { id = "io.github.anschnapp.mutflow", version.ref = "mutflow" }
+EOF
+cmp "$tmp_root/catalog-junit4-expected.toml" "$catalog_junit4/gradle/libs.versions.toml"
+grep -Fxq '    alias(libs.plugins.mutflow)' "$catalog_junit4/build.gradle.kts"
+grep -Fxq '    testImplementation(libs.mutflow.junit4)' "$catalog_junit4/build.gradle.kts"
+if grep -Fq '1.10.0' "$catalog_junit4/build.gradle.kts"; then
+    echo "Catalog install wrote a literal MutFlow version into the module." >&2
+    exit 1
+fi
+cp "$catalog_junit4/build.gradle.kts" "$tmp_root/catalog-junit4-installed"
+"$bootstrap_command" install "$catalog_junit4" --junit4 >"$tmp_root/catalog-junit4-reinstall.log" 2>&1
+cmp "$tmp_root/catalog-junit4-installed" "$catalog_junit4/build.gradle.kts"
+cmp "$tmp_root/catalog-junit4-expected.toml" "$catalog_junit4/gradle/libs.versions.toml"
+
 if "$bootstrap_command" install "$tmp_root/project" --gated >"$tmp_root/invalid-gated.log" 2>&1; then
     echo "Expected --gated without --kmp to fail." >&2
     exit 1
