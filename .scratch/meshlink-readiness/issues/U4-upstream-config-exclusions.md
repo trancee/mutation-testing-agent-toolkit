@@ -29,3 +29,4 @@ Libraries that keep test metadata out of production code (MeshLink) cannot recor
 
 ## Comments
 - 2026-11-30: filed as [anschnapp/mutflow#44](https://github.com/anschnapp/mutflow/issues/44). The final body is self-contained and checked against `v1.7.1`.
+- 2026-12-27: implemented in [anschnapp/mutflow#51](https://github.com/anschnapp/mutflow/pull/51). In review the maintainer dropped the `File.kt:line` form, because a stale line entry silently hides whatever mutations then sit on that line. Only mutation names remain, for example `(Reassembly.kt:94) > → >1`. A bare `File.kt:line` is reported as malformed, and whole lines stay excludable through `// mutflow:ignore`. Fixed in `01b969e`; CI green; waiting for the merge. MeshLink entries must use names; the toolkit's equivalent-mutation entries already do (`EquivalentMutations.kt:101`).

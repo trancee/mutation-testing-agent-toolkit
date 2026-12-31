@@ -1,5 +1,35 @@
 # Handoff: mutation testing in MeshLink with the Mutation Testing Agent Toolkit
 
+> **Status: on hold (MeshLink owner decision, 2026-11-30).** MeshLink keeps
+> [ADR 0022](https://github.com/trancee/MeshLink/blob/main/docs/adr/0022-no-mutation-testing-tool.md).
+> Do not install the toolkit until its revisit triggers hold upstream: a
+> `suspend`-capable `underTest` ([anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48)),
+> and either Android KMP host-test mutation ([#46](https://github.com/anschnapp/mutflow/issues/46))
+> or annotations kept out of `commonMain` ([#43](https://github.com/anschnapp/mutflow/issues/43)).
+> On 2026-11-30 mutflow was still `1.7.1` and all three issues were unanswered.
+>
+> Review findings, checked against MeshLink `main` `88eb82d8`:
+>
+> - **The survivors come from stale copies.** `Reassembly.kt:88` (8192→8193)
+>   is killed by `meshlink-core/.../ReassemblyTest.kt:109` (ticket 83), but
+>   `ReassemblyMutationTest.kt` was copied before that test existed.
+>   `RadioRegistryMutationTest` calls `release(port, Any())`. The real holder
+>   test is `meshlink/.../RadioRegistryTest.kt:20`. Wrapped copies drift from
+>   the suites they copy, which is the duplication cost ADR 0022 names.
+> - **Size:** the install adds about 7,400 lines: `buildSrc` 2,717,
+>   `.mutation-testing/` 3,265, and the adapters about 900.
+> - **Build time:** `buildSrc` sits beside MeshLink's `build-logic` convention.
+>   `./gradlew help` takes 15.6 s against 3.9 s on `main`.
+> - **Version pins:** the root `build.gradle.kts` pins `kotlin("multiplatform")`
+>   and mutflow outside the version catalog and the dependency register.
+> - **Spelling gate:** `typos` fails on `Recognises`.
+> - **Platform:** the aggregate `mutation` module is macOS arm64 only.
+>
+> The worktree `MeshLink-mutflow-toolkit` (branch `prototype/mutflow-toolkit`)
+> was deleted. Before any future attempt, start from MeshLink `main` and
+> answer three things: how mutation tests avoid copying suites, how to avoid
+> `buildSrc`, and how mutflow fits the version catalog.
+
 ## Goal
 
 Land mutation testing in MeshLink with the toolkit at
