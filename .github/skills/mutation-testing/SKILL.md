@@ -50,7 +50,9 @@ OMP's `task`, `hub`, or `tasks[]` interfaces.
   JVM. When MutFlow is applied, its common-source-set dependencies may not
   resolve for every target. In the validated MutFlow `1.10.0` baseline, artifacts publish
   JVM, `linuxX64`, and `mingwX64`, but not iOS or Android Native variants;
-  a gated JVM run may still emit resolution diagnostics. The toolkit
+  gated blocks set `commonDependencies = false` and apply Kotlin's default
+  hierarchy template, so other targets still compile during `-Pmutflow` runs;
+  rerun `install` to upgrade a gated block from an earlier install. The toolkit
   does not prune unsupported targets or provide Native, Android, and JS
   execution adapters.
 - Plain JVM/JUnit 4 test classes use `@RunWith(MutFlowRunner::class)` from

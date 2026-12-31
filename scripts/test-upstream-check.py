@@ -222,6 +222,7 @@ dependencies { implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:
             "- Support the Gradle configuration cache.": ["configuration cache"],
             "- Verify Robolectric sandbox runners.": ["robolectric"],
             "- Mutate suspending functions.": ["suspend"],
+            "- Keep the default Kotlin hierarchy template applied.": ["hierarchy"],
         }
         changes = CHECKER.capability_changes("## [1.8.0]\n" + "\n".join(expected) + "\n", ["1.8.0"])
         self.assertEqual(expected, {excerpt: matches for _, matches, excerpt in changes})

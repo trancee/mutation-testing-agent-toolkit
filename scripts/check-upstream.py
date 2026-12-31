@@ -77,10 +77,16 @@ WATCHED_CAPABILITIES = {
     "robolectric": r"\brobolectric",
     "exclude": r"\b(?:exclud\w*|exclusion\w*)\b",
     "wrapTestMethods": r"\bwrapTestMethods\b",
+    "hierarchy": r"\bhierarch\w*",
 }
 # Historical discussions relevant to the toolkit; future proposal issues can
 # be added here after they are actually filed upstream.
-WATCHED_ISSUES = {22: "JUnit 4 and Robolectric", 23: "hung-test budget"}
+WATCHED_ISSUES = {
+    22: "JUnit 4 and Robolectric",
+    23: "hung-test budget",
+    55: "coUnderTest-only test classes",
+    56: "default hierarchy template",
+}
 
 
 def version_key(version: str) -> tuple[int, ...]:

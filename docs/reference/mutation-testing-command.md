@@ -176,9 +176,10 @@ gradle mutationResults '-PmutationTest.includes=example.OrderTest,example.PriceT
 ```
 
 For a selected subproject, use its qualified task, such as
-`gradle :module:mutationResults`. Gated KMP runs add `-Pmutflow`; unsupported
-target variants can still produce resolution diagnostics. See
-[troubleshooting](../how-to/troubleshoot-mutation-testing.md#diagnose-by-symptom).
+`gradle :module:mutationResults`. Gated KMP runs add `-Pmutflow`; the generated
+block keeps MutFlow off the other targets, so they still compile. See
+[troubleshooting](../how-to/troubleshoot-mutation-testing.md#diagnose-by-symptom)
+for gated blocks from earlier installs.
 
 Use the project's `./gradlew` instead of `gradle` when a wrapper is present.
 `mutationTest.includes` accepts nonempty comma-separated Gradle test patterns,

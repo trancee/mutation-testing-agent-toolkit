@@ -251,10 +251,28 @@ val mutationTestingEnabled =
             .getOrElse(false)
 ```
 
-The ordinary build does not apply MutFlow. During a gated run MutFlow `1.10.0`
-still adds common dependencies without iOS or Android Native variants. JVM
-results can be produced while Kotlin reports resolution diagnostics; platform
-tasks may fail. Do not treat the JVM run as platform validation.
+The ordinary build does not apply MutFlow. In a gated run, the generated block
+sets `commonDependencies.set(false)`, so MutFlow adds its runtime only to JVM
+test source sets and leaves `commonMain`, `commonTest`, and iOS and Android
+dependency resolution unchanged. The block also calls
+`applyDefaultHierarchyTemplate()`: MutFlow `1.10.0` adds `dependsOn` edges that
+turn off Kotlin's implicit default hierarchy, which would drop intermediate
+source sets such as `iosMain` and `nativeMain`
+([anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56)). With
+both settings, the module's other targets still compile with `-Pmutflow`.
+Mutation tests still run on the JVM only, so a gated run does not validate
+other targets' tests.
+
+If the module configures its own hierarchy with `applyHierarchyTemplate` or
+explicit `dependsOn` edges, delete the `applyDefaultHierarchyTemplate()` line.
+Keep the comment above it: while that comment remains, reinstalling does not
+add the call back.
+
+Blocks from earlier installs lack these settings. Rerun the same
+`bootstrap.sh install` command to add them to an unedited block. If you edited
+the block, the installer stops; add `commonDependencies.set(false)` inside
+`MutflowExtension` and `applyDefaultHierarchyTemplate()` inside
+`KotlinMultiplatformExtension` by hand.
 
 When a module has no JVM target and adding `jvm()` would change its
 publications, generate a separate aggregate module instead:

@@ -117,7 +117,7 @@ U1–U10 upstream drafts                                 independent; owner open
 | 29 | Read MutFlow's `abort.json` | task | wontfix |
 | 30 | Accumulated suite-wide gate | task | needs-triage |
 | 31 | MeshLink re-evaluation on MutFlow `1.10.0` | research | resolved |
-| 32 | Gated KMP: `commonDependencies = false` and hierarchy template (from 31) | task | needs-triage |
+| 32 | Gated KMP: `commonDependencies = false` and hierarchy template (from 31) | task | resolved |
 | 33 | Shared-test mutation shim instead of `mutflowTest` copies (from 31) | task | needs-triage |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | resolved in `1.9.0`: [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43) |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | resolved in `1.10.0`: [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48) |

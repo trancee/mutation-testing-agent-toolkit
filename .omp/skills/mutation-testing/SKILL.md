@@ -78,7 +78,9 @@ Key mutflow constraints that affect orchestration:
   generated JUnit 6 integration. When applied, MutFlow adds common-source-set
   dependencies. In the validated MutFlow `1.10.0` baseline,
   artifacts publish JVM, `linuxX64`, and `mingwX64`, but not iOS or Android
-  Native variants; a gated JVM run can still emit resolution diagnostics.
+  Native variants. Gated blocks set `commonDependencies = false` and apply
+  Kotlin's default hierarchy template, so other targets still compile during
+  `-Pmutflow` runs; rerun `install` to upgrade a gated block from an earlier install.
   The toolkit does not prune unsupported targets or provide
   Native, Android, and JS execution adapters.
 - Test-only mutation compilation — production artifacts stay free of mutation code

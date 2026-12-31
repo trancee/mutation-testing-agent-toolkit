@@ -415,6 +415,52 @@ grep -Fq 'gated-kmp predicate' "$tmp_root/gated-edited-legacy.log"
 cmp "$tmp_root/gated-edited-legacy" "$gated_root/build.gradle.kts"
 cp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
 
+# Blocks from installs before commonDependencies and the hierarchy template are upgraded in place.
+python3 - "$gated_root/build.gradle.kts" "$tmp_root" <<'PY'
+import sys
+from pathlib import Path
+
+build_file, temporary = Path(sys.argv[1]), Path(sys.argv[2])
+installed = build_file.read_text()
+common_dependencies = (
+    "        // Keep MutFlow out of commonMain, commonTest and non-JVM dependency resolution.\n"
+    "        commonDependencies.set(false)\n"
+)
+hierarchy_template = (
+    "        // MutFlow 1.10.0 adds dependsOn edges that turn off the implicit default hierarchy\n"
+    "        // (anschnapp/mutflow#56). Delete the next line if this module configures its own hierarchy.\n"
+    "        applyDefaultHierarchyTemplate()\n"
+)
+for snippet in (common_dependencies, hierarchy_template):
+    assert installed.count(snippet) == 1, installed
+earlier = installed.replace(common_dependencies, "").replace(hierarchy_template, "")
+(temporary / "gated-earlier-block").write_text(earlier)
+(temporary / "gated-template-deleted").write_text(installed.replace("        applyDefaultHierarchyTemplate()\n", ""))
+(temporary / "gated-edited-block").write_text(
+    earlier.replace("extensions.configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {", "configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {")
+)
+PY
+cp "$tmp_root/gated-earlier-block" "$gated_root/build.gradle.kts"
+"$bootstrap_command" install "$gated_root" --kmp --gated --print-snippet >"$tmp_root/gated-upgrade-preview.log" 2>&1
+grep -Fxq '+        commonDependencies.set(false)' "$tmp_root/gated-upgrade-preview.log"
+grep -Fxq '+        applyDefaultHierarchyTemplate()' "$tmp_root/gated-upgrade-preview.log"
+cmp "$tmp_root/gated-earlier-block" "$gated_root/build.gradle.kts"
+"$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-upgrade.log" 2>&1
+grep -Fq 'Set commonDependencies = false in the gated KMP block' "$tmp_root/gated-upgrade.log"
+grep -Fq 'Applied the default Kotlin hierarchy template in the gated KMP block' "$tmp_root/gated-upgrade.log"
+cmp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
+cp "$tmp_root/gated-template-deleted" "$gated_root/build.gradle.kts"
+"$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-template-deleted.log" 2>&1
+cmp "$tmp_root/gated-template-deleted" "$gated_root/build.gradle.kts"
+cp "$tmp_root/gated-edited-block" "$gated_root/build.gradle.kts"
+if "$bootstrap_command" install "$gated_root" --kmp --gated >"$tmp_root/gated-edited-block.log" 2>&1; then
+    echo "Expected an edited gated-kmp block without commonDependencies to stop the installer." >&2
+    exit 1
+fi
+grep -Fq 'add commonDependencies.set(false) manually' "$tmp_root/gated-edited-block.log"
+cmp "$tmp_root/gated-edited-block" "$gated_root/build.gradle.kts"
+cp "$tmp_root/gated-root-installed" "$gated_root/build.gradle.kts"
+
 unknown_targets="$tmp_root/unknown-targets"
 mkdir -p "$unknown_targets"
 cat > "$unknown_targets/build.gradle.kts" <<'EOF'

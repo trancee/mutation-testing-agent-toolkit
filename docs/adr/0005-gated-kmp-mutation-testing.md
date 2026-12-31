@@ -16,7 +16,13 @@ tests live in a JVM-only source directory.
 
 ## Consequences
 
-Normal builds and publications do not acquire MutFlow dependencies. Gated JVM
-mutation runs can still emit unresolved-platform diagnostics, and other target
-tasks may fail while MutFlow is applied. Gating does not supply Native, Android,
-or JS mutation execution or make missing upstream variants available.
+Normal builds and publications do not acquire MutFlow dependencies. Gating does
+not supply Native, Android, or JS mutation execution or make missing upstream
+variants available.
+
+Since MutFlow `1.9.0`, the generated gate sets `commonDependencies = false`, so
+gated runs no longer resolve MutFlow for targets without published variants.
+It also applies Kotlin's default hierarchy template, which MutFlow `1.10.0`
+otherwise turns off
+([anschnapp/mutflow#56](https://github.com/anschnapp/mutflow/issues/56)). With
+both settings, other targets keep compiling while MutFlow is applied.
