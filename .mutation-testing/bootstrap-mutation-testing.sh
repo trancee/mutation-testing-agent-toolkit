@@ -629,6 +629,54 @@ render_root_build() {
     fi
 }
 
+GATED_MUTFLOW_ANCHOR='extensions.configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {'
+GATED_KOTLIN_ANCHOR='extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {'
+GATED_COMMON_DEPENDENCIES='        // Keep MutFlow out of commonMain, commonTest and non-JVM dependency resolution.
+        commonDependencies.set(false)'
+GATED_HIERARCHY_TEMPLATE='        // MutFlow 1.10.0 adds dependsOn edges that turn off the implicit default hierarchy
+        // (anschnapp/mutflow#56). Delete the next line if this module configures its own hierarchy.
+        applyDefaultHierarchyTemplate()'
+
+# Inserts $3 after the first line of $2 (the anchor) that follows the gated-kmp marker.
+insert_after_gated_anchor() {
+    local __target="$1" __input="$2" __inserted
+    if ! __inserted="$(printf '%s' "$__input" | ANCHOR="$3" INSERT="$4" perl -0e '
+        my $text = do { local $/; <STDIN> };
+        my $marker = index($text, "mutation-testing: gated-kmp");
+        my $anchor = index($text, $ENV{ANCHOR}, $marker);
+        exit 1 if $marker < 0 || $anchor < 0;
+        my $line_end = index($text, "\n", $anchor);
+        exit 1 if $line_end < 0;
+        substr($text, $line_end + 1, 0) = "$ENV{INSERT}\n";
+        print $text;
+    ' && printf x)"; then
+        return 1
+    fi
+    printf -v "$__target" '%s' "${__inserted%x}"
+}
+
+# Brings an unedited gated-kmp block from an earlier install up to the current settings.
+upgrade_gated_block() {
+    local __target="$1" __content="$2"
+    if ! contains_line "$__content" 'commonDependencies'; then
+        if ! insert_after_gated_anchor __content "$__content" "$GATED_MUTFLOW_ANCHOR" "$GATED_COMMON_DEPENDENCIES"; then
+            echo "Error: the gated-kmp block in '$build_file' was edited; add commonDependencies.set(false) manually as described in docs/how-to/manual-setup.md. No files were changed." >&2
+            exit 1
+        fi
+        EDIT_NOTES+=("Set commonDependencies = false in the gated KMP block")
+    fi
+    if ! contains_line "$__content" 'applyDefaultHierarchyTemplate' &&
+        ! contains_line "$__content" 'applyHierarchyTemplate' &&
+        ! contains_line "$__content" 'anschnapp/mutflow#56'; then
+        if ! insert_after_gated_anchor __content "$__content" "$GATED_KOTLIN_ANCHOR" "$GATED_HIERARCHY_TEMPLATE"; then
+            echo "Error: the gated-kmp block in '$build_file' was edited; add applyDefaultHierarchyTemplate() manually as described in docs/how-to/manual-setup.md. No files were changed." >&2
+            exit 1
+        fi
+        EDIT_NOTES+=("Applied the default Kotlin hierarchy template in the gated KMP block")
+    fi
+    printf -v "$__target" '%s' "$__content"
+}
+
 render_module_build() {
     local content="$1"
     if [[ "$GATED" == "0" && "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" 'io.github.anschnapp.mutflow'; then
@@ -650,10 +698,12 @@ render_module_build() {
             content+='if (mutationTestingEnabled) {
     pluginManager.apply("io.github.anschnapp.mutflow")
     apply(from = rootProject.file(".mutation-testing/mutation-results.gradle.kts"))
-    extensions.configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {
+    '"$GATED_MUTFLOW_ANCHOR"'
+'"$GATED_COMMON_DEPENDENCIES"'
         // Add fully qualified production targets here.
     }
-    extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension> {
+    '"$GATED_KOTLIN_ANCHOR"'
+'"$GATED_HIERARCHY_TEMPLATE"'
         if (targets.withType<org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget>().isEmpty()) {
             jvm()
         }
@@ -667,6 +717,7 @@ render_module_build() {
 '
             EDIT_NOTES+=("Added gated KMP mutation configuration")
         fi
+        upgrade_gated_block content "$content"
     elif [[ "$IS_KMP" == "1" ]]; then
         if [[ "$CONVENTION_PLUGIN_KOTLIN" == "0" ]] && ! contains_line "$content" '^mutflow {'; then
             content+='

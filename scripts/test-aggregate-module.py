@@ -72,7 +72,6 @@ def snapshot(project: Path) -> dict[str, bytes]:
 
 def test_preflight(parent: Path) -> None:
     project = copy_fixture(parent, "preflight")
-    (project / "core/src/androidMain/kotlin").mkdir(parents=True)
     before = snapshot(project)
     rejected = {
         "bad path": ["--modules", "core"],
@@ -81,7 +80,7 @@ def test_preflight(parent: Path) -> None:
         "missing module": ["--modules", ":absent"],
         "foreign actual owner": ["--modules", ":core", "--jvm-actuals", ":other:androidMain"],
         "common actual": ["--modules", ":core", "--jvm-actuals", ":core:commonMain"],
-        "missing actual": ["--modules", ":core", "--jvm-actuals", ":core:iosMain"],
+        "missing actual": ["--modules", ":core", "--jvm-actuals", ":core:linuxX64Main"],
         "generated escape": ["--modules", ":core", "--generated-sources", ":core:gen=../outside"],
         "generated missing dir": ["--modules", ":core", "--generated-sources", ":core:gen"],
         "native literal": ["--modules", ":core", "--native-lib-path", 'lib"; evil()'],
@@ -130,9 +129,8 @@ def test_preflight(parent: Path) -> None:
 
 def test_gradle(parent: Path) -> None:
     project = copy_fixture(parent, "aggregate")
-    actual = project / "core/src/androidMain/kotlin/fixture/Platform.kt"
-    actual.parent.mkdir(parents=True)
-    actual.write_text("package fixture\n\nimport android.os.Build\n\nval platformName: String get() = Build.MODEL\n")
+    actual = project / "core/src/androidMain/kotlin/fixture/Platform.android.kt"
+    actual.write_text("package fixture\n\nimport android.os.Build\n\nactual fun platformName(): String = Build.MODEL\n")
     core_build = project / "core/build.gradle.kts"
     core_build.write_text(core_build.read_text() + """
 val generateBuildConfig by tasks.registering {
@@ -231,7 +229,7 @@ class GeneratedSourceTest {
     assert "--jvm-actuals :core:androidMain" in incompatible.stdout, incompatible.stdout
     assert "imports android.os.Build" in incompatible.stdout, incompatible.stdout
 
-    actual.write_text('package fixture\n\nval platformName: String get() = System.getProperty("java.vm.name")\n')
+    actual.write_text('package fixture\n\nactual fun platformName(): String = System.getProperty("java.vm.name")\n')
     first = run(mutation_command, expect_success=False)
     report_file = project / "mutation/build/reports/mutation-results.json"
     report = json.loads(report_file.read_text())

@@ -44,12 +44,13 @@ Given a Kotlin project path, optional Gradle module and test target class names,
   execution are not toolkit adapters.
 - Before a KMP run, inspect the module's full target set and whether its build
   has `mutation-testing: gated-kmp`. Gated runs use `-Pmutflow` and JVM-only
-  wrappers; normal builds do not apply MutFlow. MutFlow dependencies
-  are attached to common source sets. In the validated `1.10.0` baseline,
-  iOS and Android Native variants are absent; selecting only `mutflowJvmTest`
-  can still produce variant-resolution diagnostics.
-  Report unsupported target failures or resolution diagnostics; a JVM run
-  does not validate those targets.
+  wrappers; normal builds do not apply MutFlow. Gated blocks set
+  `commonDependencies = false` and apply Kotlin's default hierarchy template,
+  so other targets still compile; a block without them predates that and
+  needs `install` rerun. Directly applied MutFlow attaches dependencies to
+  common source sets, and the validated `1.10.0` baseline has no iOS or
+  Android Native variants. Report unsupported target failures or resolution
+  diagnostics; a JVM run does not validate those targets.
 - KMP runs dedicated `mutflow<Target>Test` tasks through `mutationResults`; the budget is DSL `maxMutationRuns` (10/30/unlimited), not common-test JUnit annotations.
 - mutflow injects mutations during test-only compilation; production artifacts stay clean
 - mutflow's overlap guard is JVM-local; it does not coordinate separate Gradle processes

@@ -21,10 +21,15 @@ SURVIVOR_FAILURE = (
     re.compile(r"\| Execution gaps \| 0 \|"),
     re.compile(r"\| Survived \| <code>Core\.kt:\d+</code> \|"),
 )
-# MutFlow 1.10.0 publishes no Apple variants, so gated iOS compilation cannot resolve it.
+# Without commonDependencies = false, MutFlow 1.10.0's missing Apple variants break gated iOS compilation.
 IOS_GATED_FAILURE = re.compile(
     r"No matching variant of io\.github\.anschnapp\.mutflow:mutflow-[a-z]+:1\.10\.0 was found"
 )
+# Without the explicit template, MutFlow's dependsOn edges drop iosMain (anschnapp/mutflow#56).
+HIERARCHY_WARNING = "Default Kotlin Hierarchy Template Not Applied Correctly"
+MISSING_IOS_ACTUAL = re.compile(r"The 'expect' declaration 'fixture\.platformName' .* has no 'actual' declaration")
+GATED_COMMON_DEPENDENCIES = "        commonDependencies.set(false)\n"
+GATED_HIERARCHY_TEMPLATE = "        applyDefaultHierarchyTemplate()\n"
 VOLATILE_FILE_FIELDS = ("size", "sha512", "sha256", "sha1", "md5")
 
 def run(command: list[str], *, expect_success: bool | None = True) -> subprocess.CompletedProcess:
@@ -227,24 +232,39 @@ class MutationWrapper {
         first_report.pop("generatedAt")
         second_report.pop("generatedAt")
         assert first_report == second_report
-        if "KMP Dependencies Resolution Failure" in first_run.stdout:
-            print("Gated probe reported unresolved MutFlow iOS variants; JVM results were produced.")
+        for marker in (HIERARCHY_WARNING, "KMP Dependencies Resolution Failure"):
+            assert marker not in first_run.stdout, first_run.stdout
         _, enabled_report = mutation_run(gradle + ["-PmutationTest.enabled=TRUE", ":core:mutationResults"], report_file)
         assert enabled_report["killed"] > 0 and enabled_report["survived"] > 0
         assert enabled_report["gaps"] == 0
 
         probe_command = [str(installed_fixture / "gradlew"), "-p", str(installed_fixture), "--console=plain"]
+        ios_probe = probe_command + ["-Pfixture.android=false", "-Pmutflow", ":core:compileKotlinIosSimulatorArm64"]
         if platform.system() == "Darwin":
-            probe = run(
-                probe_command + ["-Pfixture.android=false", "-Pmutflow", ":core:compileKotlinIosSimulatorArm64"],
-                expect_success=False,
-            )
-            if not IOS_GATED_FAILURE.search(probe.stdout) or "ios_simulator_arm64" not in probe.stdout:
-                raise AssertionError(f"Gated iOS probe failed for an unexpected reason:\n{probe.stdout}")
-            print("Gated iOS probe failed as recorded: MutFlow 1.10.0 has no iosSimulatorArm64 variant.")
+            run(ios_probe)
+            print("Gated iOS probe compiled :core:compileKotlinIosSimulatorArm64 with the iosMain actual.")
         if android_enabled:
             run(probe_command + ["-Pfixture.android=true", "-Pmutflow", ":core:compileAndroidMain"])
             print("Gated Android probe compiled :core:compileAndroidMain.")
+
+        # Each generated setting is load-bearing: removing it brings back the failure it prevents.
+        core_build_file = installed_fixture / "core/build.gradle.kts"
+        installed_core_build = core_build_file.read_text()
+        for setting in (GATED_HIERARCHY_TEMPLATE, GATED_COMMON_DEPENDENCIES):
+            assert installed_core_build.count(setting) == 1, installed_core_build
+        core_build_file.write_text(installed_core_build.replace(GATED_HIERARCHY_TEMPLATE, ""))
+        without_template = run(probe_command + ["-Pfixture.android=false", "-Pmutflow", ":core:compileKotlinJvm"])
+        assert HIERARCHY_WARNING in without_template.stdout, without_template.stdout
+        if platform.system() == "Darwin":
+            probe = run(ios_probe, expect_success=False)
+            if not MISSING_IOS_ACTUAL.search(probe.stdout):
+                raise AssertionError(f"Gated iOS probe without the template failed unexpectedly:\n{probe.stdout}")
+            core_build_file.write_text(installed_core_build.replace(GATED_COMMON_DEPENDENCIES, ""))
+            probe = run(ios_probe, expect_success=False)
+            if not IOS_GATED_FAILURE.search(probe.stdout) or "ios_simulator_arm64" not in probe.stdout:
+                raise AssertionError(f"Gated iOS probe with common dependencies failed unexpectedly:\n{probe.stdout}")
+            print("Gated iOS probe fails without either generated setting, as expected.")
+        core_build_file.write_text(installed_core_build)
 
         convention = installed_fixture / "build-logic/src/main/kotlin/fixture.kmp-library.gradle.kts"
         convention.write_text(convention.read_text().replace("    jvm()\n", ""))

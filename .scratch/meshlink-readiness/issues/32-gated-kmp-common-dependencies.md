@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: needs-triage
+Status: resolved
 Blocked by:
 ---
 
@@ -40,3 +40,13 @@ gated block restores them.
 ## Comments
 
 - 2026-12-31: opened from ticket 31.
+- 2026-12-31: claimed on `feat/gated-kmp-common-dependencies`. Variant check on the
+  U10 reproduction: the template call is needed with the implicit default
+  hierarchy, harmless when applied twice, and only adds KGP warnings with a
+  custom `applyHierarchyTemplate` or explicit `dependsOn` edges.
+- 2026-12-31: resolved on `feat/gated-kmp-common-dependencies`. The generated
+  gated block sets `commonDependencies.set(false)` and calls
+  `applyDefaultHierarchyTemplate()`; `install` upgrades earlier blocks and
+  stops without writing when the gated anchors were edited. The KMP fixture
+  gained an `iosMain` actual; its test proves both settings on macOS and the
+  hierarchy warning on every host. Ticket 33 is unblocked.

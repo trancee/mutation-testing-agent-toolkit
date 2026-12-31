@@ -39,8 +39,9 @@ tasks through MutFlow's generated JUnit 6 integration. Mixed or unknown KMP
 targets default to gated mode: normal builds do not apply MutFlow and mutation
 runs use `-Pmutflow` with FQN targets and JVM-only wrappers. In the validated
 MutFlow `1.10.0` baseline, artifacts publish JVM, `linuxX64`, and `mingwX64`, but
-not iOS or Android Native variants; gated runs can still report resolution
-diagnostics. The toolkit does not prune unsupported targets or
+not iOS or Android Native variants; gated blocks set `commonDependencies = false` and apply Kotlin's default
+hierarchy template, so other targets still compile during `-Pmutflow` runs;
+rerun `install` to upgrade a gated block from an earlier install. The toolkit does not prune unsupported targets or
 provide Native, Android, or JS execution adapters.
 An installed `--robolectric` runner supports a preconfigured plain JVM
 companion only. Use JUnit 4 `@MutFlowTest(wrapTestMethods = true)`, one SDK

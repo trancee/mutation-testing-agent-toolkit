@@ -1,7 +1,7 @@
 ---
 Type: task
 Status: needs-triage
-Blocked by: 32
+Blocked by:
 ---
 
 ## Problem
@@ -59,3 +59,4 @@ once per mutation. Other targets run the block unchanged.
 ## Comments
 
 - 2026-12-31: opened from ticket 31.
+- 2026-12-31: unblocked; ticket 32 is resolved.
