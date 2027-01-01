@@ -27,7 +27,8 @@ and relevant source. Do not modify files or run tests.
 - Report `totalMutations` (discovered), `mutationsEvaluated`, and
   `untestedMutations` separately. Intentional budget limits are not gaps.
 - Test identifiers are `testClass::displayName`; preserve the class prefix.
-  Upstream may truncate long killer names, so unresolved matches remain uncertain.
+  The report restores killer names MutFlow cut when one test matches; a killer
+  name missing from `testMethods` is cut and ambiguous, so it remains uncertain.
 - Use recorded Wilson 95% confidence bounds when available. Otherwise calculate
   them from the non-equivalent evaluated mutation count and score, and show the inputs.
 - Quality bands are toolkit policy: Excellent >80%, Good >60% and ≤80%, Fair >30% and ≤60%, Poor ≤30%. Do not present them as Scott-CC thresholds. When the score is null, the JSON `qualityBand` still reads `Poor`; report the quality band as unavailable instead.

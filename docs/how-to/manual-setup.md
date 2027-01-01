@@ -372,17 +372,32 @@ Then wrap calls in shared tests, for example
 use `MutationScope.coUnderTest` for suspending actions inside `runTest`, as in
 [coroutine tests](coroutine-tests.md).
 
-- Add a passthrough only when the module has an ordinary `jvm()` target, and in
-  the widest test source sets that together cover the other targets, such as
-  `iosTest`, `appleTest`, or `nativeTest`, plus `androidHostTest` or
-  `androidUnitTest`. Never put one in `commonTest`.
+- Add the `jvmTest` passthrough only when the module has an ordinary `jvm()`
+  target. Always add one in the widest test source sets that together cover the
+  other targets, such as `iosTest`, `appleTest`, or `nativeTest`, plus
+  `androidHostTest` or `androidUnitTest`. Never put one in `commonTest`.
 - The gated block excludes `**/MutationScope.jvm.kt` from `jvmTest`, so a gated
   run compiles the typealias instead. Without the exclude, the gated JVM test
   compilation fails with `Redeclaration: actual typealias MutationScope`.
 - `expect`/`actual` classes are Beta
   ([KT-61573](https://youtrack.jetbrains.com/issue/KT-61573)) and Kotlin warns
   about them. If the module treats warnings as errors, add
-  `-Xexpect-actual-classes` to its test compilations only.
+  `-Xexpect-actual-classes` to its test compilations only. Inside the module's
+  `kotlin { }` block, skip the metadata target: its compilations are not named
+  `main`, so a filter on the compilation name alone also catches them.
+
+  ```kotlin
+  targets
+      .matching { it.platformType != org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.common }
+      .configureEach {
+          compilations
+              .matching { it.name != org.jetbrains.kotlin.gradle.plugin.KotlinCompilation.MAIN_COMPILATION_NAME }
+              .configureEach {
+                  compileTaskProvider.configure { compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes") }
+              }
+      }
+  ```
+
 - MutFlow `1.10.0` marks a test class only when its file calls `underTest`
   ([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)). For
   a file whose wrapped calls are all `coUnderTest`, keep the shared test

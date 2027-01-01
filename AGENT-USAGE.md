@@ -215,7 +215,8 @@ Report `executionGaps[].type`, optional `mutations[].classification`,
 
 Confirm class-qualified identities, actual execution, and mutation scope before
 reporting zombie candidates. Killer data omits complete per-test outcome
-history; skipped tests and truncated names weaken conclusions. Redundant groups
+history; skipped tests and killer names missing from `testMethods` (cut by
+MutFlow and ambiguous) weaken conclusions. Redundant groups
 are review candidates, not deletion authority. Diagnose the first error rather
 than weakening assertions, suppressing business logic, or guessing a score.
 

@@ -116,6 +116,7 @@ With Low confidence, verify each survivor carefully because the run evaluated fe
 
 A missing `testKillerMatrix` entry is not proof that a test is unnecessary.
 Confirm that the test executed, was in mutation scope, and has an exact
-class-qualified identity. Skipped tests and truncated upstream display names
-must not become confirmed zombies. Redundant groups are suggestions to
+class-qualified identity. Skipped tests must not become confirmed zombies, and
+neither may tests whose killer name is missing from `testMethods`: MutFlow cut
+that name and it matched several tests, so it stays cut. Redundant groups are suggestions to
 investigate; deleting or consolidating tests requires explicit approval.

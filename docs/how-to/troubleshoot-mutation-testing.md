@@ -43,6 +43,7 @@ invocation, even when they still exist after an early configuration failure.
 | Mutation tests fail with `No active MutFlow session on this thread` | The test file wraps calls only with `coUnderTest`, so MutFlow `1.10.0` does not mark the class ([anschnapp/mutflow#55](https://github.com/anschnapp/mutflow/issues/55)) | Use a `src/mutflowTest/kotlin` copy annotated with `@MutFlowTest`, as in [Share tests through MutationScope](manual-setup.md#share-tests-through-mutationscope); do not add a placeholder `underTest` call |
 | Strict survivors fail Gradle but JSON has no gaps | `survived`, verification mode, current XML | Strengthen tests; for a deliberate threshold policy use the [CI guide](run-in-github-actions.md) |
 | Baseline/ordinary tests fail | `TEST_FAILURE` and XML failure/error entries | Fix the original failing test before interpreting mutation quality |
+| The aggregate `:mutation` tests fail with `--native-lib-path directory not found` | The resolved path in the message; relative `--native-lib-path` values start at the root directory, not the producer's module | Rerun `bootstrap.sh aggregate` with a root-relative path, such as `crypto/build/jni` for a library `:crypto` builds into `build/jni`; see the [aggregate module reference](../reference/aggregate-module.md) |
 | Test JVM aborts | `ABORTED`, partial console output, `build/test-results/mutation-output/`, and any XML | Inspect the aborted mutation first; keep the nonzero exit and do not compute a score. Later test classes in that JVM did not run: rerun each in its own invocation with `-PmutationTest.includes=<class>` |
 | `NO_OUTPUT` or `PARTIAL_RUN` | Missing summary, counters, or truncated output | Inspect XML and console; do not calculate a complete score |
 | Score is null | Zero evaluations or any gap | Resolve gaps and confirm mutation execution was not disabled |
@@ -72,9 +73,10 @@ A class-level `excludeTargets` rerun is coarser than excluding one mutation.
 ## Investigate suspicious test-quality findings
 
 Confirm the test executed in the selected mutation scope before calling it a
-zombie candidate. `testMethods` can include skipped tests, and upstream may
-truncate long killer display names. Missing or ambiguous killer identities
-are not permission to delete tests.
+zombie candidate. `testMethods` can include skipped tests. A killer name that
+is missing from `testMethods` was cut by MutFlow and matched several tests, so
+the report kept it cut. Missing or ambiguous killer identities are not
+permission to delete tests.
 
 Review redundant groups against distinct business assertions. Deleting or
 consolidating tests requires explicit approval, and any applied refactor must
