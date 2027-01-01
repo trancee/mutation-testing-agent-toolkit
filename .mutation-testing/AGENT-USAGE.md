@@ -140,7 +140,10 @@ internal actual object MutationScope {
   cover every non-JVM target, such as `iosTest`, `appleTest`, or `nativeTest`
   plus `androidHostTest` or `androidUnitTest`; never put one in `commonTest`.
 - `expect`/`actual` classes are Beta (KT-61573). Add `-Xexpect-actual-classes`
-  to the module's test compilations only when it treats warnings as errors.
+  to the module's test compilations only when it treats warnings as errors:
+  every compilation not named `main` of every target whose `platformType` is
+  not `common`. A filter on the compilation name alone also catches metadata
+  compilations.
 - Wrap calls in shared tests with `MutationScope.underTest`, and suspending
   actions with `MutationScope.coUnderTest`; the coroutine rules above apply.
 - For the aggregate `:mutation` module, keep the `commonTest` declaration and
@@ -193,8 +196,9 @@ Report: `<module>/build/reports/mutation-results.json`. Require schema 3:
   discovery failure may produce no report; old JSON is not current evidence.
 - `generatedAt` dates JSON generation, not necessarily new test execution.
 - Class-qualified killer identities support candidates, not a complete test
-  outcome matrix. Confirm execution/scope; skipped tests and truncated names
-  weaken zombie/redundancy findings.
+  outcome matrix. Confirm execution/scope; skipped tests and killer names
+  missing from `testMethods` (cut by MutFlow and ambiguous) weaken
+  zombie/redundancy findings.
 
 Completion: report actual scope, effective settings, exit status, separate
 discovered/evaluated/untested counts, gaps, survivors/timeouts, score availability,

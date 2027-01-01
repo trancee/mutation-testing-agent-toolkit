@@ -163,6 +163,31 @@ def test_preflight(parent: Path) -> None:
     assert settings.read_bytes() == before["settings.gradle.kts"]
 
 
+def test_catalog_alias(parent: Path) -> None:
+    """The installer adds the Kotlin catalog alias after rendering; the first run must already use it."""
+    project = copy_fixture(parent, "catalog-alias")
+    settings = project / "settings.gradle.kts"
+    catalogs = """    versionCatalogs {
+        create("libs") {
+            from(files("build-logic/gradle/libs.versions.toml"))
+        }
+    }
+"""
+    assert catalogs in settings.read_text()
+    # Like MeshLink: the root catalog is the only catalog source and has no Kotlin plugin alias yet.
+    settings.write_text(settings.read_text().replace(catalogs, ""))
+    (project / "gradle/libs.versions.toml").write_text('[versions]\nkotlin = "2.5.0"\n\n[plugins]\n')
+    aggregate(project, *BASE_ARGUMENTS)
+    catalog = (project / "gradle/libs.versions.toml").read_text()
+    assert 'id = "org.jetbrains.kotlin.multiplatform"' in catalog, catalog
+    module_build = project / "mutation/build.gradle.kts"
+    first = module_build.read_text()
+    assert "alias(libs.plugins.kotlin.multiplatform)" in first, first
+    assert 'id("org.jetbrains.kotlin.multiplatform")' not in first, first
+    aggregate(project, *BASE_ARGUMENTS)
+    assert module_build.read_text() == first, "a rerun changed the module rendered by the first run"
+
+
 def test_gradle(parent: Path) -> None:
     project = copy_fixture(parent, "aggregate")
     actual = project / "core/src/androidMain/kotlin/fixture/Platform.android.kt"
@@ -324,7 +349,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="aggregate-module-") as temporary:
         parent = Path(temporary)
         test_preflight(parent)
-        print("Aggregate preflight, preview, ownership, and rollback checks passed.")
+        test_catalog_alias(parent)
+        print("Aggregate preflight, preview, ownership, rollback, and catalog alias checks passed.")
         if "--skip-gradle" in sys.argv[1:]:
             return
         test_gradle(parent)

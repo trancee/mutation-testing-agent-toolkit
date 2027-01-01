@@ -599,7 +599,8 @@ hierarchy_template = (
     "        applyDefaultHierarchyTemplate()\n"
 )
 jvm_test_exclude = (
-    "        // The gated run compiles the MutationScope typealias from src/mutflowTest/kotlin instead.\n"
+    "        // Gated runs compile the MutationScope typealias instead: from src/mutflowTest/kotlin,\n"
+    "        // or generated in the aggregate module.\n"
     "        sourceSets.matching { it.name == \"jvmTest\" }.configureEach {\n"
     "            kotlin.exclude(\"**/MutationScope.jvm.kt\")\n"
     "        }\n"

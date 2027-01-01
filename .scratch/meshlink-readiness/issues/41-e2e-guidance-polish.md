@@ -1,6 +1,6 @@
 ---
 Type: task
-Status: needs-triage
+Status: resolved
 Blocked by:
 ---
 
@@ -27,3 +27,20 @@ Small mismatches found in the ticket 38 run:
 ## Comments
 
 - 2027-01-01: found in ticket 38.
+- 2027-01-01: claimed on `docs/e2e-guidance-polish`. Agreed: reword the
+  `jvmTest` passthrough sentence; add the non-metadata, non-main compilation
+  snippet; reword the gated exclude comment for both cases and keep the
+  exclude; punctuate "Next steps" and use neutral role names; re-render the
+  aggregate region after the installer adds the catalog alias; document the
+  `redundantGroups` size threshold without changing it.
+- 2027-01-01: resolved on `docs/e2e-guidance-polish`. `manual-setup.md`
+  names the `jvmTest` passthrough and adds the non-metadata, non-main
+  compilation snippet that compiled on MeshLink; the gated exclude comment
+  covers both typealias sources (existing installs keep theirs, detection is
+  by `MutationScope.jvm.kt`); "Next steps" is punctuated and uses role names;
+  the generator re-renders the managed region after the installer adds the
+  catalog alias, tested from a MeshLink-like catalog (fails without the fix);
+  the format reference states the `redundantGroups` size threshold. A Diataxis
+  audit of PRs 79, 80 and this branch also updated the how-to guides, both
+  `AGENT-USAGE` guides and both auditor profiles for restored killer names,
+  and added a troubleshooting row for the missing native library directory.

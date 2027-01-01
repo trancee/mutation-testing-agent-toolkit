@@ -54,7 +54,7 @@ Given the project path, results from test-executor agents (stdout and JUnit XML,
 
 ## Known limitations
 
-- Schema 3 identifiers are `testClass::displayName`; preserve the class prefix during normalization. JUnit display names can differ from method names, and upstream may truncate long killer names. Do not claim exact zombie or redundancy evidence for unresolved identities.
+- Schema 3 identifiers are `testClass::displayName`; preserve the class prefix during normalization. JUnit display names can differ from method names, and the report restores killer names MutFlow cut only when one test matches. A killer name missing from `testMethods` is cut and ambiguous; do not claim exact zombie or redundancy evidence for it.
 - Surviving mutations still require manual investigation to determine if the mutation is genuinely untested or if the test is over-mocked.
 - When independent evidence shows a survivor is reached only by generated tests
   without mutation-capable instrumentation, report "not exercised by

@@ -531,6 +531,11 @@ def generate(options: Options) -> int:
             "gated installer failed for :mutation; the module and settings were restored. "
             "Review installer-managed files it may have changed."
         )
+    # The installer may have added the Kotlin catalog alias that the region prefers.
+    rendered = render_region(options)
+    installed = build_file.read_text()
+    if rendered != region and installed.startswith(region):
+        build_file.write_text(rendered + installed[len(region):])
     print("")
     print("Aggregate module ready. It is not included without -Pmutflow and is never published.")
     print("Run: ./gradlew -Pmutflow :mutation:mutationResults --console=plain")

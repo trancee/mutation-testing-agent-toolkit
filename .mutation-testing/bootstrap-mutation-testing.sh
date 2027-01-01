@@ -691,7 +691,8 @@ GATED_COMMON_DEPENDENCIES='        // Keep MutFlow out of commonMain, commonTest
 GATED_HIERARCHY_TEMPLATE='        // MutFlow 1.10.0 adds dependsOn edges that turn off the implicit default hierarchy
         // (anschnapp/mutflow#56). Delete the next line if this module configures its own hierarchy.
         applyDefaultHierarchyTemplate()'
-GATED_JVM_TEST_EXCLUDE='        // The gated run compiles the MutationScope typealias from src/mutflowTest/kotlin instead.
+GATED_JVM_TEST_EXCLUDE='        // Gated runs compile the MutationScope typealias instead: from src/mutflowTest/kotlin,
+        // or generated in the aggregate module.
         sourceSets.matching { it.name == "jvmTest" }.configureEach {
             kotlin.exclude("**/MutationScope.jvm.kt")
         }'
@@ -972,8 +973,8 @@ else
 fi
 if [[ "$GATED" == "1" ]]; then
     echo "     The saboteur agent will configure FQN targets and share commonTest suites"
-    echo "     through the MutationScope shim, or write mutflowTest copies when it cannot"
-    echo "     Enable mutation testing with -Pmutflow"
+    echo "     through the MutationScope shim, or write mutflowTest copies when it cannot."
+    echo "     Enable mutation testing with -Pmutflow."
 else
     echo "     The saboteur agent will annotate @MutationTarget and configure the selected test integration"
 fi
@@ -998,9 +999,9 @@ gate_argument=""
 if [[ "$GATED" == "1" ]]; then
     gate_argument="-Pmutflow "
 fi
-echo "  2. test-executor runs: $gradle_command $gate_argument$gradle_task"
-echo "  3. test-auditor parses results and reports score"
-echo "  4. test-refactor-specialist proposes boundary tests for survivors"
+echo "  2. The executor runs: $gradle_command $gate_argument$gradle_task"
+echo "  3. The auditor parses the results and reports the score"
+echo "  4. The refactor specialist proposes boundary tests for survivors"
 echo "  5. Copilot CLI: restart or run /skills reload, then use /mutation-testing"
 echo ""
 printf 'Or run directly: cd %q && %s %s%s\n' "$PROJECT_PATH" "$gradle_command" "$gate_argument" "$gradle_task"

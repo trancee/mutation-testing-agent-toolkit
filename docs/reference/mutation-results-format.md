@@ -59,7 +59,7 @@ file as evidence.
 | `testKillerMatrix` | object | Map: class-qualified identity → mutation `sourceLocation` strings it killed. Records killers, not every test outcome. Missing entries are not proof a test is unnecessary. |
 | `mutations` | array[object] | Per-mutation details |
 | `executionGaps` | array[object] | Execution gap entries (see executionGaps[].type) |
-| `redundantGroups` | array[object] | Redundant test group entries (see redundantGroups[].tests) |
+| `redundantGroups` | array[object] | Groups of more than 5 tests with the same failure signature (see redundantGroups[].tests) |
 
 ### mutations[].sourceLocation
 
@@ -186,6 +186,8 @@ produce a complete current report while Gradle fails.
 ### redundantGroups[].tests
 
 Array of class-qualified test identities that share an identical failure signature.
+Only groups of more than 5 tests are listed; smaller groups with a shared
+signature are not reported.
 
 ### redundantGroups[].count
 
