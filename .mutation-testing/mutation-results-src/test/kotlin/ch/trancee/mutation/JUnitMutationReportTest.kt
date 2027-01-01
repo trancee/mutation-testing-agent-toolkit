@@ -42,6 +42,41 @@ class JUnitMutationReportTest {
     }
 
     @Test
+    fun `killer names cut by the summary box resolve to the one matching test method`() {
+        val xml = """
+            <testsuite name="example.RouterTest">
+              <testcase name="aHeldFrameGoesAtOnceWhenItsDestinationsRouteRequestPasses()" />
+              <testcase name="aRelayedReceiptIsKeptWhenItsHeldCopyOpens()" />
+              <testcase name="aRelayedReceiptIsKeptWhenItsHeldCopyCloses()" />
+              <testcase name="routes(int)[1]" />
+              <testcase name="routes(int)[10]" />
+              <system-out><![CDATA[
+            MUTATION TESTING SUMMARY
+            Total mutations discovered: 1
+            Tested this run: 1
+            Remaining untested: 0
+            ✓ (Router.kt:9) > → >=
+                killed by: aHeldFrameGoesAtOnceWhenItsDestinationsRouteReq
+                killed by: aRelayedReceiptIsKeptWhenItsHeldCopy
+                killed by: routes(int)[1]
+              ]]></system-out>
+            </testsuite>
+        """.trimIndent()
+
+        val mutation = read(xml).mutations.single()
+
+        assertEquals(
+            listOf(
+                "example.RouterTest::aHeldFrameGoesAtOnceWhenItsDestinationsRouteRequestPasses()",
+                "example.RouterTest::aRelayedReceiptIsKeptWhenItsHeldCopy",
+                "example.RouterTest::routes(int)[1]",
+            ),
+            mutation.killedByTests,
+        )
+        assertEquals(mutation.killedByTests.first(), mutation.killedByTest)
+    }
+
+    @Test
     fun `ordinary failures are gaps even alongside valid mutation output`() {
         val xml = """
             <testsuite name="example.BrokenTest">

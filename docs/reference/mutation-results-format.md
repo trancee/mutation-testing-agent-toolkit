@@ -102,9 +102,10 @@ mutation survived or timed out. The field name is retained from schema 1.
 Array of class-qualified killer names. Empty for survivors and timeouts, and
 for `Killed` runs recovered from an aborted class, because MutFlow does not
 name the killing test while the class is running.
-Upstream records every killer but truncates long display names in its console
-summary; unresolved identities must not be treated as exact zombie/redundancy
-evidence.
+Upstream records every killer but cuts long display names in its console
+summary. The report restores a cut name to the one JUnit test method of the
+same class that starts with it; a name that matches none or several methods
+stays cut and must not be treated as exact zombie or redundancy evidence.
 
 ### executionGaps[].type
 

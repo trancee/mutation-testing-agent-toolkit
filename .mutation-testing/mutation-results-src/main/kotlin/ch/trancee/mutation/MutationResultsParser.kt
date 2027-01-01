@@ -28,6 +28,19 @@ object MutationResultsParser {
         return result
     }
 
+    /**
+     * Restores killer names that MutFlow's fixed-width summary box cut off. A name that starts exactly
+     * one of [testMethods] becomes that method; a name that starts none or several is kept.
+     */
+    fun resolveKillerNames(mutation: MutationResult, testMethods: Collection<String>): MutationResult {
+        fun resolve(name: String): String =
+            testMethods.singleOrNull { it.startsWith(name) } ?: name
+        return mutation.copy(
+            killedByTest = mutation.killedByTest?.let(::resolve),
+            killedByTests = mutation.killedByTests.map(::resolve),
+        )
+    }
+
     /** Prefixes killer names with [testClass] and records it; a null class leaves [mutation] unchanged. */
     fun qualifyTestClass(mutation: MutationResult, testClass: String?): MutationResult =
         if (testClass == null) mutation else mutation.copy(

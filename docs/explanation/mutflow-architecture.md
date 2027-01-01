@@ -81,8 +81,10 @@ must not reuse a report from a prior invocation.
 
 Killer data identifies the tests that caught each recorded mutation, not every
 test's verdict. Class qualification prevents cross-class display-name
-collisions, but upstream can truncate long names in its console summary. This
-limits how confidently an auditor can match killer names to XML identities.
+collisions, but upstream can cut long names in its console summary. The report
+restores a cut name when exactly one test method of its class starts with it;
+a name that matches several stays cut, which limits how confidently an auditor
+can match it to an XML identity.
 
 For agent responsibilities and phase ordering, see [About the
 mutation-testing agent system](agent-system.md). For the version decision and

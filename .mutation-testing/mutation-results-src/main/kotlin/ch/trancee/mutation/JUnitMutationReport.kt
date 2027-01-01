@@ -33,10 +33,17 @@ object JUnitMutationReportReader {
             val nodes = suite.getElementsByTagName(tag)
             (0 until nodes.length).map { nodes.item(it).textContent }
         }.joinToString("\n")
+        val cases = suite.getElementsByTagName("testcase")
+        val methodNames = (0 until cases.length)
+            .map { (cases.item(it) as Element).getAttribute("name") }
+            .filter { it != "executionError" }
+            .distinct()
         val abort = MutationResultsParser.parseAbort(stdout, testClass)
         val mutations = MutationResultsParser.includeAbortedMutation(
             MutationResultsParser.parseMutflowSummary(stdout), abort?.mutation,
-        ).map { MutationResultsParser.qualifyTestClass(it, testClass) }
+        ).map {
+            MutationResultsParser.qualifyTestClass(MutationResultsParser.resolveKillerNames(it, methodNames), testClass)
+        }
         val failures = listOf("failure", "error").flatMap { tag ->
             val nodes = suite.getElementsByTagName(tag)
             (0 until nodes.length).map { nodes.item(it) as Element }
@@ -55,12 +62,7 @@ object JUnitMutationReportReader {
             ))
         }
         // Ordinary test suites need no mutation summary, but annotated suites do.
-        val cases = suite.getElementsByTagName("testcase")
-        val testMethods = (0 until cases.length).mapNotNull { index ->
-            val testcase = cases.item(index) as Element
-            if (testcase.getAttribute("name") == "executionError") return@mapNotNull null
-            "$testClass::${testcase.getAttribute("name")}"
-        }.distinct().sorted()
+        val testMethods = methodNames.map { "$testClass::$it" }.sorted()
         val isMutationSuite = stdout.contains("[mutflow]") || stdout.contains("MUTATION TESTING SUMMARY") ||
             failures.size != unexpectedFailures.size
         if (abort != null) {
