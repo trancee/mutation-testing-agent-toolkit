@@ -28,6 +28,14 @@ target, for example when its tests run as Android host tests or on iOS. See
 Dependencies, actuals, and generated sources are not inferred. List what the
 aggregated sources need to compile on the JVM.
 
+The two `:project:task=` options resolve their directory from different bases.
+`--generated-sources` is relative to its module; `--native-lib-path` is
+relative to the root directory, so a library built by `:crypto` into
+`build/jni` is `:crypto:buildJni=crypto/build/jni`. Before the tests run, the
+module's test tasks fail with `--native-lib-path directory not found` and the
+resolved path when a listed directory does not exist, instead of letting every
+test fail with `UnsatisfiedLinkError`.
+
 ## Generated files
 
 | Path | Ownership |
