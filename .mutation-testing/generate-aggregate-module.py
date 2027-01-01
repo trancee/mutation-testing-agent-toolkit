@@ -358,10 +358,24 @@ def render_region(options: Options) -> str:
         producers = list(dict.fromkeys(p for p, _ in options.native_library_paths if p))
         lines += [
             "",
-            f"val aggregateNativeLibraryPath = listOf({entries}).joinToString(File.pathSeparator)",
+            f"val aggregateNativeLibraryPaths = listOf({entries})",
             "tasks.withType<Test>().configureEach {",
             *[f'    dependsOn("{producer}")' for producer in producers],
-            '    systemProperty("java.library.path", aggregateNativeLibraryPath)',
+            '    systemProperty("java.library.path", aggregateNativeLibraryPaths.joinToString(File.pathSeparator))',
+            "    val nativeLibraryPaths = aggregateNativeLibraryPaths",
+            "    val rootPath = rootDir.path",
+            "    // A missing directory would only surface as UnsatisfiedLinkError in every test.",
+            "    doFirst {",
+            "        val missing = nativeLibraryPaths.filterNot { File(it).isDirectory }",
+            "        if (missing.isNotEmpty()) {",
+            "            throw GradleException(",
+            '                "--native-lib-path directory not found: ${missing.joinToString()}. " +',
+            '                    "Relative --native-lib-path values resolve from the root directory $rootPath, " +',
+            '                    "not from the producer\'s module as --generated-sources does. " +',
+            '                    "Rerun bootstrap.sh aggregate with a root-relative path such as module/build/dir."',
+            "            )",
+            "        }",
+            "    }",
             "}",
         ]
     lines += CHECK_TASK.rstrip("\n").split("\n")

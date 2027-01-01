@@ -125,7 +125,7 @@ U1–U10 upstream drafts                                 independent; owner open
 | 37 | Plugin pins in the version catalog (from 35) | task | resolved |
 | 38 | MeshLink end-to-end run on current `main` | task | resolved |
 | 39 | Full test names in killer data (from 38) | bug | resolved |
-| 40 | Check `--native-lib-path` before tests (from 38) | enhancement | needs-triage |
+| 40 | Check `--native-lib-path` before tests (from 38) | enhancement | resolved |
 | 41 | Guidance polish from the MeshLink run (from 38) | task | needs-triage |
 | U1 | Upstream: KMP dependency wiring opt-out | upstream-proposal | resolved in `1.9.0`: [anschnapp/mutflow#43](https://github.com/anschnapp/mutflow/issues/43) |
 | U2 | Upstream: coroutine-aware `underTest` | upstream-proposal | resolved in `1.10.0`: [anschnapp/mutflow#48](https://github.com/anschnapp/mutflow/issues/48) |

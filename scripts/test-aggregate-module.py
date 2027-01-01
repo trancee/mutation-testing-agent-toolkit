@@ -270,12 +270,26 @@ class GeneratedSourceTest {
     assert "imports android.os.Build" in incompatible.stdout, incompatible.stdout
 
     actual.write_text('package fixture\n\nactual fun platformName(): String = System.getProperty("java.vm.name")\n')
+    results = project / "mutation/build/test-results/mutflowJvmTest"
+    module_relative = [
+        value.replace("=core/build/native-stub", "=build/native-stub") for value in arguments
+    ]
+    aggregate(project, *module_relative)
+    missing_native = run(mutation_command, expect_success=False)
+    root_directory = project.resolve()
+    assert f"--native-lib-path directory not found: {root_directory / 'build/native-stub'}" in missing_native.stdout, \
+        missing_native.stdout
+    assert f"root directory {root_directory}" in missing_native.stdout, missing_native.stdout
+    assert "> Task :core:buildNativeStub" in missing_native.stdout, missing_native.stdout
+    assert not list(results.glob("TEST-*.xml")), "tests ran although the native library directory was missing"
+    aggregate(project, *arguments)
+    assert module_build.read_text() == customized, "restoring the native library path changed the module"
+
     first = run(mutation_command, expect_success=False)
     report_file = project / "mutation/build/reports/mutation-results.json"
     report = json.loads(report_file.read_text())
     assert report["schemaVersion"] == 3 and report["gaps"] == 0, report
     assert report["mutationsEvaluated"] > 0 and report["killed"] > 0 and report["survived"] > 0, report
-    results = project / "mutation/build/test-results/mutflowJvmTest"
     assert (results / "TEST-fixture.CoreTest.xml").is_file(), "commonTest sources were not aggregated"
     assert "> Task :core:buildNativeStub" in first.stdout, "the --native-lib-path producer did not run"
     assert (results / "TEST-fixture.GeneratedSourceTest.xml").is_file(), first.stdout
